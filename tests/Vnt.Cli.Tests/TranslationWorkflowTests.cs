@@ -53,6 +53,7 @@ public sealed class TranslationWorkflowTests
             ["mode"] = wrap.Mode.ToString().ToLowerInvariant(),
             ["width"] = wrap.Width,
             ["maxLines"] = wrap.MaxLines,
+            ["minScale"] = wrap.MinScale,
             ["kinds"] = new JsonArray("dialogue"),
         };
         File.WriteAllText(path, root.ToJsonString());
@@ -104,6 +105,51 @@ public sealed class TranslationWorkflowTests
 
         string patched = FakeGame.ReadArchive(Path.Combine(game, "patch2.fakearc"))[Ch01];
         AssertMentions(patched, "What lovely / weather we have / today.");
+    }
+
+    [TestMethod]
+    public async Task LinesTooLongForTheWindow_AreDrawnSmaller()
+    {
+        // 16 columns and 1 line: "What lovely weather" (19 columns) fits at 80%, the next size down from 85%.
+        var engine = new FakeEngine
+        {
+            SuggestedWrap = new WrapSettings { Mode = WrapMode.Fixed, Width = 16, MaxLines = 1, MinScale = 50, Kinds = [TextKind.Dialogue] },
+        };
+        using var cli = new TestCli(engine);
+        string game = FakeGame.Create(cli.Temp);
+        string project = cli.ProjectDirectory("Some Game");
+        AssertMentions((await cli.RunOkAsync("init", game)).Out, "up to 1 lines, longer ones drawn down to 50%");
+        await cli.RunOkAsync("unpack");
+        await cli.RunOkAsync("export");
+        FakeGame.Translate(TranslationFile(project, Ch01), new()
+        {
+            [$"{Ch01}#0002"] = "What lovely weather",
+            [$"{Ch01}#0003"] = "Let's go, there is so much to see and so little time today.",
+        });
+
+        CliResult validate = await cli.RunOkAsync("validate");
+        AssertMentions(validate.Out, $"warning: {Ch01}#0003: needs 5 lines even drawn at 50%, but the message window shows 1");
+        AssertMentions(validate.Out, "1 line too long for the message window at the normal size will be drawn smaller to fit.");
+
+        await cli.RunOkAsync("import");
+        AssertMentions((await cli.RunOkAsync("repack")).Out, "1 line too long for the message window at the normal size is drawn smaller to fit (down to 80%).");
+        await cli.RunOkAsync("install");
+
+        string patched = FakeGame.ReadArchive(Path.Combine(game, "patch2.fakearc"))[Ch01];
+        AssertMentions(patched, "{size 80%}What lovely weather");
+        AssertMentions(patched, "Let's go, there / is so much to / see and so / little time / today."); // Too long even shrunk: full size.
+    }
+
+    [TestMethod]
+    public async Task ConfigWrapMinScale_SetsTheSmallestSize()
+    {
+        var engine = new FakeEngine { SuggestedWrap = new WrapSettings { Mode = WrapMode.Fixed, Width = 40 } };
+        using var cli = new TestCli(engine);
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp));
+
+        AssertMentions((await cli.RunOkAsync("config", "wrap-min-scale", "85%")).Out, "longer ones drawn down to 85%");
+        Assert.IsFalse((await cli.RunOkAsync("config", "wrap-min-scale", "100")).Out.Contains("drawn down", StringComparison.Ordinal));
+        Assert.AreEqual(ExitCodes.Usage, (await cli.RunAsync("config", "wrap-min-scale", "20")).Code);
     }
 
     [TestMethod]
@@ -181,6 +227,27 @@ public sealed class TranslationWorkflowTests
         AssertMentions(patched, "ハル: 1234567890123456789012345678901234567890");
         AssertMentions(patched, "This line shows how vnt wraps English / text");
         AssertMentions(patched, "End of the word-wrap test.");
+    }
+
+    [TestMethod]
+    public async Task WrapTest_KeepsTheSampleInTheWindow_AndShowsAShrunkLine()
+    {
+        var engine = new FakeEngine { SuggestedWrap = new WrapSettings { Mode = WrapMode.Fixed, Width = 40, MaxLines = 2, MinScale = 80 } };
+        using var cli = new TestCli(engine);
+        string game = FakeGame.Create(cli.Temp);
+        await cli.RunOkAsync("init", game);
+        await cli.RunOkAsync("unpack");
+
+        CliResult test = await cli.RunOkAsync("repack", "--wrap-test");
+
+        AssertMentions(test.Out, "The third line is too long for the window at the normal size, so it's drawn at ");
+        await cli.RunOkAsync("install");
+        string[] lines = FakeGame.ReadArchive(Path.Combine(game, "patch2.fakearc"))[Ch01].Split('\n');
+        string sample = lines.Single(l => l.Contains("This line shows", StringComparison.Ordinal));
+        Assert.AreEqual(2, sample.Split(" / ").Length, $"The sample is cut to the window's 2 lines: {sample}");
+        string shrunk = lines.Single(l => l.Contains("{size ", StringComparison.Ordinal));
+        StringAssert.Contains(shrunk, "This line is too long for the window");
+        Assert.IsTrue(shrunk.Split(" / ").Length <= 2, shrunk);
     }
 
     [TestMethod]

@@ -43,11 +43,12 @@ public static class CommandCatalog
             (invocation, context, ct) => ProjectCommands.OpenAsync(services, invocation, context, ct)),
         new(new CommandSpec(
                 "config", "Change a setting", ProjectGroup,
-                [new("setting", "'game', 'workspace', 'wrap' or 'wrap-width'"), new("value", "The new value")], [],
-                "game <path>        The active project's game folder, if the game moved.\n" +
-                "workspace <path>   Where projects are stored.\n" +
-                "wrap auto|off      Detect word-wrap settings from the game again, or turn word wrap off.\n" +
-                "wrap-width <n>     The message window's text width, as measured with 'vnt repack --wrap-test'."),
+                [new("setting", "'game', 'workspace', 'wrap', 'wrap-width' or 'wrap-min-scale'"), new("value", "The new value")], [],
+                "game <path>           The active project's game folder, if the game moved.\n" +
+                "workspace <path>      Where projects are stored.\n" +
+                "wrap auto|off         Detect word-wrap settings from the game again, or turn word wrap off.\n" +
+                "wrap-width <n>        The message window's text width, as measured with 'vnt repack --wrap-test'.\n" +
+                "wrap-min-scale <n>    The smallest size, in percent, for lines too long for the window (100 never shrinks)."),
             (invocation, context, ct) => ProjectCommands.ConfigAsync(services, invocation, context, ct)),
 
         // Pipeline commands

@@ -96,7 +96,8 @@ internal static partial class KiriKiriInspector
                 findings.Add(failed == 0
                     ? $"The archives aren't encrypted: all {sampled} sampled files passed their checksums."
                     : $"{failed} of {sampled} sampled files failed their checksums or couldn't be decompressed, so the " +
-                      "archives are probably encrypted. Extract them with another tool and use 'vnt unpack --from-folder'.");
+                      "archives are probably encrypted. Extract them with another tool and use 'vnt unpack --from-folder'; " +
+                      "vnt then also learns how to encrypt the patch so the game can read it.");
             }
 
             List<(Xp3Reader Reader, Xp3Entry Entry)> files = effective.Values.ToList();

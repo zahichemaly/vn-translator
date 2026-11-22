@@ -49,12 +49,14 @@ internal static class ProjectCommands
     }
 
     /// <summary>Saves word-wrap settings detected from the game, or says how to set them up by hand.</summary>
-    private static async Task SetUpWrapAsync(IEngine engine, Project project, CommandContext context, CancellationToken ct)
+    /// <param name="extractedFolder">Files extracted by another tool, for games whose archives can't be read.</param>
+    internal static async Task SetUpWrapAsync(
+        IEngine engine, Project project, CommandContext context, CancellationToken ct, string? extractedFolder = null)
     {
         WrapSettings? wrap;
         try
         {
-            wrap = await engine.SuggestWrapAsync(project.Config.GameDirectory, project.Root, ct);
+            wrap = await engine.SuggestWrapAsync(project.Config.GameDirectory, project.Root, extractedFolder, ct);
         }
         catch (VntException ex)
         {
@@ -173,6 +175,28 @@ internal static class ProjectCommands
                 return ExitCodes.Success;
             }
 
+            case "wrap-min-scale":
+            {
+                Project project = await workspace.ResolveProjectAsync(invocation.Option("project"), ct);
+                if (!int.TryParse(value.TrimEnd('%'), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int scale)
+                    || scale < TextFitter.SmallestScale || scale > 100)
+                {
+                    context.Error.WriteLine(
+                        $"error: The smallest size must be a percentage from {TextFitter.SmallestScale} to 100 (100 never shrinks), not '{value}'.");
+                    return ExitCodes.Usage;
+                }
+
+                if (project.Config.Wrap is not { Mode: not WrapMode.Off } wrap)
+                {
+                    throw new VntException("Word wrap is off. Turn it on first with 'vnt config wrap auto'.");
+                }
+
+                WrapSettings updated = wrap with { MinScale = scale };
+                await project.UpdateAsync(c => c with { Wrap = updated }, ct);
+                context.Out.WriteLine($"Word wrap: {updated.Describe()}");
+                return ExitCodes.Success;
+            }
+
             case "game":
             {
                 Project project = await workspace.ResolveProjectAsync(invocation.Option("project"), ct);
@@ -211,7 +235,7 @@ internal static class ProjectCommands
 
             default:
                 context.Error.WriteLine(
-                    $"error: Unknown setting '{invocation.Argument("setting")}'. Use 'game', 'workspace', 'wrap' or 'wrap-width'.");
+                    $"error: Unknown setting '{invocation.Argument("setting")}'. Use 'game', 'workspace', 'wrap', 'wrap-width' or 'wrap-min-scale'.");
                 context.Error.WriteLine("Run 'vnt help config' for usage.");
                 return ExitCodes.Usage;
         }

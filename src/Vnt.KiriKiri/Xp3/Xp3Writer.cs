@@ -7,9 +7,14 @@ using Vnt.Core.Engines;
 namespace Vnt.KiriKiri.Xp3;
 
 /// <summary>
-/// Writes unencrypted XP3 archives in the same layout as KirikiriTools' Xp3Pack: the original header, one segment
-/// per file, an uncompressed index, file flags of 0 and every Adler-32 set to 0. The zero checksum tells
-/// KirikiriTools' version.dll to skip the game's decryption for these files.
+/// Writes XP3 archives in the same layout as KirikiriTools' Xp3Pack: the original header, one segment per file, an
+/// uncompressed index and file flags of 0.
+/// <list type="bullet">
+/// <item>Unencrypted (the default): every Adler-32 is 0, which also tells KirikiriTools' version.dll to skip the
+/// game's decryption for these files.</item>
+/// <item>With an <see cref="Xp3PatchKey"/>: every file is XORed with the key stream and gets the key's hash as its
+/// Adler-32, so a game that decrypts every archive reads the plain files.</item>
+/// </list>
 /// </summary>
 public static class Xp3Writer
 {
@@ -19,7 +24,11 @@ public static class Xp3Writer
         ".mpg", ".mpeg", ".wmv", ".avi", ".mp4", ".ogv", ".ogg", ".opus", ".wav", ".png", ".jpg", ".jpeg", ".tlg",
     };
 
-    public static async Task WriteAsync(string outputPath, IReadOnlyList<PackFile> files, CancellationToken cancellationToken)
+    public static Task WriteAsync(string outputPath, IReadOnlyList<PackFile> files, CancellationToken cancellationToken) =>
+        WriteAsync(outputPath, files, key: null, cancellationToken);
+
+    public static async Task WriteAsync(
+        string outputPath, IReadOnlyList<PackFile> files, Xp3PatchKey? key, CancellationToken cancellationToken)
     {
         string? directory = Path.GetDirectoryName(outputPath);
         if (!string.IsNullOrEmpty(directory))
@@ -41,7 +50,7 @@ public static class Xp3Writer
                     long offset = output.Position;
                     bool compress = !StoredExtensions.Contains(Path.GetExtension(file.EntryPath));
                     long original;
-                    await using (FileStream input = File.OpenRead(file.SourcePath))
+                    await using (Stream input = await OpenAsync(file, key, cancellationToken))
                     {
                         original = input.Length;
                         if (compress)
@@ -55,7 +64,7 @@ public static class Xp3Writer
                         }
                     }
 
-                    WriteFileEntry(index, file.EntryPath, original, output.Position - offset, offset, compress);
+                    WriteFileEntry(index, file.EntryPath, original, output.Position - offset, offset, compress, key?.Hash ?? 0);
                 }
 
                 long indexOffset = output.Position;
@@ -77,7 +86,21 @@ public static class Xp3Writer
         }
     }
 
-    private static void WriteFileEntry(Stream index, string entryPath, long original, long packed, long offset, bool compressed)
+    /// <summary>The file's contents, encrypted with the key if there is one (the game decrypts after decompressing).</summary>
+    private static async Task<Stream> OpenAsync(PackFile file, Xp3PatchKey? key, CancellationToken cancellationToken)
+    {
+        if (key is null)
+        {
+            return File.OpenRead(file.SourcePath);
+        }
+
+        byte[] data = await File.ReadAllBytesAsync(file.SourcePath, cancellationToken);
+        key.Apply(data, file.EntryPath);
+        return new MemoryStream(data, writable: false);
+    }
+
+    private static void WriteFileEntry(
+        Stream index, string entryPath, long original, long packed, long offset, bool compressed, uint checksumValue)
     {
         string name = entryPath.Replace('\\', '/');
         if (name.Length > ushort.MaxValue)
@@ -99,7 +122,8 @@ public static class Xp3Writer
         BinaryPrimitives.WriteInt64LittleEndian(segment.AsSpan(12), original);
         BinaryPrimitives.WriteInt64LittleEndian(segment.AsSpan(20), packed);
 
-        byte[] checksum = new byte[4]; // 0: see the class summary.
+        byte[] checksum = new byte[4]; // 0, or the patch key's hash: see the class summary.
+        BinaryPrimitives.WriteUInt32LittleEndian(checksum, checksumValue);
 
         WriteChunkHeader(index, "File", (3 * 12) + info.Length + segment.Length + checksum.Length);
         WriteChunk(index, "info", info);
@@ -132,6 +156,12 @@ public sealed class Xp3ArchiveFormat : IArchiveFormat
 {
     public IArchiveReader Open(string archivePath) => Xp3Reader.Open(archivePath);
 
-    public Task BuildAsync(string outputPath, IReadOnlyList<PackFile> files, CancellationToken cancellationToken) =>
-        Xp3Writer.WriteAsync(outputPath, files, cancellationToken);
+    /// <summary>Encrypts the patch when the project has learned the game's key (<see cref="Xp3PatchKey"/>).</summary>
+    public async Task<ArchiveBuildResult> BuildAsync(
+        string outputPath, IReadOnlyList<PackFile> files, string projectDirectory, CancellationToken cancellationToken)
+    {
+        Xp3PatchKey? key = Xp3PatchKey.Load(projectDirectory);
+        await Xp3Writer.WriteAsync(outputPath, files, key, cancellationToken);
+        return new ArchiveBuildResult(key is null ? null : $"encrypted to match the game's archives, with the key of {key.Donor}");
+    }
 }

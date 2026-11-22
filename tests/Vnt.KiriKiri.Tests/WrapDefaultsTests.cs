@@ -35,6 +35,47 @@ public sealed class WrapDefaultsTests
         Assert.IsFalse(values.ContainsKey("defaultLineSpacing"));
     }
 
+    /// <summary>
+    /// An encrypted game, set up like the second test game (docs/TEST-GAME2.md): nothing readable in the game folder,
+    /// the files extracted elsewhere, and the message face registered to a bundled OpenType font.
+    /// </summary>
+    [TestMethod]
+    public async Task ExtractedFiles_GiveTheWindowAndTheRegisteredFont()
+    {
+        using var temp = new TempDirectory();
+        Directory.CreateDirectory(temp.Combine("game"));
+        void WriteScript(string relativePath, string text) =>
+            File.WriteAllText(temp.WriteFile(relativePath, ""), text, System.Text.Encoding.Unicode); // UTF-16 with a BOM, like the game's
+
+        WriteScript("extracted/main/Config.tjs", """
+            ;global.MessageDefaultFontFace = "源ノ角ゴシックB"; // "ＭＳ ゴシック";
+            ;marginL = 8;
+            ;marginR = 8;
+            ;mw = 800-32;
+            ;marginRCh = 2;
+            ;defaultFontSize = 26;
+            """);
+        WriteScript("extracted/sysscn/embfontlist.tjs", """
+            return [ "SourceHanSansJP-LICENSE.txt", (const)[
+            (const)%[ "name"=>"源ノ角ゴシックL", "file"=>"SourceHanSansJP-Light.otf",   "face"=>"源ノ角ゴシック JP Light"   ],
+            (const)%[ "name"=>"源ノ角ゴシックB", "file"=>"SourceHanSansJP-Bold.otf",    "face"=>"源ノ角ゴシック JP Bold"    ] ]];
+            """);
+        File.WriteAllBytes(temp.Combine("extracted", "sysscn", "MTLc3m.ttf"), TestFont.Build());
+        File.WriteAllBytes(temp.Combine("extracted", "sysscn", "SourceHanSansJP-Light.otf"), TestFont.Build());
+        File.WriteAllBytes(temp.Combine("extracted", "sysscn", "SourceHanSansJP-Bold.otf"), TestFont.Build());
+        var engine = new KiriKiriEngine();
+
+        Assert.IsNull(await engine.SuggestWrapAsync(temp.Combine("game"), temp.Combine("project"), null, CancellationToken.None));
+        WrapSettings? wrap = await engine.SuggestWrapAsync(
+            temp.Combine("game"), temp.Combine("project"), temp.Combine("extracted"), CancellationToken.None);
+
+        Assert.IsNotNull(wrap);
+        Assert.AreEqual(700, wrap.Width, "768 px window − 2 × 8 px margins − 2 characters of 26 px.");
+        Assert.AreEqual("fonts/SourceHanSansJP-Bold.otf", wrap.Font, "The file registered for the message face, not the first font.");
+        Assert.AreEqual(80, wrap.MinScale, "A font drawn at any size lets long lines shrink.");
+        Assert.IsTrue(File.Exists(temp.Combine("project", "fonts", "SourceHanSansJP-Bold.otf")));
+    }
+
     /// <summary>Runs against the real test game when VNT_TEST_GAME points to it (see docs/TEST-GAME.md).</summary>
     [TestMethod]
     public async Task RealGame_GetsItsMessageWindowAndFont()
@@ -49,7 +90,7 @@ public sealed class WrapDefaultsTests
         using var temp = new TempDirectory();
         var engine = new KiriKiriEngine();
 
-        WrapSettings? wrap = await engine.SuggestWrapAsync(game, temp.Root, CancellationToken.None);
+        WrapSettings? wrap = await engine.SuggestWrapAsync(game, temp.Root, null, CancellationToken.None);
 
         Assert.IsNotNull(wrap);
         Assert.AreEqual(WrapMode.Proportional, wrap.Mode);
@@ -58,6 +99,7 @@ public sealed class WrapDefaultsTests
         Assert.AreEqual(-2, wrap.Pitch);
         Assert.AreEqual(3, wrap.MaxLines);
         Assert.AreEqual("fonts/font8_24.tft", wrap.Font, "custom.tjs: MessageDefaultFontFace = \"アニト\", mapped to font8.");
+        Assert.AreEqual(100, wrap.MinScale, "Pre-rendered fonts come in fixed sizes, so lines don't shrink.");
 
         ITextMeasurer measurer = wrap.CreateMeasurer(temp.Root, engine.LoadFont);
         Assert.AreEqual(17, measurer.Width('0'), "19 px advance − 2 px pitch.");

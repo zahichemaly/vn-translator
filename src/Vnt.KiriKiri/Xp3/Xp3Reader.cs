@@ -67,7 +67,17 @@ public sealed class Xp3Reader : IArchiveReader
         }
     }
 
-    public async Task ExtractAsync(ArchiveEntry entry, Stream destination, CancellationToken cancellationToken)
+    public Task ExtractAsync(ArchiveEntry entry, Stream destination, CancellationToken cancellationToken) =>
+        ExtractAsync(entry, destination, verifyChecksum: true, cancellationToken);
+
+    /// <summary>
+    /// The stored bytes after decompression, without checking the checksum: for an encrypted archive, the
+    /// encrypted contents.
+    /// </summary>
+    public Task ExtractUncheckedAsync(Xp3Entry entry, Stream destination, CancellationToken cancellationToken) =>
+        ExtractAsync(entry, destination, verifyChecksum: false, cancellationToken);
+
+    private async Task ExtractAsync(ArchiveEntry entry, Stream destination, bool verifyChecksum, CancellationToken cancellationToken)
     {
         if (entry is not Xp3Entry file)
         {
@@ -120,7 +130,7 @@ public sealed class Xp3Reader : IArchiveReader
                 }
             }
 
-            if (file.Checksum != 0 && checksum != file.Checksum)
+            if (verifyChecksum && file.Checksum != 0 && checksum != file.Checksum)
             {
                 throw new VntException($"{file.Path} in {_name} failed its checksum. The archive may be encrypted or damaged.");
             }

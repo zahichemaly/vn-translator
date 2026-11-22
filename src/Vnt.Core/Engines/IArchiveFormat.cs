@@ -5,9 +5,19 @@ public interface IArchiveFormat
 {
     IArchiveReader Open(string archivePath);
 
-    /// <summary>Builds an archive containing <paramref name="files"/>. Replaces <paramref name="outputPath"/> if it exists.</summary>
-    Task BuildAsync(string outputPath, IReadOnlyList<PackFile> files, CancellationToken cancellationToken);
+    /// <summary>
+    /// Builds an archive containing <paramref name="files"/>. Replaces <paramref name="outputPath"/> if it exists.
+    /// </summary>
+    /// <param name="projectDirectory">
+    /// The project folder, where <see cref="IEngine.LearnPatchEncryptionAsync"/> keeps what's needed to encrypt the
+    /// archive for games that decrypt every archive they load.
+    /// </param>
+    Task<ArchiveBuildResult> BuildAsync(
+        string outputPath, IReadOnlyList<PackFile> files, string projectDirectory, CancellationToken cancellationToken);
 }
+
+/// <param name="Encryption">How the archive was encrypted to match the game, or null when it wasn't.</param>
+public sealed record ArchiveBuildResult(string? Encryption = null);
 
 /// <summary>An open archive.</summary>
 public interface IArchiveReader : IDisposable

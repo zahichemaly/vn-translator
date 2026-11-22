@@ -22,6 +22,13 @@ public interface IScriptFormat
 
     /// <summary>Problems that would make the game show a translation wrong, such as characters it reads as formatting.</summary>
     IReadOnlyList<string> CheckTranslation(string translation);
+
+    /// <summary>
+    /// The translation with the format's codes for drawing it at <paramref name="percent"/> of the normal text size,
+    /// as <c>{placeholders}</c>, or null when the format can't change the size. Used to fit lines too long for the
+    /// message window (see <see cref="Text.WrapSettings.MinScale"/>).
+    /// </summary>
+    string? ScaleText(string translation, int percent) => null;
 }
 
 /// <summary>What to put into a script.</summary>

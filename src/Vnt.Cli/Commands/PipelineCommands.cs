@@ -66,6 +66,24 @@ internal static class PipelineCommands
             context.Out.WriteLine($"Kept {Count(result.KeptTranslations, "imported translation")}.");
         }
 
+        if (result.PatchEncryption is { } encryption)
+        {
+            if (encryption.Ready)
+            {
+                context.Out.WriteLine(encryption.Message);
+            }
+            else
+            {
+                context.Error.WriteLine($"warning: {encryption.Message}");
+            }
+        }
+
+        // Games whose archives can't be read get no wrap settings at init; the extracted files may have them.
+        if (fromFolder is not null && project.Config.Wrap is null)
+        {
+            await ProjectCommands.SetUpWrapAsync(services.Engines.Get(project.Config.Engine), project, context, ct, fromFolder);
+        }
+
         context.Out.WriteLine("Next: vnt export");
         return ExitCodes.Success;
     }
@@ -169,6 +187,12 @@ internal static class PipelineCommands
                 (result.NamesUntranslated > 0 ? $" and {Count(result.NamesUntranslated, "speaker name")}." : "."));
         }
 
+        if (result.ShrunkLines > 0)
+        {
+            context.Out.WriteLine(
+                $"{Count(result.ShrunkLines, "line")} too long for the message window at the normal size will be drawn smaller to fit.");
+        }
+
         return result.Errors > 0 ? ExitCodes.Error : ExitCodes.Success;
     }
 
@@ -188,15 +212,24 @@ internal static class PipelineCommands
         context.Out.WriteLine(
             $"Patched {Count(result.ScriptCount, "script")} with {Count(result.LineCount, "translated line")}" +
             (result.NameCount > 0 ? $" and {Count(result.NameCount, "speaker name")}." : "."));
-        context.Out.WriteLine($"Built {result.PatchPath}");
+        if (result.ShrunkLines > 0)
+        {
+            context.Out.WriteLine(
+                $"{Count(result.ShrunkLines, "line")} too long for the message window at the normal size " +
+                $"{(result.ShrunkLines == 1 ? "is" : "are")} drawn smaller to fit (down to {result.SmallestScale}%).");
+        }
+
+        context.Out.WriteLine($"Built {result.PatchPath}{EncryptionNote(result)}");
         context.Out.WriteLine("Next: vnt install");
         return ExitCodes.Success;
     }
 
+    private static string EncryptionNote(RepackResult result) => result.Encryption is { } note ? $" ({note})" : "";
+
     private static void WriteWrapTestInstructions(CommandContext context, RepackResult result, WrapTestInfo test)
     {
         string unit = test.Settings.Mode == WrapMode.Proportional ? "px" : "columns";
-        context.Out.WriteLine($"Built a word-wrap test patch: {result.PatchPath}");
+        context.Out.WriteLine($"Built a word-wrap test patch: {result.PatchPath}{EncryptionNote(result)}");
         context.Out.WriteLine($"Current word wrap: {test.Settings.Describe()}.");
         context.Out.WriteLine();
         context.Out.WriteLine($"1. Run 'vnt install' and start a new game: the first lines of {test.Script} are replaced.");
@@ -205,8 +238,17 @@ internal static class PipelineCommands
         context.Out.WriteLine(
             $"3. Set wrap.width in project.json to that count x {test.DigitWidth:0.##} {unit}" +
             (test.Settings.Mode == WrapMode.Proportional ? " (the width of one digit)." : "."));
-        context.Out.WriteLine("4. The second line is a sample wrapped with the current settings, to check the result.");
-        context.Out.WriteLine("5. When done, run 'vnt repack' and 'vnt install' again to build the real patch.");
+        context.Out.WriteLine(
+            $"4. The second line is a sample wrapped with the current settings (at most {test.Settings.MaxLines} lines), to check the result.");
+        int step = 5;
+        if (test.ShrinkScale is { } scale)
+        {
+            context.Out.WriteLine(
+                $"{step++}. The third line is too long for the window at the normal size, so it's drawn at {scale}%: " +
+                $"it should fit in {test.Settings.MaxLines} lines.");
+        }
+
+        context.Out.WriteLine($"{step}. When done, run 'vnt repack' and 'vnt install' again to build the real patch.");
     }
 
     public static async Task<int> InstallAsync(

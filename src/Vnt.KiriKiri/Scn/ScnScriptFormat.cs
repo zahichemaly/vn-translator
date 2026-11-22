@@ -5,12 +5,15 @@ using Vnt.KiriKiri.Psb;
 namespace Vnt.KiriKiri.Scn;
 
 /// <summary>
-/// Compiled KiriKiri scenarios (<c>*.ks.scn</c>, PSB). Text lives in <c>scenes[].texts</c>, choices in
-/// <c>scenes[].selects[].text</c> and scene titles in <c>scenes[].title</c>. Two text layouts exist (the same ones
+/// Compiled KiriKiri scenarios (<c>*.scn</c>, PSB), such as <c>1_01.ks.scn</c> or <c>s101.txt.scn</c>. Text lives in
+/// <c>scenes[].texts</c>, choices in <c>scenes[].selects[].text</c> and scene titles in <c>scenes[].title</c>; other
+/// .scn files (character and scene tables) have no scenes and so no text. Two text layouts exist (the same ones
 /// scn-tool handles):
 /// <list type="bullet">
-/// <item>v1: <c>[name, display_name, text, …]</c></item>
-/// <item>v2: <c>[name, [[display_name, text, …], …]]</c>, sometimes with one extra value before the list</item>
+/// <item>v1: <c>[name, display_name, text, voice, flag, state, nowait, speech_text, search_text]</c>; the last three
+/// are optional</item>
+/// <item>v2: <c>[name, [[display_name, text, speech_text, search_text], …]]</c>, sometimes with one extra value before
+/// the list</item>
 /// </list>
 /// Line IDs follow the position: <c>path#s3.t12</c> (scene 3, text 12), <c>#s3.t12.d0</c> for v2 dialogues,
 /// <c>#s3.c0</c> for choices and <c>#s3.title</c>.
@@ -18,12 +21,17 @@ namespace Vnt.KiriKiri.Scn;
 /// Speaker names are translated through the display name: the game shows <c>display_name</c> when it is set and
 /// <c>name</c> otherwise, and it also uses <c>name</c> as an internal ID, so only <c>display_name</c> is changed.
 /// </para>
+/// <para>
+/// The speech and search texts are copies of the message without codes, for text-to-speech and the scene search
+/// (KAGEX's <c>system/StorageData.tjs</c>). When a message is translated they get the plain translation, so every
+/// copy of the line changes together.
+/// </para>
 /// </summary>
 public sealed class ScnScriptFormat : IScriptFormat
 {
     public string Id => "scn";
 
-    public bool CanHandle(string path) => path.EndsWith(".ks.scn", StringComparison.OrdinalIgnoreCase);
+    public bool CanHandle(string path) => path.EndsWith(".scn", StringComparison.OrdinalIgnoreCase);
 
     public IReadOnlyList<TextUnit> Extract(string path, byte[] data, GameProfile profile) =>
         Collect(path, PsbDocument.Load(data).File.Root).Select(slot => slot.Unit).ToList();
@@ -31,12 +39,23 @@ public sealed class ScnScriptFormat : IScriptFormat
     public byte[] Inject(string path, byte[] data, PatchContent content, GameProfile profile)
     {
         PsbDocument document = PsbDocument.Load(data);
-        foreach (Slot slot in Collect(path, document.File.Root))
+        List<Slot> slots = Collect(path, document.File.Root);
+        bool escapeNewlines = UsesNewlineEscapes(slots);
+        foreach (Slot slot in slots)
         {
-            if (content.Translations.TryGetValue(slot.Unit.Id, out string? translation))
+            if (!content.Translations.TryGetValue(slot.Unit.Id, out string? translation))
             {
-                slot.Set(new PsbString(ScnText.FromTranslation(translation)));
+                continue;
             }
+
+            string raw = ScnText.FromTranslation(translation, escapeNewlines);
+            if (raw == slot.Raw)
+            {
+                continue;
+            }
+
+            slot.Set(new PsbString(raw));
+            slot.SetCopies?.Invoke(ScnText.ToPlainText(translation));
         }
 
         if (content.Names.Count > 0)
@@ -70,18 +89,48 @@ public sealed class ScnScriptFormat : IScriptFormat
         return problems;
     }
 
-    /// <summary>A translatable string in the value tree and how to replace it.</summary>
-    private sealed record Slot(TextUnit Unit, Action<PsbValue> Set);
+    /// <summary>
+    /// <c>%90;</c> draws the rest of the message at 90% of the normal size, and <c>%;</c> goes back to the normal
+    /// size so the next message isn't affected (KAGEX's <c>TextTagConverter.tjs</c>).
+    /// </summary>
+    public string? ScaleText(string translation, int percent) => $"{{%{percent};}}{translation}{{%;}}";
 
     /// <summary>
-    /// A message: the list holding its text and display name, and the outer (internal) name.
+    /// A translatable string in the value tree (<paramref name="Raw"/> as stored), how to replace it, and how to
+    /// update the copies kept for speech and search, if it has any.
     /// </summary>
-    private sealed record TextSite(string Id, string? Label, List<PsbValue> Container, int TextIndex, int DisplayIndex, string? Name)
+    private sealed record Slot(TextUnit Unit, string Raw, Action<PsbValue> Set, Action<string>? SetCopies = null);
+
+    /// <summary>
+    /// A message: the list holding its text and display name, the outer (internal) name, and where the list keeps
+    /// its speech and search copies.
+    /// </summary>
+    private sealed record TextSite(
+        string Id, string? Label, List<PsbValue> Container, int TextIndex, int DisplayIndex, string? Name, int[] CopyIndexes)
     {
         public string? Speaker => OptionalString(Container, DisplayIndex) ?? Name;
 
         public string Text => ((PsbString)Container[TextIndex]).Value;
+
+        /// <summary>Replaces the speech and search copies that exist as strings; missing ones stay missing.</summary>
+        public void SetCopies(string plainText)
+        {
+            foreach (int index in CopyIndexes)
+            {
+                if (index < Container.Count && Container[index] is PsbString)
+                {
+                    Container[index] = new PsbString(plainText);
+                }
+            }
+        }
     }
+
+    /// <summary>
+    /// Whether the file writes line breaks as the escape <c>\n</c> rather than a newline character. Files that use
+    /// neither get newline characters, which KAGEX also reads as line breaks.
+    /// </summary>
+    private static bool UsesNewlineEscapes(List<Slot> slots) =>
+        slots.Any(s => s.Raw.Contains(@"\n", StringComparison.Ordinal)) && !slots.Any(s => s.Raw.Contains('\n'));
 
     private static List<Slot> Collect(string path, PsbValue root)
     {
@@ -102,14 +151,16 @@ public sealed class ScnScriptFormat : IScriptFormat
 
             if (scene["title"] is PsbString { Value.Length: > 0 } title)
             {
-                slots.Add(new Slot(NewUnit($"s{index}.title", TextKind.Title, null, title.Value, label), v => scene.Set("title", v)));
+                slots.Add(new Slot(NewUnit($"s{index}.title", TextKind.Title, null, title.Value, label), title.Value, v => scene.Set("title", v)));
             }
 
             foreach (TextSite site in SceneTexts(index, scene, label))
             {
                 slots.Add(new Slot(
                     NewUnit(site.Id, TextKind.Dialogue, site.Speaker, site.Text, site.Label),
-                    v => site.Container[site.TextIndex] = v));
+                    site.Text,
+                    v => site.Container[site.TextIndex] = v,
+                    site.SetCopies));
             }
 
             if (scene["selects"] is PsbList selects)
@@ -118,7 +169,7 @@ public sealed class ScnScriptFormat : IScriptFormat
                 {
                     if (selects.Items[c] is PsbObject select && select["text"] is PsbString choice)
                     {
-                        slots.Add(new Slot(NewUnit($"s{index}.c{c}", TextKind.Choice, null, choice.Value, label), v => select.Set("text", v)));
+                        slots.Add(new Slot(NewUnit($"s{index}.c{c}", TextKind.Choice, null, choice.Value, label), choice.Value, v => select.Set("text", v)));
                     }
                 }
             }
@@ -162,14 +213,14 @@ public sealed class ScnScriptFormat : IScriptFormat
             string id = $"s{sceneIndex}.t{t}";
             string? name = OptionalString(items, 0);
 
-            // v1: [name, display_name, text, ...]
+            // v1: [name, display_name, text, voice, flag, state, nowait, speech_text, search_text]
             if (items.Count >= 3 && IsOptionalString(items[0]) && IsOptionalString(items[1]) && items[2] is PsbString)
             {
-                yield return new TextSite(id, label, items, TextIndex: 2, DisplayIndex: 1, name);
+                yield return new TextSite(id, label, items, TextIndex: 2, DisplayIndex: 1, name, CopyIndexes: [7, 8]);
                 continue;
             }
 
-            // v2: [name, [[display_name, text, ...], ...]] or [name, x, [[...]]]
+            // v2: [name, [[display_name, text, speech_text, search_text], ...]] or [name, x, [[...]]]
             foreach (int index in new[] { 1, 2 })
             {
                 if (index < items.Count && items[index] is PsbList dialogues && dialogues.Items.Count > 0
@@ -177,7 +228,8 @@ public sealed class ScnScriptFormat : IScriptFormat
                 {
                     for (int d = 0; d < dialogues.Items.Count; d++)
                     {
-                        yield return new TextSite($"{id}.d{d}", label, ((PsbList)dialogues.Items[d]).Items, TextIndex: 1, DisplayIndex: 0, name);
+                        yield return new TextSite(
+                            $"{id}.d{d}", label, ((PsbList)dialogues.Items[d]).Items, TextIndex: 1, DisplayIndex: 0, name, CopyIndexes: [2, 3]);
                     }
 
                     break;

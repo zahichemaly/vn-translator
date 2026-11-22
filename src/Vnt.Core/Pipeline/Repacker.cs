@@ -14,11 +14,17 @@ public sealed record RepackOptions(bool WrapTest = false);
 /// <param name="LineCount">Translated lines in those scripts.</param>
 /// <param name="NameCount">Translated speaker names applied.</param>
 /// <param name="WrapTest">Set for a calibration patch.</param>
-public sealed record RepackResult(string PatchPath, int ScriptCount, int LineCount, int NameCount, WrapTestInfo? WrapTest = null);
+/// <param name="Encryption">How the patch was encrypted to match the game, or null when it wasn't.</param>
+/// <param name="ShrunkLines">Lines drawn smaller to fit the message window.</param>
+/// <param name="SmallestScale">The smallest size used for those lines, in percent.</param>
+public sealed record RepackResult(
+    string PatchPath, int ScriptCount, int LineCount, int NameCount, WrapTestInfo? WrapTest = null, string? Encryption = null,
+    int ShrunkLines = 0, int SmallestScale = 100);
 
 /// <param name="Script">The script whose first lines were replaced.</param>
 /// <param name="DigitWidth">Width of one ruler digit: pixels in proportional mode, columns otherwise.</param>
-public sealed record WrapTestInfo(string Script, WrapSettings Settings, double DigitWidth);
+/// <param name="ShrinkScale">The size of the third test line, too long for the window and drawn smaller; null when lines don't shrink.</param>
+public sealed record WrapTestInfo(string Script, WrapSettings Settings, double DigitWidth, int? ShrinkScale = null);
 
 /// <summary>
 /// <c>vnt repack</c>: puts the imported translations and speaker names into copies of the original scripts, wraps
@@ -32,6 +38,10 @@ public sealed class Repacker
         "This line shows how vnt wraps English text with the current settings. Words should never be split, " +
         "and each line should end close to the right edge of the window without running past it. If lines stop " +
         "well before the edge, increase wrap.width; if words run off the edge, decrease it.";
+
+    private const string ShrinkSample =
+        "This line is too long for the window at the normal size, so vnt draws it smaller to keep it inside the " +
+        "window instead of letting it run past the bottom edge and over the buttons.";
 
     private readonly EngineRegistry _engines;
 
@@ -59,7 +69,27 @@ public sealed class Repacker
         }
 
         WrapSettings wrap = project.Config.Wrap ?? new WrapSettings();
-        ITextMeasurer? measurer = wrap.Mode == WrapMode.Off ? null : wrap.CreateMeasurer(project.Root, engine.LoadFont);
+        TextFitter? fitter = wrap.Mode == WrapMode.Off ? null : new TextFitter(wrap, project.Root, engine.LoadFont);
+        int shrunk = 0, smallestScale = 100;
+
+        // Wraps a translation to the window, and draws it smaller when it needs more lines than the window shows.
+        string Fit(TextUnit unit, IScriptFormat? format)
+        {
+            if (fitter is null || !wrap.Applies(unit.Kind))
+            {
+                return unit.Translation;
+            }
+
+            TextFit fit = fitter.Fit(unit.Translation, canShrink: CanShrink(fitter, format));
+            if (fit.Scale == 100)
+            {
+                return fit.Text;
+            }
+
+            shrunk++;
+            smallestScale = Math.Min(smallestScale, fit.Scale);
+            return format!.ScaleText(fit.Text, fit.Scale)!;
+        }
 
         Dictionary<string, string> names = options.WrapTest
             ? new Dictionary<string, string>(StringComparer.Ordinal)
@@ -75,27 +105,44 @@ public sealed class Repacker
                 throw new VntException("No script has three dialogue lines to use for the word-wrap test. Run 'vnt unpack' first.");
             }
 
-            List<TextUnit> lines = store.Units.Where(u => u.Kind == TextKind.Dialogue).Take(3).ToList();
-            string Wrapped(string text) => measurer is null ? text : WordWrapper.Wrap(text, wrap.Width, measurer);
-            work.Add((store, script, new Dictionary<string, string>(StringComparer.Ordinal)
+            List<TextUnit> lines = store.Units.Where(u => u.Kind == TextKind.Dialogue).Take(4).ToList();
+            IScriptFormat? format = engine.ScriptFormats.FirstOrDefault(f => f.Id == store.Format);
+            string Wrapped(string text) => fitter is null ? text : WordWrapper.Wrap(text, wrap.Width, fitter.Measurer);
+            var test = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 // The ruler stays unwrapped: the point is to see where the game itself breaks it.
                 [lines[0].Id] = string.Concat(Enumerable.Repeat(Ruler, 10)),
-                [lines[1].Id] = Wrapped(WrapSample),
-                [lines[2].Id] = Wrapped("End of the word-wrap test. Run 'vnt repack' again to build the real patch."),
-            }));
-            testInfo = new WrapTestInfo(script, wrap, measurer?.Width('0') ?? 1);
+
+                // Only as many lines as the window shows: games draw further lines over the window's buttons.
+                [lines[1].Id] = string.Join('\n', Wrapped(WrapSample).Split('\n').Take(Math.Max(1, wrap.MaxLines))),
+            };
+
+            const string end = "End of the word-wrap test. Run 'vnt repack' again to build the real patch.";
+            TextFit? demo = fitter is not null && CanShrink(fitter, format) ? ShrinkDemo(fitter, wrap) : null;
+            if (demo is not null)
+            {
+                test[lines[2].Id] = format!.ScaleText(demo.Text, demo.Scale)!;
+                if (lines.Count >= 4)
+                {
+                    test[lines[3].Id] = Wrapped(end);
+                }
+            }
+            else
+            {
+                test[lines[2].Id] = Wrapped(end);
+            }
+
+            work.Add((store, script, test));
+            testInfo = new WrapTestInfo(script, wrap, fitter?.Measurer.Width('0') ?? 1, demo?.Scale);
         }
         else
         {
             foreach ((StoreFile store, string script) in stores)
             {
+                IScriptFormat? format = engine.ScriptFormats.FirstOrDefault(f => f.Id == store.Format);
                 Dictionary<string, string> translations = store.Units
                     .Where(u => u.IsTranslated)
-                    .ToDictionary(
-                        u => u.Id,
-                        u => measurer is not null && wrap.Applies(u.Kind) ? WordWrapper.Wrap(u.Translation, wrap.Width, measurer) : u.Translation,
-                        StringComparer.Ordinal);
+                    .ToDictionary(u => u.Id, u => Fit(u, format), StringComparer.Ordinal);
                 bool hasNames = names.Count > 0 && store.Units.Any(u => u.Speaker is { } speaker && names.ContainsKey(speaker));
                 if (translations.Count > 0 || hasNames)
                 {
@@ -157,8 +204,43 @@ public sealed class Repacker
         }
 
         string patchPath = Path.Combine(project.BuildDirectory, patchFileName);
-        await archive.BuildAsync(patchPath, packFiles, cancellationToken);
-        return new RepackResult(patchPath, packFiles.Count, lineCount, names.Count, testInfo);
+        ArchiveBuildResult built = await archive.BuildAsync(patchPath, packFiles, project.Root, cancellationToken);
+        return new RepackResult(patchPath, packFiles.Count, lineCount, names.Count, testInfo, built.Encryption, shrunk, smallestScale);
+    }
+
+    /// <summary>Whether lines may be drawn smaller: the settings allow it and the script format can change the size.</summary>
+    internal static bool CanShrink(TextFitter fitter, IScriptFormat? format) =>
+        fitter.MinScale < 100 && format?.ScaleText(string.Empty, 100) is not null;
+
+    /// <summary>
+    /// A test line just long enough to need drawing smaller, at about 90% (or the smallest allowed size, if larger),
+    /// so the word-wrap test shows how shrunk lines look. Null if no length of the sample fits even when shrunk.
+    /// </summary>
+    private static TextFit? ShrinkDemo(TextFitter fitter, WrapSettings wrap)
+    {
+        int target = Math.Max(fitter.MinScale, 90);
+        string[] words = ShrinkSample.Split(' ');
+        TextFit? best = null;
+        for (int count = 1; count <= words.Length * 20; count++)
+        {
+            string text = string.Join(' ', Enumerable.Range(0, count).Select(i => words[i % words.Length]));
+            TextFit fit = fitter.Fit(text, canShrink: true);
+            if (fit.Lines > wrap.MaxLines)
+            {
+                break; // Too long even at the smallest size.
+            }
+
+            if (fit.Scale < 100)
+            {
+                best = fit;
+                if (fit.Scale <= target)
+                {
+                    break;
+                }
+            }
+        }
+
+        return best;
     }
 
     private static async Task<Dictionary<string, string>> LoadNamesAsync(Project project, CancellationToken cancellationToken)

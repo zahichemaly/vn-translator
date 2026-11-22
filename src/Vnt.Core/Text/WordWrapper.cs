@@ -37,7 +37,7 @@ public static class WordWrapper
         var line = new StringBuilder();
         double width = 0;
 
-        foreach (string word in paragraph.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        foreach (string word in Words(paragraph))
         {
             List<(string Text, double Width)> tokens = Tokens(word, measurer);
             double wordWidth = tokens.Sum(t => t.Width);
@@ -81,6 +81,49 @@ public static class WordWrapper
         lines.Add(line.ToString());
     }
 
+    /// <summary>
+    /// The words of a paragraph: text between spaces, where a placeholder's own spaces (as in a font code like
+    /// <c>{%fＭＳ ゴシック;}</c>) don't count, so a line is never broken inside one.
+    /// </summary>
+    private static List<string> Words(string paragraph)
+    {
+        var words = new List<string>();
+        var word = new StringBuilder();
+        for (int i = 0; i < paragraph.Length; i++)
+        {
+            char c = paragraph[i];
+            if ((c == '{' || c == '}') && i + 1 < paragraph.Length && paragraph[i + 1] == c)
+            {
+                word.Append(c).Append(c);
+                i++;
+            }
+            else if (c == '{' && paragraph.IndexOf('}', i + 1) is int end and > 0)
+            {
+                word.Append(paragraph, i, end - i + 1);
+                i = end;
+            }
+            else if (c == ' ')
+            {
+                if (word.Length > 0)
+                {
+                    words.Add(word.ToString());
+                    word.Clear();
+                }
+            }
+            else
+            {
+                word.Append(c);
+            }
+        }
+
+        if (word.Length > 0)
+        {
+            words.Add(word.ToString());
+        }
+
+        return words;
+    }
+
     /// <summary>Characters (by code point) and placeholders, with their widths.</summary>
     private static List<(string Text, double Width)> Tokens(string text, ITextMeasurer measurer)
     {
@@ -113,10 +156,13 @@ public static class WordWrapper
     }
 }
 
-/// <summary>Widths in columns: one per character, two for full-width (East Asian wide) characters.</summary>
-public sealed class FixedWidthMeasurer : ITextMeasurer
+/// <summary>
+/// Widths in columns: one per character, two for full-width (East Asian wide) characters, times
+/// <paramref name="scale"/> for text drawn smaller.
+/// </summary>
+public sealed class FixedWidthMeasurer(double scale = 1) : ITextMeasurer
 {
-    public double Width(int codePoint) => IsWide(codePoint) ? 2 : 1;
+    public double Width(int codePoint) => (IsWide(codePoint) ? 2 : 1) * scale;
 
     private static bool IsWide(int c) =>
         c is >= 0x1100 and <= 0x115F

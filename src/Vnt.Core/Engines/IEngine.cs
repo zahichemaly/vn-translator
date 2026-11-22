@@ -53,8 +53,27 @@ public interface IEngine
     /// Word-wrap settings detected from the game, or null when they can't be. May copy the game's font file into
     /// the project folder, which the settings then point to.
     /// </summary>
-    Task<WrapSettings?> SuggestWrapAsync(string gameDirectory, string projectDirectory, CancellationToken cancellationToken);
+    /// <param name="extractedFolder">
+    /// Files extracted from the game by another tool, read instead of the archives' copies (for games whose
+    /// archives can't be read).
+    /// </param>
+    Task<WrapSettings?> SuggestWrapAsync(
+        string gameDirectory, string projectDirectory, string? extractedFolder, CancellationToken cancellationToken);
 
     /// <summary>Reads a font in a format specific to this engine, or returns null to fall back to TrueType/OpenType.</summary>
     IFontMetrics? LoadFont(string fileName, byte[] data);
+
+    /// <summary>
+    /// For games whose archives are encrypted: compares files extracted by another tool with the archives and, if
+    /// it can, saves what <see cref="IArchiveFormat.BuildAsync"/> needs to encrypt our patch the same way, so the
+    /// game reads it correctly. Returns null when there's nothing to do, for example because the archives aren't
+    /// encrypted.
+    /// </summary>
+    Task<PatchEncryptionResult?> LearnPatchEncryptionAsync(
+        string gameDirectory, string? ownPatchFileName, string extractedFolder, string projectDirectory, CancellationToken cancellationToken);
 }
+
+/// <summary>What <see cref="IEngine.LearnPatchEncryptionAsync"/> found.</summary>
+/// <param name="Ready">The patch will be encrypted to match the game.</param>
+/// <param name="Message">What to tell the user: how the patch will be encrypted, or why it can't be.</param>
+public sealed record PatchEncryptionResult(bool Ready, string Message);

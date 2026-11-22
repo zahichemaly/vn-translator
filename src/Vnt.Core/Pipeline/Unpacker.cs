@@ -14,8 +14,10 @@ public sealed record UnpackOptions(string? FromFolder = null, bool AllFiles = fa
 /// <param name="ScriptCount">Scripts whose text was read.</param>
 /// <param name="UnitCount">Translatable lines found.</param>
 /// <param name="KeptTranslations">Previously imported translations carried over to the new text.</param>
+/// <param name="PatchEncryption">For files from a folder: whether the patch will be encrypted to match the game.</param>
 public sealed record UnpackResult(
-    int SourceCount, int FileCount, int ScriptCount, int UnitCount, int KeptTranslations, IReadOnlyList<string> Warnings);
+    int SourceCount, int FileCount, int ScriptCount, int UnitCount, int KeptTranslations, IReadOnlyList<string> Warnings,
+    PatchEncryptionResult? PatchEncryption = null);
 
 /// <summary>
 /// <c>vnt unpack</c>: extracts the game's files into <c>raw/</c> and reads their text into <c>store/</c>.
@@ -57,7 +59,13 @@ public sealed class Unpacker
 
             FileSystem.ReplaceDirectory(rawStaging, project.RawDirectory);
             FileSystem.ReplaceDirectory(storeStaging, project.StoreDirectory);
-            return new UnpackResult(sourceCount, files.Count, scripts, units, kept, warnings);
+
+            // Games that decrypt every archive also decrypt our patch; extracted originals show how to encrypt it.
+            PatchEncryptionResult? encryption = options.FromFolder is { } extractedFolder
+                ? await engine.LearnPatchEncryptionAsync(
+                    project.Config.GameDirectory, project.Config.PatchFileName, extractedFolder, project.Root, cancellationToken)
+                : null;
+            return new UnpackResult(sourceCount, files.Count, scripts, units, kept, warnings, encryption);
         }
         catch
         {
@@ -80,8 +88,13 @@ public sealed class Unpacker
             throw new VntException($"Folder not found: {root}");
         }
 
+        // The game finds files by their override key (for KiriKiri, the file name), so only one file per key can be
+        // patched. Unlike archives, a folder has no load order: the first path in sorted order wins.
         var files = new List<string>();
-        foreach (string file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+        var seen = new Dictionary<string, string>(StringComparer.Ordinal);
+        var repeated = new List<(string Path, string Kept)>();
+        foreach (string file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+                     .Order(StringComparer.Ordinal))
         {
             cancellationToken.ThrowIfCancellationRequested();
             string relative = SafePaths.ToRelative(root, file);
@@ -97,10 +110,27 @@ public sealed class Unpacker
                 continue;
             }
 
+            string key = engine.GetOverrideKey(path);
+            if (!seen.TryAdd(key, path))
+            {
+                repeated.Add((path, seen[key]));
+                continue;
+            }
+
             string target = SafePaths.Combine(staging, path);
             FileSystem.EnsureParentDirectory(target);
             File.Copy(file, target);
             files.Add(path);
+        }
+
+        if (repeated.Count > 0)
+        {
+            (string path, string kept) = repeated[0];
+            warnings.Add(
+                $"Skipped {repeated.Count:N0} {(repeated.Count == 1 ? "file" : "files")} with the same name as a file already " +
+                $"used (for example '{Shorten(path)}', kept '{Shorten(kept)}'). The game finds files by name, so only one " +
+                "copy of each can be used. If these are copies made by other tools, point --from-folder at a folder that " +
+                "holds only the game's own files.");
         }
 
         return (1, files);
@@ -213,6 +243,12 @@ public sealed class Unpacker
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 warnings.Add($"Couldn't read the text in {path}: {ex.Message}");
+                continue;
+            }
+
+            if (extracted.Count == 0)
+            {
+                // Files the format reads but that hold no text, such as data tables, need no translation file.
                 continue;
             }
 

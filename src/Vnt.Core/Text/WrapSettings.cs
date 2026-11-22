@@ -34,6 +34,13 @@ public sealed record WrapSettings
     /// <summary>How many lines the message window shows; longer translations are reported by <c>vnt validate</c>.</summary>
     public int MaxLines { get; init; } = 3;
 
+    /// <summary>
+    /// The smallest text size, in percent, that a line too long for the window may be drawn at to fit in
+    /// <see cref="MaxLines"/>. 100 (the default) never shrinks. It needs a script format that can change the text
+    /// size, such as KiriKiri's <c>%90;</c>, and a font drawn at any size (not a pre-rendered one).
+    /// </summary>
+    public int MinScale { get; init; } = 100;
+
     /// <summary>Which kinds of lines are wrapped. Choices and names are usually short and left alone.</summary>
     public IReadOnlyList<TextKind> Kinds { get; init; } = [TextKind.Dialogue];
 
@@ -43,11 +50,20 @@ public sealed record WrapSettings
     /// The measurer for these settings, loading the font file from the project folder if needed.
     /// <paramref name="loadFont"/> can read engine-specific font formats; TrueType/OpenType is the fallback.
     /// </summary>
-    public ITextMeasurer CreateMeasurer(string projectRoot, Func<string, byte[], IFontMetrics?>? loadFont = null)
+    public ITextMeasurer CreateMeasurer(string projectRoot, Func<string, byte[], IFontMetrics?>? loadFont = null) =>
+        MeasurerAt(LoadFont(projectRoot, loadFont), 1);
+
+    /// <summary>A measurer for text drawn at <paramref name="scale"/> times the normal size (1 = normal).</summary>
+    /// <param name="font">From <see cref="LoadFont"/>; null in fixed mode.</param>
+    public ITextMeasurer MeasurerAt(IFontMetrics? font, double scale) =>
+        font is null ? new FixedWidthMeasurer(scale) : new FontMeasurer(font, FontSize * scale, Pitch);
+
+    /// <summary>The font file these settings measure with, or null when they count columns.</summary>
+    public IFontMetrics? LoadFont(string projectRoot, Func<string, byte[], IFontMetrics?>? loadFont = null)
     {
         if (Mode != WrapMode.Proportional)
         {
-            return new FixedWidthMeasurer();
+            return null;
         }
 
         if (string.IsNullOrEmpty(Font))
@@ -62,14 +78,15 @@ public sealed record WrapSettings
         }
 
         byte[] data = File.ReadAllBytes(path);
-        IFontMetrics font = loadFont?.Invoke(Path.GetFileName(path), data) ?? TrueTypeFont.Load(data);
-        return new FontMeasurer(font, FontSize, Pitch);
+        return loadFont?.Invoke(Path.GetFileName(path), data) ?? TrueTypeFont.Load(data);
     }
 
     public string Describe() => Mode switch
     {
         WrapMode.Off => "off",
-        WrapMode.Fixed => $"{Width:0.#} columns, up to {MaxLines} lines",
-        _ => $"{Width:0.#} px with {Font} at {FontSize:0.#} px (pitch {Pitch:0.#}), up to {MaxLines} lines",
+        WrapMode.Fixed => $"{Width:0.#} columns, up to {MaxLines} lines{DescribeShrinking()}",
+        _ => $"{Width:0.#} px with {Font} at {FontSize:0.#} px (pitch {Pitch:0.#}), up to {MaxLines} lines{DescribeShrinking()}",
     };
+
+    private string DescribeShrinking() => MinScale < 100 ? $", longer ones drawn down to {MinScale}%" : "";
 }

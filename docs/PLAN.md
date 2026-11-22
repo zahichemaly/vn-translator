@@ -39,8 +39,37 @@ other engines can be added later without changing the core.
   - **Word wrap**, with settings detected from the game and calibrated in it: the test game draws messages
     with the pre-rendered font `font8_24.tft`, and its window fits 612 px. Wrapped English lines showed up
     in the game exactly as vnt laid them out.
+- **Second test game: checked** (2026-11-23). Another KiriKiri game, with encrypted archives; findings in
+  [TEST-GAME2.md](TEST-GAME2.md).
+  - **Encryption:** per-game XOR (cxdec style) in the `.tpm` plugin. `inspect` reports it, and the files
+    come from another tool through `unpack --from-folder`. The archive index stays readable, so extracted
+    files can be checked against it.
+  - **Results:** 17,394 lines and 23 choices are found and round-trip. A translated line ends up in the
+    patch, wrapped and in the file's own form.
+  - **Fixes it needed** (the first game is unchanged):
+    - `*.txt.scn` scenario names
+    - `\n` escapes as line breaks
+    - negative `%p` codes
+    - the speech and search copies of each line
+    - never wrapping inside a placeholder
+    - one file per name in `--from-folder`
+    - wrap detection from extracted files, with the font registered for the message face
+  - **Our unencrypted patch crashes it** ("invalid psb file"): the game decrypts every archive, ours
+    included.
+  - **The way around it:** the decryption depends only on each file's hash and position, so one extracted
+    original gives the exact key stream for its hash, and our files can be encrypted with it.
+  - **Confirmed in the game:** the game accepts a patch encrypted this way, without `version.dll`.
+    `unpack --from-folder` now learns the key and `repack` encrypts the patch with it.
+  - **Word wrap:**
+    - **Calibrated:** the window shows 48 ruler digits per row and 3 rows. 700 px stays: the sample wrapped
+      there showed correctly.
+    - **What the calibration showed:** the game doesn't start a new page when a message runs past 3 rows; it
+      draws over the buttons.
+    - **The fix:** `repack` now draws such lines smaller with the game's size code (`minScale`, 80% for this
+      game). Confirmed in the game: a line drawn at 90% fit in the window's 3 rows.
 - **Next:** phase 3 (`.ks` scripts: menus and system text), or phase 7 (AI translation) to start
-  translating the story.
+  translating the story. Phase 7 is planned in detail in
+  [PHASE-7-AI-TRANSLATION.md](PHASE-7-AI-TRANSLATION.md).
 
 ## Decisions
 
@@ -53,7 +82,7 @@ other engines can be added later without changing the core.
 | Format code | Everything KiriKiri-specific is written from scratch. Existing projects are documentation only (see [References](#references)). |
 | Translation files | JSON: one file per script, plus `names.json` for speaker names. |
 | Config files | JSON (`project.json`, game profiles). TOML isn't in the standard library. |
-| Encrypted games | Use KirikiriTools' `version.dll`, downloaded by the user and copied into the game folder by `vnt install`. Our own hook is a later, optional phase. Encryption we can't handle yet follows the steps in [Unsupported encryption](#unsupported-encryption-later). |
+| Encrypted games | **Extracting:** files from another tool through `unpack --from-folder`. **Loading the patch:** `repack` encrypts it with the key stream of one extracted original (see [XP3 archives](#xp3-archives)), confirmed in the second test game. KirikiriTools' `version.dll` stays the fallback for schemes this can't cover. Encryption we can't handle yet follows the steps in [Unsupported encryption](#unsupported-encryption-later). |
 | AI translation | Planned for phase 7: `vnt translate` fills the translation JSON files using AI models (GPT, Claude Opus, Claude Fable, …) before repacking. The architecture accounts for it now; nothing is built yet. See [AI translation](#ai-translation-planned). |
 
 ## Workflow
@@ -154,7 +183,7 @@ vn-translator/
   VnTranslator.slnx
   global.json                    pins the .NET 10 SDK and the MSTest version
   Directory.Build.props          shared settings (net10.0, nullable, warnings as errors, output to artifacts/)
-  docs/                          PLAN.md, TEST-GAME.md
+  docs/                          PLAN.md, TEST-GAME.md, TEST-GAME2.md, PHASE-7-AI-TRANSLATION.md
   src/
     Vnt.Core/                    knows nothing about KiriKiri
       Models/                    TextUnit, TextKind, TranslationStatus
@@ -300,6 +329,21 @@ VN Translator/               wherever you unzip vnt.exe
 - **Encrypted archives:** `inspect` reports the signs (checksum mismatches, zlib failures, unreadable text,
   hashed file names). Extraction then goes through `--from-folder`, using files from GARbro or KrkrExtract,
   or the `version.dll` dump mode (`extract-unencrypted.txt`).
+- **Seen in the second test game:** the index is readable (names, sizes, and the Adler-32 of the decrypted
+  files), and only the contents are encrypted, after decompression. Extracted files can therefore be checked
+  against the index ([TEST-GAME2.md](TEST-GAME2.md)).
+- **Encrypting the patch** (games that decrypt every archive, ours included):
+  - **What it relies on:** KiriKiri 2 gives a game's decryption code only a file's hash (its Adler-32 field)
+    and the position in the file. So the key stream for one hash is the encrypted bytes XOR the plain bytes of
+    any original file with that hash.
+  - **Learning:** `unpack --from-folder` finds the largest extracted original (same name, size and Adler-32 as
+    in the archive). If its archive copy differs, the archives are encrypted, and its key stream and hash are
+    saved in the project (`keys/xp3-patch.key`).
+  - **Writing:** `repack` XORs every file with that key stream and stores the donor's hash. The game's own
+    decryption then gives back the plain files.
+  - **Limits:** no reverse engineering is needed, but the donor must be at least as large as the largest
+    patched file. Schemes that depend on anything else, such as the file name, need `version.dll` or a
+    per-game class.
 
 ### Unsupported encryption (later)
 
@@ -349,8 +393,10 @@ slot and patch encryption are later work.
 
 ### `.scn` scenarios (PSB)
 
-Built in phase 5 and confirmed in the test game.
+Built in phase 5, confirmed in the test game, and checked against the second test game.
 
+- **Which files:** every `.scn` file, such as `1_01.ks.scn` or `s101.txt.scn`. Data tables without scenes give
+  no text and get no translation file.
 - **Compressed wrapper:** `mdf\0` + uncompressed size + zlib data; saving keeps the wrapping.
 - **PSB reader:** header (versions 2–4), name table (a byte trie), string table, typed value tree, resources.
 - **PSB writer:**
@@ -363,15 +409,22 @@ Built in phase 5 and confirmed in the test game.
   - **Safety net:** read, write and read again gives an identical value tree for every real file, and
     writing is repeatable.
 - **Scenario layout** (per scn-tool): `scenes[{label, title, texts[], selects[{text}]}]`, with two text
-  layouts: v1 `[name, display_name, text, …]` (the test game) and v2 `[name, [[display_name, text, …], …]]`.
+  layouts:
+  - **v1:** `[name, display_name, text, voice, flag, state, nowait, speech_text, search_text]`, the last three
+    optional. Both test games use it.
+  - **v2:** `[name, [[display_name, text, speech_text, search_text], …]]`.
+- **Speech and search copies:** the message without codes, for text-to-speech and the scene search (KAGEX's
+  `StorageData.tjs`). A translated line gives them its plain translation; untranslated lines keep theirs.
 - **Line IDs** follow the structure: `1_01.ks.scn#s2.t0` (scene 2, text 0), `#s2.t0.d1` for v2 dialogues,
   `#s3.c0` for choices, `#s3.title`.
 - **Speakers:** `display_name` (e.g. `？？？`) wins over `name` for the speaker shown to translators.
   Translating names (phase 6) will set `display_name` and leave `name` alone, because the game also uses
   `name` as an internal ID.
-- **Formatting codes** (`%f…;`, `%b`, `%D1149`, `#color;`, `$eval;`, `&image;`, … from VNTextPatch's list)
-  become `{code}` placeholders, and literal braces are doubled. Line breaks (`\n`) and ruby readings
-  (`[ruby]text`) stay as plain text.
+- **Formatting codes** (`%f…;`, `%b`, `%p-1;`, `%D1149`, `#color;`, `$eval;`, `&image;`, …, from VNTextPatch's
+  list and KAGEX's `TextTagConverter.tjs`) become `{code}` placeholders, and literal braces are doubled.
+- **Line breaks and ruby readings** (`[ruby]text`) stay as plain text. Games store line breaks as newline
+  characters (the first test game) or as the escape `\n` (the second); both show as line breaks, and `repack`
+  writes them back in the form the file uses.
 
 ### Word wrap
 
@@ -379,7 +432,7 @@ Built in phase 6 and calibrated in the test game.
 
 - **When it runs:** at `repack`. Translators (and the AI step) write plain sentences, and vnt breaks them at
   spaces so every row fits the message window. Line breaks a translator writes are kept, placeholders take
-  no space, and a word wider than a whole line is split.
+  no space and are never split, and a word wider than a whole line is split.
 - **Modes** (the `wrap` section of `project.json`):
   - `fixed`: width in columns, with full-width characters counting 2.
   - `proportional`: width in pixels, measured with a font file at a size plus the game's letter spacing.
@@ -389,19 +442,34 @@ Built in phase 6 and calibrated in the test game.
 - **Detected at `vnt init`** (KiriKiri):
   - **From `Config.tjs`:** the message layer's width minus margins and the characters kept free at the
     right, plus font size, letter spacing and how many lines fit.
-  - **The font:** the pre-rendered font mapped for the game's message face, otherwise the first font file
-    in its archives. It's copied into the project's `fonts/` folder.
+  - **The font,** copied into the project's `fonts/` folder. In order of preference:
+    1. the pre-rendered font mapped for the game's message face
+    2. the font file registered for that face (KAGEX's `embfontlist.tjs`)
+    3. the first font file in the game
+  - **Encrypted games:** when the archives can't be read, `unpack --from-folder` runs detection on the
+    extracted files instead.
 - **Calibration:** many games lay out their window in other files, so the detected width is a starting point.
   1. `vnt repack --wrap-test` replaces the first lines of the first script. Line 1 is a 100-character ruler
      the game breaks wherever its window ends; line 2 is a sample wrapped with the current settings.
   2. The command prints how to turn the ruler's count into a width.
   3. Apply it with `vnt config wrap-width <n>`; `vnt config wrap auto` detects again.
-- **Overflow warnings:** `vnt validate` reports translations that need more rows than `maxLines`.
+  4. The sample is cut to `maxLines` rows. When lines can shrink, a third line shows one drawn smaller.
+- **Lines too long for the window** (`minScale`):
+  - **Why:** games may not start a new page when a message needs more rows than the window shows. The second
+    test game draws the extra rows over its buttons.
+  - **Shrinking:** `repack` draws such lines smaller, at the largest size from 95% down to `minScale` (5% steps)
+    at which they fit. The script format writes the size code; for `.scn` that's `%90;…%;`.
+  - **Defaults:** detection sets `minScale` to 80 for fonts drawn at any size, and to 100 (never shrink) for
+    pre-rendered `.tft` fonts, whose sizes are fixed. `vnt config wrap-min-scale <n>` changes it.
+- **Overflow warnings:** `vnt validate` reports translations that need more rows than `maxLines` even at
+  `minScale`, and counts the lines it will draw smaller.
 - **Not wrapped by default:** choices and names (`kinds: ["dialogue"]`).
 
 ## AI translation (planned)
 
-Built in phase 7. Only the parts listed under "Prepared now" are built earlier.
+Built in phase 7. Only the parts listed under "Prepared now" are built earlier. The detailed plan
+(decisions, prompts, batching, refusals, cost, milestones) is in
+[PHASE-7-AI-TRANSLATION.md](PHASE-7-AI-TRANSLATION.md).
 
 ### Prepared now (phases 1–6)
 
@@ -492,8 +560,11 @@ Phase 5 swaps with phase 3 if `inspect` shows the game only uses `.scn` files.
    extracted by GARbro / KrkrExtract, or the `version.dll` dump mode; reverse-engineering the scheme
    later (see [Unsupported encryption](#unsupported-encryption-later)).
 2. **Hashed file names** in newer XP3 archives. Same fallback.
-3. **`version.dll` may not work for some games** (the "psb" storage type, unusual launchers). Not needed for the
-   test game, which loads our unencrypted patch directly (phase 2).
+3. **`version.dll` may not work for some games** (the "psb" storage type, unusual launchers). Neither test game
+   needs it:
+   - **First game:** loads our unencrypted patch directly (phase 2).
+   - **Second game:** encrypted, it loads the patch vnt encrypts with an extracted original's key stream
+     ([TEST-GAME2.md](TEST-GAME2.md)).
 4. **Files a patch can't replace.** In KiriKiri, files at the root of data.xp3 are found before any patch.
    `unpack` and `inspect` handle this. `repack` doesn't yet refuse translations of such files; that check comes
    with the `.ks` format (phase 3), since the test game's two root files hold no dialogue.

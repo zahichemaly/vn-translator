@@ -31,14 +31,87 @@ public sealed class ScnScriptFormatTests
                     List(Str("ナツ"), Str("？？？"), Str("誰？{本当に}"), PsbNull.Instance, new PsbInt(10), Obj()))),
                 ("selects", List(Obj(("target", Str("*a")), ("text", Str("リンゴ飴？")))))))))));
 
+    /// <summary>
+    /// A scenario in the layout the second test game uses (docs/TEST-GAME2.md): line breaks are the escape \n, and
+    /// some texts end with [nowait, speech_text, search_text].
+    /// </summary>
+    private static byte[] EscapedScenario() => PsbWriter.Write(FileWith(Obj(
+        ("name", Str("s101.txt")),
+        ("scenes", List(Obj(
+            ("label", Str("*start")),
+            ("title", Str("")),
+            ("texts", List(
+                List(PsbNull.Instance, PsbNull.Instance, Str(@"人間の法律を\n当てはめれば。"), PsbNull.Instance, new PsbInt(64), Obj(),
+                    PsbNull.Instance, Str("人間の法律を当てはめれば。"), Str("人間の法律を当てはめれば。")),
+                List(Str("美亜"), PsbNull.Instance, Str("「待って」"), PsbNull.Instance, new PsbInt(64), Obj())))))))));
+
     [TestMethod]
-    public void CanHandle_OnlyScenarioFiles()
+    public void CanHandle_ScnFiles()
     {
         Assert.IsTrue(_format.CanHandle("scn/1_01.ks.scn"));
         Assert.IsTrue(_format.CanHandle("1_01.KS.SCN"));
-        Assert.IsFalse(_format.CanHandle("charvoice.scn"));
+        Assert.IsTrue(_format.CanHandle("scn/s101.txt.scn"), "Scenarios compiled from .txt sources.");
+        Assert.IsTrue(_format.CanHandle("charvoice.scn"), "Read, but data tables have no scenes and so no text.");
         Assert.IsFalse(_format.CanHandle("main/custom.ks"));
     }
+
+    [TestMethod]
+    public void NewlineEscapes_ShowAsLineBreaksAndAreWrittenBackAsEscapes()
+    {
+        const string path = "s101.txt.scn";
+        byte[] original = EscapedScenario();
+
+        IReadOnlyList<TextUnit> units = _format.Extract(path, original, Profile);
+        Assert.AreEqual("人間の法律を\n当てはめれば。", units[0].Source, "The escape becomes a line break, not a placeholder.");
+
+        byte[] patched = _format.Inject(path, original, Lines(new() { [units[0].Id] = "By human law,\nthat is." }), Profile);
+        List<PsbValue> text = SceneText(patched, 0);
+        Assert.AreEqual(@"By human law,\nthat is.", ((PsbString)text[2]).Value, "Written in the form the file uses.");
+
+        byte[] restored = _format.Inject(path, patched, Lines(new() { [units[0].Id] = units[0].Source }), Profile);
+        Assert.AreEqual(@"人間の法律を\n当てはめれば。", ((PsbString)SceneText(restored, 0)[2]).Value);
+    }
+
+    [TestMethod]
+    public void SpeechAndSearchCopies_FollowTheTranslation()
+    {
+        const string path = "s101.txt.scn";
+        byte[] original = EscapedScenario();
+        IReadOnlyList<TextUnit> units = _format.Extract(path, original, Profile);
+        var translations = new Dictionary<string, string>
+        {
+            [units[0].Id] = "By human{%p-1;} law,\nthat is.",
+            [units[1].Id] = "\"Wait.\"",
+        };
+
+        byte[] patched = _format.Inject(path, original, Lines(translations), Profile);
+
+        List<PsbValue> first = SceneText(patched, 0);
+        Assert.AreEqual(9, first.Count);
+        Assert.AreEqual("By human law, that is.", ((PsbString)first[7]).Value, "Speech text: no codes or line breaks.");
+        Assert.AreEqual("By human law, that is.", ((PsbString)first[8]).Value, "Search text.");
+        Assert.AreEqual(6, SceneText(patched, 1).Count, "Texts without copies don't get any.");
+
+        // An unchanged line keeps its copies, so putting the Japanese back gives the original file.
+        byte[] untouched = _format.Inject(path, original, Lines(new() { [units[0].Id] = units[0].Source }), Profile);
+        Assert.IsTrue(PsbValue.StructuralEquals(PsbReader.Read(original).Root, PsbReader.Read(untouched).Root));
+    }
+
+    [TestMethod]
+    public void SpeechAndSearchCopies_InTheV2Layout()
+    {
+        byte[] data = PsbWriter.Write(FileWith(Obj(("scenes", List(Obj(
+            ("label", Str("*a")),
+            ("texts", List(List(Str("ハル"), List(List(PsbNull.Instance, Str("一つ目"), Str("ひとつめ"), Str("一つ目"))))))))))));
+
+        byte[] patched = _format.Inject(Path, data, Lines(new() { ["1_01.ks.scn#s0.t0.d0"] = "First" }), Profile);
+
+        List<PsbValue> dialogue = ((PsbList)((PsbList)SceneText(patched, 0)[1]).Items[0]).Items;
+        CollectionAssert.AreEqual(new[] { "First", "First", "First" }, dialogue.Skip(1).Select(v => ((PsbString)v).Value).ToArray());
+    }
+
+    private static List<PsbValue> SceneText(byte[] data, int index) =>
+        ((PsbList)((PsbList)((PsbObject)((PsbList)((PsbObject)PsbReader.Read(data).Root)["scenes"]!).Items[0])["texts"]!).Items[index]).Items;
 
     [TestMethod]
     public void Extract_FindsDialogueChoicesAndTitles()
@@ -148,12 +221,38 @@ public sealed class ScnScriptFormatTests
     [DataRow("a%D1149　b", "a{%D1149}　b")]
     [DataRow("%f明朝;x%r", "{%f明朝;}x{%r}")]
     [DataRow("#FF0000;赤%C", "{#FF0000;}赤{%C}")]
+    [DataRow("そして%p-1;%fＭＳ ゴシック;――%p;%fuser;殺人", "そして{%p-1;}{%fＭＳ ゴシック;}――{%p;}{%fuser;}殺人")]
+    [DataRow("a%d50b%w;c", "a{%d50}b{%w;}c")]
+    [DataRow(@"\i字下げ\r", @"{\i}字下げ{\r}")]
     [DataRow("[恋]天体", "[恋]天体")]
     [DataRow("{x}", "{{x}}")]
     public void Placeholders_RoundTrip(string raw, string source)
     {
         Assert.AreEqual(source, ScnText.ToSource(raw));
         Assert.AreEqual(raw, ScnText.FromTranslation(source));
+    }
+
+    [TestMethod]
+    public void ScaledText_UsesTheSizeCodeAndResetsIt()
+    {
+        const string path = "s101.txt.scn";
+        byte[] original = EscapedScenario();
+        IReadOnlyList<TextUnit> units = _format.Extract(path, original, Profile);
+        string scaled = _format.ScaleText("A long line,\nshrunk.", 90)!;
+
+        byte[] patched = _format.Inject(path, original, Lines(new() { [units[0].Id] = scaled }), Profile);
+
+        List<PsbValue> text = SceneText(patched, 0);
+        Assert.AreEqual(@"%90;A long line,\nshrunk.%;", ((PsbString)text[2]).Value, "Draw at 90%, then back to the normal size.");
+        Assert.AreEqual("A long line, shrunk.", ((PsbString)text[7]).Value, "The speech copy has no codes.");
+        Assert.AreEqual("{%90;}A long line,\nshrunk.{%;}", _format.Extract(path, patched, Profile)[0].Source);
+    }
+
+    [TestMethod]
+    public void PlainText_DropsCodesAndLineBreaks()
+    {
+        Assert.AreEqual("And then--murder.", ScnText.ToPlainText("And then{%p-1;}{%fＭＳ ゴシック;}--{%p;}{%fuser;}murder."));
+        Assert.AreEqual("One two {braces}", ScnText.ToPlainText("One\ntwo  {{braces}}"));
     }
 
     [TestMethod]

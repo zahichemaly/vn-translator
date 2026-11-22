@@ -6,9 +6,11 @@ is installed into the game. The first supported engine is KiriKiri.
 
 **Status:** KiriKiri games whose story is in compiled `.scn` scenarios can be translated end to end, tested
 in a real game:
-- lines and speaker names are extracted to JSON
+- lines and speaker names are extracted to JSON (from encrypted games too, using files extracted by another
+  tool with `vnt unpack --from-folder`)
 - translations are checked and wrapped to the game's message window
-- everything is repacked into a patch the game loads
+- everything is repacked into a patch the game loads (for encrypted games, encrypted to match, so no extra DLL
+  is needed)
 
 `.ks` scripts and AI translation come next. See [docs/PLAN.md](docs/PLAN.md) for the full plan.
 
@@ -70,3 +72,5 @@ The shipped program uses only the .NET standard library. MSTest is used for test
 
 - [docs/PLAN.md](docs/PLAN.md): decisions, architecture, phases and risks
 - [docs/TEST-GAME.md](docs/TEST-GAME.md): the game used for testing and what was found in it
+- [docs/TEST-GAME2.md](docs/TEST-GAME2.md): a second test game, with encrypted archives
+- [docs/PHASE-7-AI-TRANSLATION.md](docs/PHASE-7-AI-TRANSLATION.md): the plan for AI translation

@@ -42,7 +42,11 @@ internal sealed class FakeEngine : IEngine
         return highest == 0 ? "patch" + Extension : $"patch{highest + 1}{Extension}";
     }
 
-    public string GetOverrideKey(string entryPath) => entryPath.ToLowerInvariant();
+    /// <summary>When set, files replace each other by file name alone, like KiriKiri's.</summary>
+    public bool OverrideByFileName { get; init; }
+
+    public string GetOverrideKey(string entryPath) =>
+        (OverrideByFileName ? Path.GetFileName(entryPath) : entryPath).ToLowerInvariant();
 
     /// <summary>When set, patch entries keep only their file name, like KiriKiri's.</summary>
     public bool FlattenPatchPaths { get; init; }
@@ -56,12 +60,33 @@ internal sealed class FakeEngine : IEngine
     public string GetPatchEntryPath(string scriptPath) => FlattenPatchPaths ? Path.GetFileName(scriptPath) : scriptPath;
 
     /// <summary>What SuggestWrapAsync returns.</summary>
-    public WrapSettings? SuggestedWrap { get; init; }
+    public WrapSettings? SuggestedWrap { get; set; }
 
-    public Task<WrapSettings?> SuggestWrapAsync(string gameDirectory, string projectDirectory, CancellationToken cancellationToken) =>
-        Task.FromResult(SuggestedWrap);
+    /// <summary>The extracted folder SuggestWrapAsync was last given.</summary>
+    public string? LastWrapFolder { get; private set; }
+
+    public Task<WrapSettings?> SuggestWrapAsync(
+        string gameDirectory, string projectDirectory, string? extractedFolder, CancellationToken cancellationToken)
+    {
+        LastWrapFolder = extractedFolder;
+        return Task.FromResult(SuggestedWrap);
+    }
 
     public IFontMetrics? LoadFont(string fileName, byte[] data) => null;
+
+    /// <summary>What LearnPatchEncryptionAsync returns; when ready, it also writes the fake key file.</summary>
+    public PatchEncryptionResult? PatchEncryption { get; set; }
+
+    public async Task<PatchEncryptionResult?> LearnPatchEncryptionAsync(
+        string gameDirectory, string? ownPatchFileName, string extractedFolder, string projectDirectory, CancellationToken cancellationToken)
+    {
+        if (PatchEncryption is { Ready: true })
+        {
+            await File.WriteAllTextAsync(Path.Combine(projectDirectory, FakeArchiveFormat.KeyFile), "key", cancellationToken);
+        }
+
+        return PatchEncryption;
+    }
 
     public Task<InspectionReport> InspectAsync(string gameDirectory, string? ownPatchFileName, CancellationToken cancellationToken)
     {
@@ -83,7 +108,11 @@ internal sealed class FakeArchiveFormat : IArchiveFormat
 {
     public IArchiveReader Open(string archivePath) => new Reader(ZipFile.OpenRead(archivePath));
 
-    public Task BuildAsync(string outputPath, IReadOnlyList<PackFile> files, CancellationToken cancellationToken)
+    /// <summary>A file in the project's folder named <see cref="KeyFile"/> stands in for a learned patch key.</summary>
+    public const string KeyFile = "fake-patch.key";
+
+    public Task<ArchiveBuildResult> BuildAsync(
+        string outputPath, IReadOnlyList<PackFile> files, string projectDirectory, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
         File.Delete(outputPath);
@@ -93,7 +122,8 @@ internal sealed class FakeArchiveFormat : IArchiveFormat
             zip.CreateEntryFromFile(file.SourcePath, file.EntryPath);
         }
 
-        return Task.CompletedTask;
+        return Task.FromResult(new ArchiveBuildResult(
+            File.Exists(Path.Combine(projectDirectory, KeyFile)) ? "encrypted with the fake key" : null));
     }
 
     private sealed class Reader : IArchiveReader
@@ -155,6 +185,9 @@ internal sealed class FakeScriptFormat : IScriptFormat
     /// <summary>A translation starting with '#' would become a comment line.</summary>
     public IReadOnlyList<string> CheckTranslation(string translation) =>
         translation.StartsWith('#') ? ["starts with '#', which makes the line a comment"] : [];
+
+    /// <summary>A size marker like <c>{size 90%}</c> in front of the line.</summary>
+    public string? ScaleText(string translation, int percent) => $"{{size {percent}%}}{translation}";
 
     private static List<(int Index, TextUnit Unit)> Parse(string path, byte[] data)
     {

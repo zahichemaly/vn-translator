@@ -174,6 +174,89 @@ public sealed class PipelineEndToEndTests
     }
 
     [TestMethod]
+    public async Task UnpackFromFolder_UsesOneFilePerName()
+    {
+        // Folders left by other tools can hold copies of the same script; the game finds files by name.
+        using var cli = new TestCli(new FakeEngine { OverrideByFileName = true });
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp));
+        cli.Temp.WriteFile("extracted/scenario/ch09.fakescript", "ハル: さようなら\n");
+        cli.Temp.WriteFile("extracted/translated/ch09.fakescript", "Haru: Goodbye\n");
+
+        CliResult unpack = await cli.RunOkAsync("unpack", "--from-folder", cli.Temp.Combine("extracted"));
+
+        AssertMentions(unpack.Out, "Extracted 1 file from");
+        AssertMentions(unpack.Err, "Skipped 1 file with the same name as a file already used");
+        AssertMentions(unpack.Err, "kept 'scenario/ch09.fakescript'");
+    }
+
+    [TestMethod]
+    public async Task Unpack_SkipsScriptsWithoutText()
+    {
+        using var cli = new TestCli();
+        string project = cli.ProjectDirectory("Some Game");
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp));
+        cli.Temp.WriteFile("extracted/scenario/ch09.fakescript", "ハル: さようなら\n");
+        cli.Temp.WriteFile("extracted/scenario/table.fakescript", "");
+
+        CliResult unpack = await cli.RunOkAsync("unpack", "--from-folder", cli.Temp.Combine("extracted"));
+
+        AssertMentions(unpack.Out, "Found 1 line in 1 script.");
+        Assert.IsFalse(File.Exists(Path.Combine(project, "store", "scenario", "table.fakescript.json")));
+    }
+
+    [TestMethod]
+    public async Task UnpackFromFolder_DetectsWordWrapFromTheExtractedFiles()
+    {
+        // Encrypted games give no wrap settings at init; the extracted files can.
+        var engine = new FakeEngine();
+        using var cli = new TestCli(engine);
+        string project = cli.ProjectDirectory("Some Game");
+        AssertMentions((await cli.RunOkAsync("init", FakeGame.Create(cli.Temp))).Out, "Word wrap: not detected");
+        cli.Temp.WriteFile("extracted/scenario/ch09.fakescript", "ハル: さようなら\n");
+        engine.SuggestedWrap = new Vnt.Core.Text.WrapSettings { Mode = Vnt.Core.Text.WrapMode.Fixed, Width = 40 };
+
+        CliResult unpack = await cli.RunOkAsync("unpack", "--from-folder", cli.Temp.Combine("extracted"));
+
+        AssertMentions(unpack.Out, "Word wrap: ");
+        Assert.AreEqual(cli.Temp.Combine("extracted"), engine.LastWrapFolder);
+        AssertMentions(File.ReadAllText(Path.Combine(project, "project.json")), "\"width\": 40");
+
+        // Settings the project already has are left alone.
+        engine.SuggestedWrap = new Vnt.Core.Text.WrapSettings { Mode = Vnt.Core.Text.WrapMode.Fixed, Width = 99 };
+        Assert.IsFalse((await cli.RunOkAsync("unpack", "--from-folder", cli.Temp.Combine("extracted"))).Out.Contains("Word wrap", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    public async Task UnpackFromFolder_LearnsPatchEncryption_AndRepackUsesIt()
+    {
+        var engine = new FakeEngine { PatchEncryption = new(true, "The archives are encrypted; the patch will be encrypted to match.") };
+        using var cli = new TestCli(engine);
+        string project = cli.ProjectDirectory("Some Game");
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp));
+        cli.Temp.WriteFile("extracted/scenario/ch09.fakescript", "ハル: さようなら\n");
+
+        AssertMentions((await cli.RunOkAsync("unpack", "--from-folder", cli.Temp.Combine("extracted"))).Out, "the patch will be encrypted to match");
+        await cli.RunOkAsync("export");
+        FakeGame.Translate(TranslationFile(project, "scenario/ch09.fakescript"), new() { ["scenario/ch09.fakescript#0001"] = "Goodbye" });
+        await cli.RunOkAsync("import");
+
+        AssertMentions((await cli.RunOkAsync("repack")).Out, "(encrypted with the fake key)");
+    }
+
+    [TestMethod]
+    public async Task UnpackFromFolder_WarnsWhenThePatchCantBeEncrypted()
+    {
+        var engine = new FakeEngine { PatchEncryption = new(false, "No extracted file matches the archives.") };
+        using var cli = new TestCli(engine);
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp));
+        cli.Temp.WriteFile("extracted/scenario/ch09.fakescript", "ハル: さようなら\n");
+
+        CliResult unpack = await cli.RunOkAsync("unpack", "--from-folder", cli.Temp.Combine("extracted"));
+
+        AssertMentions(unpack.Err, "warning: No extracted file matches the archives.");
+    }
+
+    [TestMethod]
     public async Task Inspect_PrintsTheEnginesReport()
     {
         using var cli = new TestCli();

@@ -91,8 +91,14 @@ public sealed class KiriKiriEngine : IEngine
     public Task<InspectionReport> InspectAsync(string gameDirectory, string? ownPatchFileName, CancellationToken cancellationToken) =>
         KiriKiriInspector.InspectAsync(this, gameDirectory, ownPatchFileName, cancellationToken);
 
-    public Task<WrapSettings?> SuggestWrapAsync(string gameDirectory, string projectDirectory, CancellationToken cancellationToken) =>
-        KiriKiriWrapDefaults.SuggestAsync(this, gameDirectory, projectDirectory, cancellationToken);
+    public Task<WrapSettings?> SuggestWrapAsync(
+        string gameDirectory, string projectDirectory, string? extractedFolder, CancellationToken cancellationToken) =>
+        KiriKiriWrapDefaults.SuggestAsync(this, gameDirectory, projectDirectory, extractedFolder, cancellationToken);
+
+    /// <summary>Learns the key for encrypting our patch from one extracted original (see <see cref="Xp3PatchKey"/>).</summary>
+    public Task<PatchEncryptionResult?> LearnPatchEncryptionAsync(
+        string gameDirectory, string? ownPatchFileName, string extractedFolder, string projectDirectory, CancellationToken cancellationToken) =>
+        Xp3PatchKey.LearnAsync(this, gameDirectory, ownPatchFileName, extractedFolder, projectDirectory, cancellationToken);
 
     /// <summary>KiriKiri pre-rendered fonts (.tft); other formats fall back to TrueType/OpenType.</summary>
     public IFontMetrics? LoadFont(string fileName, byte[] data) =>

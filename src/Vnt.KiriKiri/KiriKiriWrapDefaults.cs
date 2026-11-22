@@ -11,18 +11,29 @@ namespace Vnt.KiriKiri;
 
 /// <summary>
 /// Word-wrap defaults from a KAG game's <c>Config.tjs</c> (the message layer's size, margins, font size, letter
-/// spacing and line spacing) and its message font: the pre-rendered font (.tft) it maps for its message face if
-/// it has one, otherwise the first font file in its archives. The width is a starting value: games often lay out
+/// spacing and line spacing) and its message font. The font is, in order: the pre-rendered font (.tft) the game
+/// maps for its message face, the font file it registers for that face (for example in KAGEX's
+/// <c>embfontlist.tjs</c>), or the first font file it has. The width is a starting value: games often lay out
 /// their window in other files, which <c>vnt repack --wrap-test</c> measures.
+/// <para>
+/// Files come from the game's archives and, for games whose archives can't be read, from a folder of files
+/// extracted by another tool, which wins over the archives.
+/// </para>
 /// </summary>
 internal static partial class KiriKiriWrapDefaults
 {
     private static readonly string[] FontExtensions = [".ttf", ".otf", ".ttc"];
 
+    /// <summary>The smallest size for lines too long for the window, with a font drawn at any size.</summary>
+    private const int ShrinkableMinScale = 80;
+
+    /// <summary>A game file and how to read it.</summary>
+    private sealed record GameFile(string Path, Func<CancellationToken, Task<byte[]>> ReadAsync);
+
     public static async Task<WrapSettings?> SuggestAsync(
-        KiriKiriEngine engine, string gameDirectory, string projectDirectory, CancellationToken cancellationToken)
+        KiriKiriEngine engine, string gameDirectory, string projectDirectory, string? extractedFolder, CancellationToken cancellationToken)
     {
-        if (!Directory.Exists(gameDirectory))
+        if (!Directory.Exists(gameDirectory) && extractedFolder is null)
         {
             return null;
         }
@@ -30,58 +41,22 @@ internal static partial class KiriKiriWrapDefaults
         var readers = new List<Xp3Reader>();
         try
         {
-            var files = new Dictionary<string, (Xp3Reader Reader, Xp3Entry Entry)>(StringComparer.Ordinal);
-            var fixedKeys = new HashSet<string>(StringComparer.Ordinal);
-            foreach (string archive in engine.FindArchives(gameDirectory, null))
+            Dictionary<string, GameFile> files = CollectArchiveFiles(engine, gameDirectory, readers);
+            if (extractedFolder is not null && Directory.Exists(extractedFolder))
             {
-                Xp3Reader reader;
-                try
+                foreach ((string key, GameFile file) in CollectFolderFiles(engine, extractedFolder))
                 {
-                    reader = Xp3Reader.Open(archive);
-                }
-                catch (VntException)
-                {
-                    continue;
-                }
-
-                readers.Add(reader);
-                foreach (Xp3Entry entry in reader.Xp3Entries)
-                {
-                    if (SafePaths.Normalize(entry.Path) is not { } path || entry.Path.StartsWith("$$$", StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
-
-                    string key = engine.GetOverrideKey(path);
-                    if (fixedKeys.Contains(key))
-                    {
-                        continue;
-                    }
-
-                    files[key] = (reader, entry);
-                    if (!engine.IsReplaceable(archive, path))
-                    {
-                        fixedKeys.Add(key);
-                    }
+                    files[key] = file;
                 }
             }
 
-            if (!files.TryGetValue("config.tjs", out (Xp3Reader Reader, Xp3Entry Entry) config))
+            string? configText = await TryReadTextAsync(files, "config.tjs", cancellationToken);
+            if (configText is null)
             {
                 return null;
             }
 
-            string text;
-            try
-            {
-                text = KiriKiriText.Decode(await ReadAsync(config.Reader, config.Entry, cancellationToken)).Text;
-            }
-            catch (VntException)
-            {
-                return null;
-            }
-
-            Dictionary<string, double> values = ParseSettings(text);
+            Dictionary<string, double> values = ParseSettings(configText);
             if (!values.TryGetValue("mw", out double layerWidth))
             {
                 return null;
@@ -99,13 +74,20 @@ internal static partial class KiriKiriWrapDefaults
                 maxLines = Math.Max(1, (int)Math.Floor((usable + spacing) / (fontSize + spacing)));
             }
 
-            string? font = await CopyPrerenderedFontAsync(files, fontSize, projectDirectory, cancellationToken)
-                ?? await CopyFontAsync(files, projectDirectory, cancellationToken);
+            FontInfo fonts = await ReadFontInfoAsync(files, cancellationToken);
+            string? prerendered = await CopyPrerenderedFontAsync(files, fonts, fontSize, projectDirectory, cancellationToken);
+            string? font = prerendered
+                ?? await CopyRegisteredFontAsync(files, fonts, projectDirectory, cancellationToken)
+                ?? await CopyFirstFontAsync(files, projectDirectory, cancellationToken);
             return font is not null
                 ? new WrapSettings
                 {
                     Mode = WrapMode.Proportional, Width = width, Font = font, FontSize = fontSize, Pitch = pitch,
                     MaxLines = maxLines, Kinds = [TextKind.Dialogue],
+
+                    // A font drawn at any size lets lines too long for the window shrink; pre-rendered fonts come in
+                    // fixed sizes, so a smaller size could draw with a different font.
+                    MinScale = prerendered is null ? ShrinkableMinScale : 100,
                 }
                 : new WrapSettings
                 {
@@ -120,6 +102,86 @@ internal static partial class KiriKiriWrapDefaults
             {
                 reader.Dispose();
             }
+        }
+    }
+
+    /// <summary>The effective file set of the game's archives, keyed like the game finds files.</summary>
+    private static Dictionary<string, GameFile> CollectArchiveFiles(KiriKiriEngine engine, string gameDirectory, List<Xp3Reader> readers)
+    {
+        var files = new Dictionary<string, GameFile>(StringComparer.Ordinal);
+        if (!Directory.Exists(gameDirectory))
+        {
+            return files;
+        }
+
+        var fixedKeys = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string archive in engine.FindArchives(gameDirectory, null))
+        {
+            Xp3Reader reader;
+            try
+            {
+                reader = Xp3Reader.Open(archive);
+            }
+            catch (VntException)
+            {
+                continue;
+            }
+
+            readers.Add(reader);
+            foreach (Xp3Entry entry in reader.Xp3Entries)
+            {
+                if (SafePaths.Normalize(entry.Path) is not { } path || entry.Path.StartsWith("$$$", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                string key = engine.GetOverrideKey(path);
+                if (fixedKeys.Contains(key))
+                {
+                    continue;
+                }
+
+                files[key] = new GameFile(path, ct => ReadAsync(reader, entry, ct));
+                if (!engine.IsReplaceable(archive, path))
+                {
+                    fixedKeys.Add(key);
+                }
+            }
+        }
+
+        return files;
+    }
+
+    /// <summary>Files extracted by another tool; for each name, the first path in sorted order wins.</summary>
+    private static Dictionary<string, GameFile> CollectFolderFiles(KiriKiriEngine engine, string folder)
+    {
+        var files = new Dictionary<string, GameFile>(StringComparer.Ordinal);
+        foreach (string file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+        {
+            if (SafePaths.Normalize(SafePaths.ToRelative(folder, file)) is { } path)
+            {
+                files.TryAdd(engine.GetOverrideKey(path), new GameFile(path, ct => File.ReadAllBytesAsync(file, ct)));
+            }
+        }
+
+        return files;
+    }
+
+    private static async Task<string?> TryReadTextAsync(Dictionary<string, GameFile> files, string key, CancellationToken cancellationToken)
+    {
+        if (!files.TryGetValue(key, out GameFile? file))
+        {
+            return null;
+        }
+
+        try
+        {
+            return KiriKiriText.Decode(await file.ReadAsync(cancellationToken)).Text;
+        }
+        catch (VntException)
+        {
+            // Unreadable, for example because the archive is encrypted.
+            return null;
         }
     }
 
@@ -159,34 +221,21 @@ internal static partial class KiriKiriWrapDefaults
         return compact.Length > 0 && TermPattern().Replace(compact, "").Length == 0;
     }
 
-    /// <summary>
-    /// Games that draw messages with pre-rendered fonts set <c>MessageDefaultFontFace</c> to a face name and map
-    /// face names to files, e.g. <c>"アニト" => "font8"</c> with <c>font8_24.tft</c> for size 24. The game's own
-    /// scripts win over the defaults in Config.tjs.
-    /// </summary>
-    private static async Task<string?> CopyPrerenderedFontAsync(
-        Dictionary<string, (Xp3Reader Reader, Xp3Entry Entry)> files, double fontSize, string projectDirectory, CancellationToken cancellationToken)
+    /// <param name="Face">The message face: the game's own scripts win over the defaults in Config.tjs.</param>
+    /// <param name="PrerenderedBases">Face name → pre-rendered font base name, e.g. <c>"アニト" => "font8"</c>.</param>
+    /// <param name="RegisteredFiles">Face name → font file, e.g. <c>"源ノ角ゴシックB"</c> → <c>SourceHanSansJP-Bold.otf</c>.</param>
+    private sealed record FontInfo(
+        string? Face, IReadOnlyList<(string Face, string Base)> PrerenderedBases, IReadOnlyList<(string Face, string File)> RegisteredFiles);
+
+    private static async Task<FontInfo> ReadFontInfoAsync(Dictionary<string, GameFile> files, CancellationToken cancellationToken)
     {
-        if (!files.Keys.Any(k => k.EndsWith(".tft", StringComparison.Ordinal)))
-        {
-            return null;
-        }
-
         string? face = null, configFace = null;
-        var mappings = new List<(string Face, string Base)>();
-        foreach ((string key, (Xp3Reader reader, Xp3Entry entry)) in files.OrderBy(f => f.Key, StringComparer.Ordinal))
+        var prerendered = new List<(string Face, string Base)>();
+        var registered = new List<(string Face, string File)>();
+        foreach (string key in files.Keys.Where(k => k.EndsWith(".tjs", StringComparison.Ordinal)).Order(StringComparer.Ordinal))
         {
-            if (!key.EndsWith(".tjs", StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            string text;
-            try
-            {
-                text = KiriKiriText.Decode(await ReadAsync(reader, entry, cancellationToken)).Text;
-            }
-            catch (VntException)
+            string? text = await TryReadTextAsync(files, key, cancellationToken);
+            if (text is null)
             {
                 continue;
             }
@@ -203,69 +252,90 @@ internal static partial class KiriKiriWrapDefaults
                 }
             }
 
-            mappings.AddRange(FaceMapping().Matches(text).Select(m => (m.Groups["face"].Value, m.Groups["base"].Value)));
+            prerendered.AddRange(FaceMapping().Matches(text).Select(m => (m.Groups["face"].Value, m.Groups["base"].Value)));
+            registered.AddRange(RegisteredFont().Matches(text).Select(m => (m.Groups["face"].Value, m.Groups["file"].Value)));
         }
 
-        string? chosenFace = face ?? configFace;
-        string? baseName = mappings.FirstOrDefault(m => m.Face == chosenFace).Base;
+        return new FontInfo(face ?? configFace, prerendered, registered);
+    }
+
+    /// <summary>
+    /// Games that draw messages with pre-rendered fonts set <c>MessageDefaultFontFace</c> to a face name and map
+    /// face names to files, e.g. <c>"アニト" => "font8"</c> with <c>font8_24.tft</c> for size 24.
+    /// </summary>
+    private static async Task<string?> CopyPrerenderedFontAsync(
+        Dictionary<string, GameFile> files, FontInfo fonts, double fontSize, string projectDirectory, CancellationToken cancellationToken)
+    {
+        if (fonts.Face is null || !files.Keys.Any(k => k.EndsWith(".tft", StringComparison.Ordinal)))
+        {
+            return null;
+        }
+
+        string? baseName = fonts.PrerenderedBases.FirstOrDefault(m => m.Face == fonts.Face).Base;
         if (baseName is null)
         {
             return null;
         }
 
         string wanted = $"{baseName}_{fontSize.ToString(CultureInfo.InvariantCulture)}.tft".ToLowerInvariant();
-        string? key2 = files.ContainsKey(wanted)
+        string? key = files.ContainsKey(wanted)
             ? wanted
             : files.Keys.Where(k => k.StartsWith(baseName.ToLowerInvariant() + "_", StringComparison.Ordinal) && k.EndsWith(".tft", StringComparison.Ordinal))
                 .Order(StringComparer.Ordinal).FirstOrDefault();
-        if (key2 is null)
+        return key is null
+            ? null
+            : await CopyFontAsync(files[key], data => PrerenderedFont.Load(data), projectDirectory, cancellationToken);
+    }
+
+    /// <summary>
+    /// Games that bundle font files register them under face names, e.g. KAGEX's <c>embfontlist.tjs</c>:
+    /// <c>"name"=>"源ノ角ゴシックB", "file"=>"SourceHanSansJP-Bold.otf"</c>.
+    /// </summary>
+    private static async Task<string?> CopyRegisteredFontAsync(
+        Dictionary<string, GameFile> files, FontInfo fonts, string projectDirectory, CancellationToken cancellationToken)
+    {
+        string? fileName = fonts.Face is null ? null : fonts.RegisteredFiles.FirstOrDefault(m => m.Face == fonts.Face).File;
+        return fileName is not null && files.TryGetValue(Path.GetFileName(fileName).ToLowerInvariant(), out GameFile? file)
+            ? await CopyFontAsync(file, data => TrueTypeFont.Load(data), projectDirectory, cancellationToken)
+            : null;
+    }
+
+    private static async Task<string?> CopyFirstFontAsync(
+        Dictionary<string, GameFile> files, string projectDirectory, CancellationToken cancellationToken)
+    {
+        foreach (GameFile file in files.Values
+                     .Where(f => FontExtensions.Contains(Path.GetExtension(f.Path), StringComparer.OrdinalIgnoreCase))
+                     .OrderBy(f => f.Path, StringComparer.Ordinal))
         {
-            return null;
+            if (await CopyFontAsync(file, data => TrueTypeFont.Load(data), projectDirectory, cancellationToken) is { } font)
+            {
+                return font;
+            }
         }
 
-        (Xp3Reader fontReader, Xp3Entry fontEntry) = files[key2];
-        byte[] data = await ReadAsync(fontReader, fontEntry, cancellationToken);
+        return null;
+    }
+
+    /// <summary>Copies a font that <paramref name="load"/> accepts into the project's fonts/ folder.</summary>
+    private static async Task<string?> CopyFontAsync(
+        GameFile file, Action<byte[]> load, string projectDirectory, CancellationToken cancellationToken)
+    {
+        byte[] data;
         try
         {
-            PrerenderedFont.Load(data);
+            data = await file.ReadAsync(cancellationToken);
+            load(data);
         }
         catch (VntException)
         {
             return null;
         }
 
-        string fileName = Path.GetFileName(fontEntry.Path);
+        string fileName = Path.GetFileName(file.Path);
         string target = Path.Combine(projectDirectory, "fonts", fileName);
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         await File.WriteAllBytesAsync(target, data, cancellationToken);
         return $"fonts/{fileName}";
-    }
-
-    private static async Task<string?> CopyFontAsync(
-        Dictionary<string, (Xp3Reader Reader, Xp3Entry Entry)> files, string projectDirectory, CancellationToken cancellationToken)
-    {
-        foreach ((Xp3Reader reader, Xp3Entry entry) in files.Values
-                     .Where(f => FontExtensions.Contains(Path.GetExtension(f.Entry.Path), StringComparer.OrdinalIgnoreCase))
-                     .OrderBy(f => f.Entry.Path, StringComparer.Ordinal))
-        {
-            byte[] data = await ReadAsync(reader, entry, cancellationToken);
-            try
-            {
-                TrueTypeFont.Load(data);
-            }
-            catch (VntException)
-            {
-                continue;
-            }
-
-            string fileName = Path.GetFileName(entry.Path);
-            string target = Path.Combine(projectDirectory, "fonts", fileName);
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            await File.WriteAllBytesAsync(target, data, cancellationToken);
-            return $"fonts/{fileName}";
-        }
-
-        return null;
     }
 
     private static async Task<byte[]> ReadAsync(Xp3Reader reader, Xp3Entry entry, CancellationToken cancellationToken)
@@ -288,4 +358,7 @@ internal static partial class KiriKiriWrapDefaults
 
     [GeneratedRegex(@"""(?<face>[^""]+)""[ \t]*=>[ \t]*""(?<base>[^""]+)""", RegexOptions.CultureInvariant)]
     private static partial Regex FaceMapping();
+
+    [GeneratedRegex(@"""name""[ \t]*=>[ \t]*""(?<face>[^""]+)""[ \t]*,[ \t]*""file""[ \t]*=>[ \t]*""(?<file>[^""]+)""", RegexOptions.CultureInvariant)]
+    private static partial Regex RegisteredFont();
 }
