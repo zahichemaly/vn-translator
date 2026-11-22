@@ -16,7 +16,18 @@ other engines can be added later without changing the core.
     (`patch2.xp3` for the test game). It can't read XP3 archives or scripts yet, so `unpack` on a KiriKiri
     game explains that.
   - Still not implemented: `inspect`, `translate`, `status`, `validate`.
-- **Next:** phase 2 (XP3 archives and checking the test game).
+- **Phase 2 (XP3 and checking the game): done** (2026-11-22, version 0.3.0).
+  - The test game loads a `patch2.xp3` built by our writer without `version.dll`.
+  - Files at the root of `data.xp3` can't be replaced by a patch; `unpack` and `inspect` account for this.
+  - Our own XP3 reader handles both header versions, compressed indexes, split files and checksums.
+  - The XP3 writer uses Xp3Pack's layout.
+  - The descrambler and encoding detection handle Shift-JIS, UTF-8, UTF-16 and scrambled modes 0–2.
+  - `vnt inspect` reports the game's archives, encryption signs, script formats and how it loads patches.
+  - Patched files go into the patch by file name only, because KiriKiri reads patch archives flat.
+  - `vnt unpack` on the test game now reads its archives. It finds no text yet because the `.scn` and `.ks`
+    formats come in phases 5 and 3.
+  - Findings are recorded in [TEST-GAME.md](TEST-GAME.md).
+- **Next:** phase 5 (`.scn` scenarios) before phase 3, because the test game's story is in `.scn` files.
 
 ## Decisions
 
@@ -179,6 +190,9 @@ public interface IEngine
     IReadOnlyList<string> FindArchives(string gameDirectory, string? ownPatchFileName);  // load order
     string ChoosePatchFileName(string gameDirectory);   // e.g. patch2.xp3
     string GetOverrideKey(string entryPath);        // entries with the same key replace each other
+    bool IsReplaceable(string archivePath, string entryPath);  // KiriKiri: data.xp3 root files can't be
+    string GetPatchEntryPath(string scriptPath);    // KiriKiri: file name only (patches are read flat)
+    Task<InspectionReport> InspectAsync(string gameDirectory, string? ownPatchFileName, CancellationToken ct);
 }
 
 public interface IArchiveFormat
@@ -411,7 +425,7 @@ package-free. Decide when phase 7 starts.
 |---|---|---|
 | 0 | **Scaffolding:** .NET 10 solution, our own argument parser, MSTest, single-file publish, git, this plan | `vnt.exe --help` runs on a PC without .NET |
 | 1 | **Core** *(done)*: data models (including `Status` / `Origin`), engine interfaces and registry, workspace and active project (`init`, `projects`, `use`, `open`, `config`), `project.json`, JSON export/import, the generic unpack/repack/install pipeline, async commands, a fake test engine | The full pipeline runs end to end on the fake engine, with no paths typed after `init` |
-| 2 | **XP3 + checking your game:** reader, writer, descrambler, encoding detection, `inspect`, `unpack --from-folder` | We know whether your game is encrypted and whether it uses `.ks` or `.scn`, **and** it loads our patch with `version.dll` |
+| 2 | **XP3 + checking your game** *(done)*: reader, writer, descrambler, encoding detection, `inspect`, `unpack --from-folder` | We know whether your game is encrypted and whether it uses `.ks` or `.scn`, **and** it loads our patch (with `version.dll` if needed) |
 | 3 | **`.ks` scripts:** lexer, message grouping, default profile, extraction and reinsertion | Every script parses, and putting back untranslated text gives identical files |
 | 4 | **Repack + install on the real game:** the generic `repack` / `install` / `uninstall` logic exists since phase 1 and the XP3 writer comes in phase 2, so this phase is the first real-game run (and `version.dll` handling if needed) | A test line shows up in the running game |
 | 5 | **`.scn` scenarios:** PSB reader/writer, compressed wrapper, extraction and reinsertion | Reading then writing every `.scn` gives identical files, and a test line shows up in the game |
@@ -427,19 +441,23 @@ Phase 5 swaps with phase 3 if `inspect` shows the game only uses `.scn` files.
    extracted by GARbro / KrkrExtract, or the `version.dll` dump mode; reverse-engineering the scheme
    later (see [Unsupported encryption](#unsupported-encryption-later)).
 2. **Hashed file names** in newer XP3 archives. Same fallback.
-3. **`version.dll` may not work for some games** (the "psb" storage type, unusual launchers). Checked in phase 2.
-4. **Game-specific macros** for speakers and choices. Handled by game profiles instead of code changes.
-5. **PSB writer fidelity.** The biggest technical risk in `.scn` support; the identical-file round trip test
+3. **`version.dll` may not work for some games** (the "psb" storage type, unusual launchers). Not needed for the
+   test game, which loads our unencrypted patch directly (phase 2).
+4. **Files a patch can't replace.** In KiriKiri, files at the root of data.xp3 are found before any patch.
+   `unpack` and `inspect` handle this. `repack` doesn't yet refuse translations of such files; that check comes
+   with the `.ks` format (phase 3), since the test game's two root files hold no dialogue.
+5. **Game-specific macros** for speakers and choices. Handled by game profiles instead of code changes.
+6. **PSB writer fidelity.** The biggest technical risk in `.scn` support; the identical-file round trip test
    is the safety net.
-6. **`.scn` text is matched by position,** so translations stay one-to-one with the original lines.
-7. **English layout:** wrap width, fonts, choice and name boxes too small for English. Fonts may need a
+7. **`.scn` text is matched by position,** so translations stay one-to-one with the original lines.
+8. **English layout:** wrap width, fonts, choice and name boxes too small for English. Fonts may need a
    small game-script patch later.
-8. **AI consistency** (names, tone, recurring terms). Handled by `names.json`, `glossary.json`, `style.md`,
+9. **AI consistency** (names, tone, recurring terms). Handled by `names.json`, `glossary.json`, `style.md`,
    scene-sized batches and the `reviewed` status.
-9. **AI cost on large games.** Handled by `--estimate`, prompt caching, the response cache, batch APIs and
+10. **AI cost on large games.** Handled by `--estimate`, prompt caching, the response cache, batch APIs and
    reusing identical lines.
-10. **AI refusals on mature content.** Lines are marked and listed instead of stopping the run.
-11. **AI API changes.** Models and parameters live in config, and provider code is kept in one project.
+11. **AI refusals on mature content.** Lines are marked and listed instead of stopping the run.
+12. **AI API changes.** Models and parameters live in config, and provider code is kept in one project.
 
 ## Build and distribution
 

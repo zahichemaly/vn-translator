@@ -49,8 +49,9 @@ public static class CommandCatalog
             (invocation, context, ct) => ProjectCommands.ConfigAsync(services, invocation, context, ct)),
 
         // Pipeline commands
-        NotImplemented(new CommandSpec(
-            "inspect", "Check the game's archives, encryption and script formats", PipelineGroup, [], [])),
+        new(new CommandSpec(
+                "inspect", "Check the game's archives, encryption and script formats", PipelineGroup, [], []),
+            (invocation, context, ct) => PipelineCommands.InspectAsync(services, invocation, context, ct)),
         new(new CommandSpec(
                 "unpack", "Extract the game's scripts and read their text", PipelineGroup, [],
                 [

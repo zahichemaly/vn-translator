@@ -76,6 +76,24 @@ public sealed class KiriKiriEngineTests
     }
 
     [TestMethod]
+    public void PatchEntries_AreStoredByFileName()
+    {
+        // The game reads patch archives flat: "パッチ内サブフォルダは使えない" (system/Initialize.tjs).
+        Assert.AreEqual("1_01.ks.scn", _engine.GetPatchEntryPath("scn/1_01.ks.scn"));
+        Assert.AreEqual("custom.ks", _engine.GetPatchEntryPath("main/custom.ks"));
+        Assert.IsNotNull(_engine.Archive);
+    }
+
+    [TestMethod]
+    public void RootFilesOfDataXp3_CantBeReplaced()
+    {
+        Assert.IsFalse(_engine.IsReplaceable(@"D:\Game\data.xp3", "AppConfig.tjs"));
+        Assert.IsFalse(_engine.IsReplaceable(@"D:\Game\DATA.XP3", "startup.tjs"));
+        Assert.IsTrue(_engine.IsReplaceable(@"D:\Game\data.xp3", "system/Utils.tjs"));
+        Assert.IsTrue(_engine.IsReplaceable(@"D:\Game\patch.xp3", "1_01.ks.scn"));
+    }
+
+    [TestMethod]
     public void OverrideKey_IsTheFileName()
     {
         Assert.AreEqual("1_01.ks.scn", _engine.GetOverrideKey("scn/1_01.ks.scn"));

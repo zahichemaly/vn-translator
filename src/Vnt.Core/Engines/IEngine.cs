@@ -31,4 +31,19 @@ public interface IEngine
 
     /// <summary>Archive entries with the same key replace each other; the entry from the later archive wins.</summary>
     string GetOverrideKey(string entryPath);
+
+    /// <summary>
+    /// Whether entries in later archives can replace this one. For example, KiriKiri finds files at the root of
+    /// data.xp3 before it searches patch archives, so those can't be replaced.
+    /// </summary>
+    bool IsReplaceable(string archivePath, string entryPath);
+
+    /// <summary>Where a patched script (its path in <c>raw/</c>) goes inside our patch archive.</summary>
+    string GetPatchEntryPath(string scriptPath);
+
+    /// <summary>
+    /// A report for <c>vnt inspect</c>: the game's archives, signs of encryption, script formats and anything
+    /// else that decides how the game can be translated.
+    /// </summary>
+    Task<InspectionReport> InspectAsync(string gameDirectory, string? ownPatchFileName, CancellationToken cancellationToken);
 }

@@ -174,6 +174,89 @@ public sealed class PipelineEndToEndTests
     }
 
     [TestMethod]
+    public async Task Inspect_PrintsTheEnginesReport()
+    {
+        using var cli = new TestCli();
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp));
+
+        CliResult inspect = await cli.RunOkAsync("inspect");
+
+        AssertMentions(inspect.Out, "Game: ");
+        AssertMentions(inspect.Out, "Archives (load order):");
+        AssertMentions(inspect.Out, "  data.fakearc ");
+        AssertMentions(inspect.Out, "Findings:");
+        AssertMentions(inspect.Out, "  - Our patch will be named patch2.fakearc.");
+    }
+
+    [TestMethod]
+    public async Task FlatPatches_StoreScriptsByFileName()
+    {
+        using var cli = new TestCli(new FakeEngine { FlattenPatchPaths = true });
+        string game = FakeGame.Create(cli.Temp);
+        string project = cli.ProjectDirectory("Some Game");
+        await cli.RunOkAsync("init", game);
+        await cli.RunOkAsync("unpack");
+        await cli.RunOkAsync("export");
+        FakeGame.Translate(TranslationFile(project, Ch01), new() { [$"{Ch01}#0001"] = "Good morning!" });
+        await cli.RunOkAsync("import");
+
+        await cli.RunOkAsync("repack");
+
+        CollectionAssert.AreEqual(
+            new[] { "ch01.fakescript" },
+            FakeGame.ReadArchive(Path.Combine(project, "build", "patch2.fakearc")).Keys.ToList());
+    }
+
+    [TestMethod]
+    public async Task FlatPatches_RefuseTwoScriptsWithTheSameName()
+    {
+        using var cli = new TestCli(new FakeEngine { FlattenPatchPaths = true });
+        string game = FakeGame.Create(cli.Temp);
+        FakeGame.WriteArchive(Path.Combine(game, "patch.fakearc"), new()
+        {
+            ["a/same.fakescript"] = "ハル: いち\n",
+            ["b/same.fakescript"] = "ハル: に\n",
+        });
+        string project = cli.ProjectDirectory("Some Game");
+        await cli.RunOkAsync("init", game);
+        await cli.RunOkAsync("unpack");
+        await cli.RunOkAsync("export");
+        FakeGame.Translate(TranslationFile(project, "a/same.fakescript"), new() { ["a/same.fakescript#0001"] = "One" });
+        FakeGame.Translate(TranslationFile(project, "b/same.fakescript"), new() { ["b/same.fakescript#0001"] = "Two" });
+        await cli.RunOkAsync("import");
+
+        CliResult repack = await cli.RunAsync("repack");
+
+        Assert.AreEqual(ExitCodes.Error, repack.Code);
+        AssertMentions(repack.Err, "would both be stored as 'same.fakescript' in the patch");
+    }
+
+    [TestMethod]
+    public async Task Unpack_KeepsFilesThePatchCantReplace()
+    {
+        using var cli = new TestCli(new FakeEngine { ProtectDataRoot = true });
+        string game = FakeGame.Create(cli.Temp);
+        FakeGame.WriteArchive(Path.Combine(game, "data.fakearc"), new()
+        {
+            ["start.fakescript"] = "ハル: 元のまま\n",
+            ["scenario/ch01.fakescript"] = FakeGame.Chapter1,
+        });
+        FakeGame.WriteArchive(Path.Combine(game, "patch.fakearc"), new()
+        {
+            ["start.fakescript"] = "ハル: パッチ版\n",
+            ["scenario/ch01.fakescript"] = "ハル: パッチ版\n",
+        });
+        string project = cli.ProjectDirectory("Some Game");
+        await cli.RunOkAsync("init", game);
+
+        await cli.RunOkAsync("unpack");
+
+        Assert.AreEqual("ハル: 元のまま\n", File.ReadAllText(Path.Combine(project, "raw", "start.fakescript")),
+            "The game keeps the data archive's root file, so unpack must too.");
+        Assert.AreEqual("ハル: パッチ版\n", File.ReadAllText(Path.Combine(project, "raw", "scenario", "ch01.fakescript")));
+    }
+
+    [TestMethod]
     public async Task StepsOutOfOrder_ExplainWhatToRunFirst()
     {
         using var cli = new TestCli();

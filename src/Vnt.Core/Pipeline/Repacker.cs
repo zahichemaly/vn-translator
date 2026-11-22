@@ -64,9 +64,18 @@ public sealed class Repacker
 
         GameProfile profile = project.Profile;
         var packFiles = new List<PackFile>(work.Count);
+        var entryOwners = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         int lines = 0;
         foreach ((StoreFile store, string script, Dictionary<string, string> translations) in work)
         {
+            string entryPath = engine.GetPatchEntryPath(script);
+            if (!entryOwners.TryAdd(entryPath, script))
+            {
+                throw new VntException(
+                    $"{entryOwners[entryPath]} and {script} would both be stored as '{entryPath}' in the patch, " +
+                    "so one would hide the other in the game.");
+            }
+
             IScriptFormat format = engine.ScriptFormats.FirstOrDefault(f => f.Id == store.Format)
                 ?? throw new VntException($"{script} uses the '{store.Format}' format, which this version of vnt can't write.");
 
@@ -81,7 +90,7 @@ public sealed class Repacker
             FileSystem.EnsureParentDirectory(target);
             await File.WriteAllBytesAsync(target, patched, cancellationToken);
 
-            packFiles.Add(new PackFile(script, target));
+            packFiles.Add(new PackFile(entryPath, target));
             lines += translations.Count;
         }
 

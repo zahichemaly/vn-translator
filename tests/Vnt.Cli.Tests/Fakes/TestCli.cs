@@ -32,13 +32,13 @@ internal sealed class FakeShell : IShell
 /// <summary>Runs vnt commands against temporary tool, app data and documents folders, with only the fake engine.</summary>
 internal sealed class TestCli : IDisposable
 {
-    public TestCli()
+    public TestCli(FakeEngine? engine = null)
     {
         Temp = new TempDirectory();
         Shell = new FakeShell();
         Services = new CommandServices(
             new VntPaths(Temp.CreateDirectory("tool"), Temp.CreateDirectory("appdata"), Temp.CreateDirectory("documents")),
-            new EngineRegistry([new FakeEngine()]),
+            new EngineRegistry([engine ?? new FakeEngine()]),
             Shell);
         App = new CliApp(CommandCatalog.Create(Services), CommandCatalog.GlobalOptions);
     }

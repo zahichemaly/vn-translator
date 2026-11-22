@@ -1,11 +1,12 @@
 using System.Globalization;
 using Vnt.Core.Engines;
+using Vnt.KiriKiri.Xp3;
 
 namespace Vnt.KiriKiri;
 
 /// <summary>
-/// KiriKiri 2 / KiriKiri Z. Detection, archive order and patch naming work now; reading and building XP3
-/// archives comes in phase 2, and the script formats (.scn, .ks) after that.
+/// KiriKiri 2 / KiriKiri Z: detection, XP3 archives, patch naming and the inspect report. The script formats
+/// (.scn, .ks) come in later phases.
 /// </summary>
 public sealed class KiriKiriEngine : IEngine
 {
@@ -15,7 +16,7 @@ public sealed class KiriKiriEngine : IEngine
 
     public string DisplayName => "KiriKiri";
 
-    public IArchiveFormat? Archive => null;
+    public IArchiveFormat? Archive { get; } = new Xp3ArchiveFormat();
 
     public IReadOnlyList<IScriptFormat> ScriptFormats { get; } = [];
 
@@ -65,6 +66,27 @@ public sealed class KiriKiriEngine : IEngine
     /// alone. The test game's official patch relies on this (see docs/TEST-GAME.md); confirmed in phase 2.
     /// </summary>
     public string GetOverrideKey(string entryPath) => Path.GetFileName(entryPath).ToLowerInvariant();
+
+    /// <summary>
+    /// Files at the root of data.xp3 sit in the folder the game starts from, so it finds them before searching
+    /// patch archives and no patch can replace them. The test game showed this: a patched AppConfig.tjs was
+    /// ignored while a patched system/Utils.tjs worked (docs/TEST-GAME.md).
+    /// </summary>
+    public bool IsReplaceable(string archivePath, string entryPath) =>
+        !(IsMainArchive(archivePath) && !entryPath.Contains('/', StringComparison.Ordinal));
+
+    /// <summary>Whether the archive is data.xp3, the one the game starts from.</summary>
+    public static bool IsMainArchive(string archivePath) =>
+        string.Equals(Path.GetFileName(archivePath), "data" + ArchiveExtension, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The file name alone: the game searches patch archives from their root, so a file in a subfolder of the
+    /// patch wouldn't be found.
+    /// </summary>
+    public string GetPatchEntryPath(string scriptPath) => Path.GetFileName(scriptPath);
+
+    public Task<InspectionReport> InspectAsync(string gameDirectory, string? ownPatchFileName, CancellationToken cancellationToken) =>
+        KiriKiriInspector.InspectAsync(this, gameDirectory, ownPatchFileName, cancellationToken);
 
     private static int LoadRank(string path)
     {

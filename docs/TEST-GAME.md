@@ -46,7 +46,7 @@ on 2026-11-22; nothing in the game folder was modified.
 |---|---|---|---|
 | Story scenarios | `data.xp3` → `scn/*.ks.scn` | 111 | PSB version 2, flags 0 (unencrypted), not MDF-compressed |
 | Story scenarios (newer) | `patch.xp3` → `*.ks.scn` (archive root) | 103 | Same format; these replace the `data.xp3` copies |
-| System / UI scripts | `data.xp3` | 76 `.ks`, 233 `.tjs` | Shift-JIS, not scrambled |
+| System / UI scripts | `data.xp3` | 76 `.ks`, 233 `.tjs` | Mostly UTF-16 with BOM (37 of 40 sampled `.ks`, 38 of 40 `.tjs`), the rest Shift-JIS; none scrambled |
 | UI data | `data.xp3` | 30 `.csv`, 21 `.func`, 74 `.txt` | Shift-JIS (e.g. `main/cglist.csv`) |
 | Fonts | `data.xp3` → `sysscn/` | 2 | `MTLc3m.ttf`, `MTLmr3m.ttf` |
 
@@ -54,19 +54,54 @@ on 2026-11-22; nothing in the game folder was modified.
   (dialogue, plus things like BGM titles). The whole game likely has tens of thousands of lines.
 - The line break code `\n` appears inside scenario text.
 
+## How the game loads patches (found in phase 2)
+
+From the game's own `system/Initialize.tjs` (in `data.xp3`):
+
+- **It loads `patch.xp3`, then `patch2.xp3`, `patch3.xp3`, …** It stops at the first missing number, and later
+  patches take priority (lines 191–202).
+- **Patch archives are read flat.** The comment on line 190 says files inside a patch can't be in subfolders.
+  So `vnt` stores every patched file under its file name alone.
+- **`AppConfig.tjs` and `Config.tjs` are loaded after the patches are registered** (lines 263–273), so a patch
+  can replace them. `System.title` comes from `ENV_GameName` in `AppConfig.tjs` (line 287).
+- **`startup.tjs` mentions the cxdec encryption plugin** (`Plugins.cxdec.registerLicenseMagicNumber`). The archive
+  contents are plain, so the `.tpm` evidently doesn't encrypt anything in this release.
+
+### Patch-loading probes
+
+Small `patch2.xp3` files built by our own writer and placed in the game folder. The probe must be removed after
+testing (or before running `vnt unpack`), because `vnt` would otherwise read it as one of the game's own archives.
+
+1. **`AppConfig.tjs` with " [vnt patch test]" added to the game name: the title did not change.**
+   This file is one of only two at the root of `data.xp3` (with `startup.tjs`). KiriKiri appears to find
+   root files directly, before searching patch archives, so a patch can't replace them. The official
+   `patch.xp3` replaces only files in subfolders, which fits this explanation.
+2. **`Utils.tjs` (normally `system/Utils.tjs`) with one line appended:**
+   `System.title = System.title + " [vnt patch test]";`. It loads through the search path after the title is
+   set (`Initialize.tjs` line 353), and the main window takes its caption from `System.title` when it is
+   created (`MainWindow.tjs` line 1437, `Initialize.tjs` line 436). Stored at the patch root and written as
+   UTF-16 with a BOM. **The title changed: the game loaded our patch.** (Removed from the game folder afterwards.)
+
+**Conclusions:**
+- The game loads an unencrypted `patch2.xp3` from our own writer without KirikiriTools' `version.dll`. The
+  `.tpm` plugin and the `.sig` files don't get in the way.
+- A `.tjs` script that was Shift-JIS in the game works when the patch holds it as UTF-16 with a BOM, which is
+  the format `vnt` writes.
+- Files at the root of `data.xp3` (`AppConfig.tjs`, `startup.tjs`) can't be replaced by a patch. `vnt` knows
+  this: `unpack` keeps those files over same-named patch files, and `inspect` lists them. Neither file holds
+  dialogue.
+
 ## What this means for the plan
 
 1. **Story text is in `.scn` files,** so phase 5 (`.scn`) comes before phase 3 (`.ks`), as the plan's swap
    rule says. The `.ks` / `.tjs` / `.csv` work covers the system and UI text afterwards.
-2. **Patch archives override `data.xp3` by file name.** The official `patch.xp3` stores `1_01.ks.scn` at
-   its root to replace `data.xp3`'s `scn/1_01.ks.scn`. `unpack` must build the effective file set:
-   `data.xp3` first, then `patch.xp3`, `patch2.xp3`, … with later archives winning. The phase 2 test
-   confirms the game behaves this way.
+2. **Patch archives override `data.xp3` by file name** (confirmed by `system/Initialize.tjs`, see above). The
+   official `patch.xp3` stores `1_01.ks.scn` at its root to replace `data.xp3`'s `scn/1_01.ks.scn`. `unpack`
+   builds the effective file set: `data.xp3` first, then `patch.xp3`, `patch2.xp3`, … with later archives
+   winning.
 3. **Our patch will be `patch2.xp3`,** since `patch.xp3` is taken. The writer's "next unused number" rule
    covers this.
-4. **`version.dll` may not be needed.** The archive contents aren't encrypted, but the `.tpm` plugin could
-   still apply a filter at load time, and the game might check `.sig` files. The phase 2 test loads an
-   unencrypted `patch2.xp3` first without `version.dll`, then with it if needed.
+4. **`version.dll` isn't needed** (confirmed by the probes above): the game loads our unencrypted `patch2.xp3` as is.
 5. **The XP3 reader must tolerate** `time` chunks, the decoy entry's bad checksum, the `0x80000000` flag
    and Unicode names.
 6. **Word wrap:** the game's own fonts (`sysscn/MTLc3m.ttf`, `MTLmr3m.ttf`) are the source for character
@@ -78,7 +113,9 @@ on 2026-11-22; nothing in the game folder was modified.
 - Read then write all 214 `.scn` files (111 + 103) and get identical bytes.
 - Parse all 76 `.ks` files; putting back untranslated text gives identical files.
 - Extract all 2,871 + 257 entries from `data.xp3` and `patch.xp3` with checksums matching
-  (except the decoy entry).
+  (except the decoy entry). **Passing since phase 2** (3,126 files checked).
+- Decode every `.ks` and `.tjs` file. **Passing since phase 2.**
+- Rebuild real `.scn` files into a new XP3 and read them back unchanged. **Passing since phase 2.**
 
 ## How tests use it
 
@@ -87,7 +124,6 @@ skipped when it isn't set. No game files are copied into the repo or into test f
 
 ## Not checked yet
 
-- `evimage.xp3`, `video.xp3` and `voice.xp3` (assets only; no text expected).
-- What the `.tpm` plugin does at load time, and whether the game itself checks `.sig` files.
+- `evimage.xp3`, `video.xp3` and `voice.xp3` were only checked by `vnt inspect`'s samples (assets only; no text expected).
 - The exact `.scn` text layout (scn-tool's two text layouts) and which formatting codes besides `\n` occur.
 - How much UI text lives in `.tjs` files.

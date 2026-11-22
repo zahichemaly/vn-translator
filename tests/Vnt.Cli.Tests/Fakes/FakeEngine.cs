@@ -43,6 +43,26 @@ internal sealed class FakeEngine : IEngine
 
     public string GetOverrideKey(string entryPath) => entryPath.ToLowerInvariant();
 
+    /// <summary>When set, patch entries keep only their file name, like KiriKiri's.</summary>
+    public bool FlattenPatchPaths { get; init; }
+
+    /// <summary>When set, files at the root of data.fakearc can't be replaced, like those of KiriKiri's data.xp3.</summary>
+    public bool ProtectDataRoot { get; init; }
+
+    public bool IsReplaceable(string archivePath, string entryPath) =>
+        !(ProtectDataRoot && Path.GetFileName(archivePath) == "data" + Extension && !entryPath.Contains('/', StringComparison.Ordinal));
+
+    public string GetPatchEntryPath(string scriptPath) => FlattenPatchPaths ? Path.GetFileName(scriptPath) : scriptPath;
+
+    public Task<InspectionReport> InspectAsync(string gameDirectory, string? ownPatchFileName, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<string> archives = FindArchives(gameDirectory, ownPatchFileName);
+        var rows = archives.Select(a => new InspectionRow(Path.GetFileName(a), $"{new FileInfo(a).Length} bytes")).ToList();
+        return Task.FromResult(new InspectionReport(
+            [new InspectionSection("Archives (load order)", rows)],
+            [$"Our patch will be named {ChoosePatchFileName(gameDirectory)}."]));
+    }
+
     private static int PatchNumber(string name) =>
         name == "patch" ? 1
         : name.StartsWith("patch", StringComparison.Ordinal) && int.TryParse(name[5..], CultureInfo.InvariantCulture, out int n) ? n

@@ -1,12 +1,52 @@
 using Vnt.Cli.Parsing;
+using Vnt.Core;
+using Vnt.Core.Engines;
 using Vnt.Core.Pipeline;
 using Vnt.Core.Projects;
 
 namespace Vnt.Cli.Commands;
 
-/// <summary>unpack, export, import, repack, install, uninstall. Each one starts by naming the project it works on.</summary>
+/// <summary>inspect, unpack, export, import, repack, install, uninstall. Each one starts by naming the project it works on.</summary>
 internal static class PipelineCommands
 {
+    public static async Task<int> InspectAsync(
+        CommandServices services, Invocation invocation, CommandContext context, CancellationToken ct)
+    {
+        Project project = await OpenProjectAsync(services, invocation, context, ct);
+        IEngine engine = services.Engines.Get(project.Config.Engine);
+        string gameDirectory = project.Config.GameDirectory;
+        if (!Directory.Exists(gameDirectory))
+        {
+            throw new VntException(
+                $"The game folder wasn't found: {gameDirectory}. If the game moved, run 'vnt config game <path>'.");
+        }
+
+        InspectionReport report = await engine.InspectAsync(gameDirectory, project.Config.PatchFileName, ct);
+        context.Out.WriteLine($"Game: {gameDirectory} ({engine.DisplayName})");
+        foreach (InspectionSection section in report.Sections.Where(s => s.Rows.Count > 0))
+        {
+            context.Out.WriteLine();
+            context.Out.WriteLine($"{section.Title}:");
+            int width = section.Rows.Max(r => r.Label.Length);
+            foreach (InspectionRow row in section.Rows)
+            {
+                context.Out.WriteLine($"  {row.Label.PadRight(width)}  {row.Value}");
+            }
+        }
+
+        if (report.Findings.Count > 0)
+        {
+            context.Out.WriteLine();
+            context.Out.WriteLine("Findings:");
+            foreach (string finding in report.Findings)
+            {
+                context.Out.WriteLine($"  - {finding}");
+            }
+        }
+
+        return ExitCodes.Success;
+    }
+
     public static async Task<int> UnpackAsync(
         CommandServices services, Invocation invocation, CommandContext context, CancellationToken ct)
     {

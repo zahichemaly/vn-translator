@@ -127,8 +127,9 @@ public sealed class Unpacker
         var readers = new List<IArchiveReader>();
         try
         {
-            // Later archives replace earlier entries with the same override key, like the game itself does.
-            var winners = new Dictionary<string, (IArchiveReader Reader, ArchiveEntry Entry, string Path)>(StringComparer.Ordinal);
+            // Later archives replace earlier entries with the same override key, like the game itself does,
+            // except entries the engine says can't be replaced.
+            var winners = new Dictionary<string, (IArchiveReader Reader, ArchiveEntry Entry, string Path, bool Replaceable)>(StringComparer.Ordinal);
             foreach (string archivePath in archives)
             {
                 IArchiveReader reader = format.Open(archivePath);
@@ -142,15 +143,23 @@ public sealed class Unpacker
                         continue;
                     }
 
-                    if (allFiles || IsScript(engine, path))
+                    if (!allFiles && !IsScript(engine, path))
                     {
-                        winners[engine.GetOverrideKey(path)] = (reader, entry, path);
+                        continue;
                     }
+
+                    string key = engine.GetOverrideKey(path);
+                    if (winners.TryGetValue(key, out var earlier) && !earlier.Replaceable)
+                    {
+                        continue;
+                    }
+
+                    winners[key] = (reader, entry, path, engine.IsReplaceable(archivePath, path));
                 }
             }
 
             var files = new List<string>(winners.Count);
-            foreach ((IArchiveReader reader, ArchiveEntry entry, string path) in winners.Values)
+            foreach ((IArchiveReader reader, ArchiveEntry entry, string path, _) in winners.Values)
             {
                 string target = SafePaths.Combine(staging, path);
                 FileSystem.EnsureParentDirectory(target);
