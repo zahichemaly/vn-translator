@@ -3,6 +3,7 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>vnt</AssemblyName>
     <RootNamespace>Vnt.Cli</RootNamespace>
+    <ApplicationIcon>..\..\icon.ico</ApplicationIcon>
   </PropertyGroup>
 
   <!--
