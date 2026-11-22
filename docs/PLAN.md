@@ -27,7 +27,14 @@ other engines can be added later without changing the core.
   - `vnt unpack` on the test game now reads its archives. It finds no text yet because the `.scn` and `.ks`
     formats come in phases 5 and 3.
   - Findings are recorded in [TEST-GAME.md](TEST-GAME.md).
-- **Next:** phase 5 (`.scn` scenarios) before phase 3, because the test game's story is in `.scn` files.
+- **Phase 5 (`.scn` scenarios): done** (2026-11-22, version 0.4.0).
+  - Our own PSB reader and writer round-trip all 111 of the test game's `.scn` files.
+  - `vnt unpack` finds 50,373 lines (50,286 dialogue lines and 87 choices) in 108 scenarios.
+  - Four translated opening lines showed up in English in the running game. They went through the normal
+    `unpack → export → import → repack → install` pipeline, and `vnt uninstall` removed them again.
+  - This also completes phase 4's goal: the first real-game run, without `version.dll`.
+- **Next:** phase 6 (names, validation, word wrap) makes the story translatable in practice. Phase 3 (`.ks`)
+  covers the menus and system text.
 
 ## Decisions
 
@@ -154,8 +161,8 @@ vn-translator/
         Crypt/                   later: per-game decryption classes
       Text/                      encoding detection (BOM / Shift-JIS), Descrambler
       Kag/                       KagLexer, KagExtractor, KagInjector, KagProfile
-      Psb/                       PsbReader, PsbWriter, PsbValue, Mdf
-      Scn/                       ScnExtractor, ScnInjector
+      Psb/                       PsbReader, PsbWriter, PsbValue, PsbNameTree, PsbDocument (MDF)
+      Scn/                       ScnScriptFormat, ScnText (placeholders)
       Profiles/                  default.json (embedded in the exe)
     Vnt.Translation/             phase 7; knows nothing about game engines
       ITranslationProvider.cs
@@ -332,13 +339,29 @@ slot and patch encryption are later work.
 
 ### `.scn` scenarios (PSB)
 
-- **Compressed wrapper:** `mdf\0` + uncompressed size + zlib data.
-- **PSB reader/writer:** header, name table, string table, typed value tree, resource chunks.
-  Writing keeps every resource and setting from the original.
-- **Scenario layout** (per scn-tool): `scenes[{title, texts[], selects[{text}]}]`, with two text layouts:
-  `[name, display_name, text, …]` and `[name, [[display_name, text, …], …]]`.
-- **Formatting codes** inside text become placeholders: `%f…;`, `%b`, `%i`, `\n`, `[ruby]`, `#color;`,
-  `$eval;`, `&image;` and others (list from VNTextPatch). Line breaks are `\n`.
+Built in phase 5 and confirmed in the test game.
+
+- **Compressed wrapper:** `mdf\0` + uncompressed size + zlib data; saving keeps the wrapping.
+- **PSB reader:** header (versions 2–4), name table (a byte trie), string table, typed value tree, resources.
+- **PSB writer:**
+  - **No byte-for-byte copies.** The original tool deduplicates storage in a way that isn't practical to
+    copy exactly, so translated files are rewritten. Untranslated scripts are never rewritten.
+  - **Name table:** the original is copied byte for byte.
+  - **Value tree and string table:** re-encoded with the smallest widths. Identical items in the same
+    list share storage, and strings are stored once each.
+  - **Resources:** copied.
+  - **Safety net:** read, write and read again gives an identical value tree for every real file, and
+    writing is repeatable.
+- **Scenario layout** (per scn-tool): `scenes[{label, title, texts[], selects[{text}]}]`, with two text
+  layouts: v1 `[name, display_name, text, …]` (the test game) and v2 `[name, [[display_name, text, …], …]]`.
+- **Line IDs** follow the structure: `1_01.ks.scn#s2.t0` (scene 2, text 0), `#s2.t0.d1` for v2 dialogues,
+  `#s3.c0` for choices, `#s3.title`.
+- **Speakers:** `display_name` (e.g. `？？？`) wins over `name` for the speaker shown to translators.
+  Translating names (phase 6) will set `display_name` and leave `name` alone, because the game also uses
+  `name` as an internal ID.
+- **Formatting codes** (`%f…;`, `%b`, `%D1149`, `#color;`, `$eval;`, `&image;`, … from VNTextPatch's list)
+  become `{code}` placeholders, and literal braces are doubled. Line breaks (`\n`) and ruby readings
+  (`[ruby]text`) stay as plain text.
 
 ### Word wrap
 
@@ -427,8 +450,8 @@ package-free. Decide when phase 7 starts.
 | 1 | **Core** *(done)*: data models (including `Status` / `Origin`), engine interfaces and registry, workspace and active project (`init`, `projects`, `use`, `open`, `config`), `project.json`, JSON export/import, the generic unpack/repack/install pipeline, async commands, a fake test engine | The full pipeline runs end to end on the fake engine, with no paths typed after `init` |
 | 2 | **XP3 + checking your game** *(done)*: reader, writer, descrambler, encoding detection, `inspect`, `unpack --from-folder` | We know whether your game is encrypted and whether it uses `.ks` or `.scn`, **and** it loads our patch (with `version.dll` if needed) |
 | 3 | **`.ks` scripts:** lexer, message grouping, default profile, extraction and reinsertion | Every script parses, and putting back untranslated text gives identical files |
-| 4 | **Repack + install on the real game:** the generic `repack` / `install` / `uninstall` logic exists since phase 1 and the XP3 writer comes in phase 2, so this phase is the first real-game run (and `version.dll` handling if needed) | A test line shows up in the running game |
-| 5 | **`.scn` scenarios:** PSB reader/writer, compressed wrapper, extraction and reinsertion | Reading then writing every `.scn` gives identical files, and a test line shows up in the game |
+| 4 | **Repack + install on the real game** *(done in phase 5)*: the generic `repack` / `install` / `uninstall` logic exists since phase 1 and the XP3 writer comes in phase 2, so this phase is the first real-game run (and `version.dll` handling if needed) | A test line shows up in the running game |
+| 5 | **`.scn` scenarios** *(done)*: PSB reader/writer, compressed wrapper, extraction and reinsertion | Reading then writing every `.scn` gives an identical value tree (byte-for-byte copies aren't practical, see above), and a test line shows up in the game |
 | 6 | **Polish:** `status`, `validate`, `names.json`, `glossary.json`, word wrap, merging when unpacking again, docs | Usable for a real translation |
 | 7 | **AI translation:** `Vnt.Translation`, Anthropic and OpenAI providers, scene batching, checks, cache, `--estimate`, `--batch` | `vnt translate` fills a test script with both a Claude and a GPT model, placeholders survive, a re-run skips finished lines, and refusals are reported |
 | Later | Per-game decryption and patch encryption ([Unsupported encryption](#unsupported-encryption-later)), our own `version.dll` replacement, CSV/PO export, strings inside `.tjs` files, other engines | |
@@ -447,7 +470,8 @@ Phase 5 swaps with phase 3 if `inspect` shows the game only uses `.scn` files.
    `unpack` and `inspect` handle this. `repack` doesn't yet refuse translations of such files; that check comes
    with the `.ks` format (phase 3), since the test game's two root files hold no dialogue.
 5. **Game-specific macros** for speakers and choices. Handled by game profiles instead of code changes.
-6. **PSB writer fidelity.** The biggest technical risk in `.scn` support; the identical-file round trip test
+6. **PSB writer fidelity.** Resolved in phase 5: every real file round-trips to an identical value tree, and
+   the game loads our rewritten scenarios. The original risk note: the identical-file round trip test
    is the safety net.
 7. **`.scn` text is matched by position,** so translations stay one-to-one with the original lines.
 8. **English layout:** wrap width, fonts, choice and name boxes too small for English. Fonts may need a

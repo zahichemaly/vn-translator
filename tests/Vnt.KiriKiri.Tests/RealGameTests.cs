@@ -1,6 +1,9 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Vnt.Core;
 using Vnt.Core.Engines;
+using Vnt.Core.Models;
+using Vnt.KiriKiri.Psb;
+using Vnt.KiriKiri.Scn;
 using Vnt.KiriKiri.Text;
 using Vnt.KiriKiri.Xp3;
 using Vnt.Testing;
@@ -88,6 +91,88 @@ public sealed class RealGameTests
         StringAssert.Contains(findings, "loads patch.xp3 and numbered patches");
         StringAssert.Contains(findings, "2 files at the root of data.xp3 (AppConfig.tjs, startup.tjs) can't be replaced by a patch");
         StringAssert.Contains(findings, "Our patch will be named patch2.xp3.");
+    }
+
+    private static async Task<Dictionary<string, byte[]>> ReadScnFilesAsync(string game)
+    {
+        var files = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+        foreach (string archive in new[] { "data.xp3", "patch.xp3" })
+        {
+            using Xp3Reader reader = Xp3Reader.Open(Path.Combine(game, archive));
+            foreach (Xp3Entry entry in reader.Xp3Entries.Where(e => e.Path.EndsWith(".scn", StringComparison.OrdinalIgnoreCase)))
+            {
+                using var buffer = new MemoryStream();
+                await reader.ExtractAsync(entry, buffer, CancellationToken.None);
+                files[Path.GetFileName(entry.Path)] = buffer.ToArray();
+            }
+        }
+
+        return files;
+    }
+
+    [TestMethod]
+    public async Task EveryScnFile_SurvivesARoundTrip()
+    {
+        string game = GameOrSkip();
+        Dictionary<string, byte[]> files = await ReadScnFilesAsync(game);
+
+        foreach ((string name, byte[] data) in files)
+        {
+            PsbDocument document = PsbDocument.Load(data);
+            byte[] written = document.Save();
+            PsbDocument again = PsbDocument.Load(written);
+
+            Assert.IsTrue(PsbValue.StructuralEquals(document.File.Root, again.File.Root), name);
+            CollectionAssert.AreEqual(written, again.Save(), $"{name}: writing should be repeatable.");
+
+            // Our own name-table encoder must also produce a table that reads back to the same names.
+            var rebuilt = new PsbFile(document.File.Root, document.File.Names);
+            CollectionAssert.AreEqual(document.File.Names.ToList(), PsbReader.Read(PsbWriter.Write(rebuilt)).Names.ToList(), name);
+        }
+
+        Assert.AreEqual(111, files.Count);
+    }
+
+    [TestMethod]
+    public async Task Scenarios_HoldTheExpectedLines()
+    {
+        string game = GameOrSkip();
+        var format = new ScnScriptFormat();
+        var profile = new GameProfile(new System.Text.Json.Nodes.JsonObject());
+        var units = new List<TextUnit>();
+        foreach ((string name, byte[] data) in await ReadScnFilesAsync(game))
+        {
+            if (format.CanHandle(name))
+            {
+                units.AddRange(format.Extract(name, data, profile));
+            }
+        }
+
+        Assert.AreEqual(50_286, units.Count(u => u.Kind == TextKind.Dialogue));
+        Assert.AreEqual(87, units.Count(u => u.Kind == TextKind.Choice));
+        Assert.AreEqual(units.Count, units.Select(u => u.Id).Distinct().Count(), "IDs are unique.");
+    }
+
+    [TestMethod]
+    public async Task TranslatingLines_ChangesNothingElse()
+    {
+        string game = GameOrSkip();
+        byte[] original = (await ReadScnFilesAsync(game))["1_01.ks.scn"];
+        var format = new ScnScriptFormat();
+        var profile = new GameProfile(new System.Text.Json.Nodes.JsonObject());
+        IReadOnlyList<TextUnit> units = format.Extract("1_01.ks.scn", original, profile);
+        Dictionary<string, string> english = units.Take(4).ToDictionary(u => u.Id, u => $"English {u.Context.Order}");
+
+        byte[] patched = format.Inject("1_01.ks.scn", original, english, profile);
+        IReadOnlyList<TextUnit> after = format.Extract("1_01.ks.scn", patched, profile);
+
+        for (int i = 0; i < units.Count; i++)
+        {
+            Assert.AreEqual(i < 4 ? $"English {i + 1}" : units[i].Source, after[i].Source, units[i].Id);
+        }
+
+        byte[] restored = format.Inject("1_01.ks.scn", patched, units.Take(4).ToDictionary(u => u.Id, u => u.Source), profile);
+        Assert.IsTrue(PsbValue.StructuralEquals(PsbReader.Read(original).Root, PsbReader.Read(restored).Root));
     }
 
     [TestMethod]

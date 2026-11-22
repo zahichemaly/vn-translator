@@ -51,8 +51,30 @@ on 2026-11-22; nothing in the game folder was modified.
 | Fonts | `data.xp3` → `sysscn/` | 2 | `MTLc3m.ttf`, `MTLmr3m.ttf` |
 
 - Example: `1_01.ks.scn` is about 1.1 MB with 1,631 strings, 1,090 of them containing Japanese
-  (dialogue, plus things like BGM titles). The whole game likely has tens of thousands of lines.
-- The line break code `\n` appears inside scenario text.
+  (dialogue, plus things like BGM titles).
+
+### Scenario text (found in phase 5)
+
+- **108 scenarios** (`*.ks.scn`) hold **50,286 dialogue lines and 87 choices**, about 878,000 Japanese
+  characters. Scene titles are all empty.
+- **The other 3 `.scn` files** (`charvoice.scn`, `classlist.scn`, `scenelist.scn`) are data tables without
+  scenes, so they aren't translated.
+- **Each text entry** is `[name, display_name, text, voice, number, state]` (scn-tool's v1 layout).
+  `display_name` is set on 14 lines, for example `？？？` instead of the character's name.
+- **Choices** are `scenes[].selects[].text`. Each select also keeps its original KAG line in `runLineStr`,
+  which isn't shown.
+- **Codes inside the text:** line breaks (`\n`), 12 ruby readings (`[恋]天`, `[ヴァルハラ,5]`) and 2 delay codes
+  (`%D1149`).
+- **The original tool deduplicated heavily:** identical list items share storage (4,122 shared lists in
+  `1_01.ks.scn`), and every string is stored once. Rewritten files are valid but not byte-identical.
+- **The first lines of a new game** are in `1_01.ks.scn`, from `1_01.ks.scn#s2.t0` on (scenes 0 and 1 have
+  no text).
+
+### In-game test (phase 5)
+
+`vnt unpack → export →` (first four lines of `1_01.ks.scn` translated) `→ import → repack → install`, using
+the published `vnt.exe`. Starting a new game showed the four lines in English, so the game accepts our
+rewritten `.scn` files. `vnt uninstall` then removed the patch.
 
 ## How the game loads patches (found in phase 2)
 
@@ -110,7 +132,9 @@ testing (or before running `vnt unpack`), because `vnt` would otherwise read it 
 
 ## Round-trip targets
 
-- Read then write all 214 `.scn` files (111 + 103) and get identical bytes.
+- Read then write every `.scn` file the game uses (111) and get an identical value tree. **Passing since
+  phase 5.** Byte-identical output turned out not to be practical (see "Scenario text").
+- Extract every scenario line: 50,286 dialogue lines and 87 choices with unique IDs. **Passing since phase 5.**
 - Parse all 76 `.ks` files; putting back untranslated text gives identical files.
 - Extract all 2,871 + 257 entries from `data.xp3` and `patch.xp3` with checksums matching
   (except the decoy entry). **Passing since phase 2** (3,126 files checked).
@@ -125,5 +149,6 @@ skipped when it isn't set. No game files are copied into the repo or into test f
 ## Not checked yet
 
 - `evimage.xp3`, `video.xp3` and `voice.xp3` were only checked by `vnt inspect`'s samples (assets only; no text expected).
-- The exact `.scn` text layout (scn-tool's two text layouts) and which formatting codes besides `\n` occur.
 - How much UI text lives in `.tjs` files.
+- What the fifth value of each text entry is (88, 72, …). It's left unchanged.
+- How long English lines can be before they overflow the message window (word wrap, phase 6).

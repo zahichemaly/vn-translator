@@ -4,9 +4,10 @@
 dialogue, exports it to JSON files for translation, and repacks the translated text into a patch that
 is installed into the game. The first supported engine is KiriKiri.
 
-**Status:** phase 2 is built. Projects and the unpack → export → import → repack → install pipeline
-work. KiriKiri XP3 archives can be read and written, and `vnt inspect` describes a game. Reading the
-text in `.scn` and `.ks` scripts comes next. See [docs/PLAN.md](docs/PLAN.md) for the full plan.
+**Status:** KiriKiri games whose story is in compiled `.scn` scenarios can be translated end to end.
+Lines are extracted to JSON, and translations are repacked into a patch that the game loads (tested in a
+real game). Names, validation and word wrap come next, then `.ks` scripts. See
+[docs/PLAN.md](docs/PLAN.md) for the full plan.
 
 ## Using vnt
 

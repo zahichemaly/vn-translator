@@ -1,12 +1,13 @@
 using System.Globalization;
 using Vnt.Core.Engines;
+using Vnt.KiriKiri.Scn;
 using Vnt.KiriKiri.Xp3;
 
 namespace Vnt.KiriKiri;
 
 /// <summary>
-/// KiriKiri 2 / KiriKiri Z: detection, XP3 archives, patch naming and the inspect report. The script formats
-/// (.scn, .ks) come in later phases.
+/// KiriKiri 2 / KiriKiri Z: detection, XP3 archives, patch naming, the inspect report and compiled .scn
+/// scenarios. The .ks script format comes in phase 3.
 /// </summary>
 public sealed class KiriKiriEngine : IEngine
 {
@@ -18,7 +19,7 @@ public sealed class KiriKiriEngine : IEngine
 
     public IArchiveFormat? Archive { get; } = new Xp3ArchiveFormat();
 
-    public IReadOnlyList<IScriptFormat> ScriptFormats { get; } = [];
+    public IReadOnlyList<IScriptFormat> ScriptFormats { get; } = [new ScnScriptFormat()];
 
     public double Detect(string gameDirectory)
     {

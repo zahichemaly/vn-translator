@@ -69,6 +69,8 @@ public sealed class Unpacker
 
     private static bool IsScript(IEngine engine, string path) => engine.ScriptFormats.Any(f => f.CanHandle(path));
 
+    private static string Shorten(string path) => path.Length <= 80 ? path : string.Concat(path.AsSpan(0, 77), "...");
+
     private static (int SourceCount, List<string> Files) CopyFromFolder(
         IEngine engine, string folder, string staging, bool allFiles, List<string> warnings, CancellationToken cancellationToken)
     {
@@ -83,15 +85,15 @@ public sealed class Unpacker
         {
             cancellationToken.ThrowIfCancellationRequested();
             string relative = SafePaths.ToRelative(root, file);
-            string? path = SafePaths.Normalize(relative);
-            if (path is null)
+            if (!allFiles && !IsScript(engine, relative))
             {
-                warnings.Add($"Skipped '{relative}': not a usable file path.");
                 continue;
             }
 
-            if (!allFiles && !IsScript(engine, path))
+            string? path = SafePaths.Normalize(relative);
+            if (path is null)
             {
+                warnings.Add($"Skipped '{Shorten(relative)}': not a usable file path.");
                 continue;
             }
 
@@ -136,15 +138,15 @@ public sealed class Unpacker
                 readers.Add(reader);
                 foreach (ArchiveEntry entry in reader.Entries)
                 {
-                    string? path = SafePaths.Normalize(entry.Path);
-                    if (path is null)
+                    if (!allFiles && !IsScript(engine, entry.Path))
                     {
-                        warnings.Add($"Skipped '{entry.Path}' in {Path.GetFileName(archivePath)}: not a usable file path.");
                         continue;
                     }
 
-                    if (!allFiles && !IsScript(engine, path))
+                    string? path = SafePaths.Normalize(entry.Path);
+                    if (path is null)
                     {
+                        warnings.Add($"Skipped '{Shorten(entry.Path)}' in {Path.GetFileName(archivePath)}: not a usable file path.");
                         continue;
                     }
 

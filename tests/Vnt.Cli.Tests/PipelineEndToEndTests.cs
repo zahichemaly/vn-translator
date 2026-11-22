@@ -257,6 +257,25 @@ public sealed class PipelineEndToEndTests
     }
 
     [TestMethod]
+    public async Task Unpack_WarnsOnlyAboutUnusableScriptPaths()
+    {
+        using var cli = new TestCli();
+        string game = FakeGame.Create(cli.Temp);
+        FakeGame.WriteArchive(Path.Combine(game, "patch.fakearc"), new()
+        {
+            ["../outside.fakescript"] = "ハル: 外\n",
+            ["../outside.png"] = "not a script",
+        });
+        await cli.RunOkAsync("init", game);
+
+        CliResult unpack = await cli.RunOkAsync("unpack");
+
+        AssertMentions(unpack.Err, "warning: Skipped '../outside.fakescript'");
+        Assert.IsFalse(unpack.Err.Contains("outside.png", StringComparison.Ordinal), "Non-script files aren't looked at.");
+        Assert.IsFalse(File.Exists(Path.Combine(cli.Temp.Root, "tool", "projects", "outside.fakescript")));
+    }
+
+    [TestMethod]
     public async Task StepsOutOfOrder_ExplainWhatToRunFirst()
     {
         using var cli = new TestCli();
