@@ -7,8 +7,16 @@ other engines can be added later without changing the core.
 ## Status
 
 - **Phase 0 (scaffolding): done** (2026-11-22). A single self-contained `vnt.exe` runs on a PC without
-  .NET installed. `vnt --help` lists every command, but each one reports "isn't implemented yet".
-- **Next:** phase 1 (core).
+  .NET installed.
+- **Phase 1 (core): done** (2026-11-22, version 0.2.0).
+  - Working commands: `init`, `projects`, `use`, `open`, `config`, `unpack`, `export`, `import`, `repack`,
+    `install` and `uninstall`.
+  - The whole pipeline runs end to end on a test-only fake engine.
+  - The KiriKiri engine can already detect a game, list its archives in load order and choose the patch name
+    (`patch2.xp3` for the test game). It can't read XP3 archives or scripts yet, so `unpack` on a KiriKiri
+    game explains that.
+  - Still not implemented: `inspect`, `translate`, `status`, `validate`.
+- **Next:** phase 2 (XP3 archives and checking the test game).
 
 ## Decisions
 
@@ -37,13 +45,33 @@ game folder ──unpack──▶ raw/ ──parse──▶ store/ ──export�
 store/ + raw/ ──repack──▶ build/patchN.xp3 ──install──▶ game folder
 ```
 
-The **store** is the tool's own copy of every text line, including everything needed to put text back
-into the script (positions, original tags). The **translation** files are kept clean for translators.
-This split means translations survive unpacking again (for example after a game update), and lets new
-export formats or the AI step plug in without touching engine code.
+The **store** is the tool's own copy of every text line plus the last imported translations; `repack`
+builds only from it. The **translation** files are the working copy that translators (and later the AI
+step) edit. This split means translations survive unpacking again (for example after a game update), and
+lets new export formats or the AI step plug in without touching engine code.
 
 `translate` works on the same translation files that translators edit, so AI output and human edits
 live in one place and go through the same `import` and `validate` checks.
+
+### How translations move between the folders (built in phase 1)
+
+- **Lines are matched by ID and Japanese text.** Script formats re-read the original script in `raw/`
+  when putting text back, so no positions need to be stored.
+- **`unpack`** prepares `raw/` and `store/` next to the old folders and swaps them in only when everything
+  worked. Imported translations carry over to lines whose ID and Japanese are unchanged. Our own installed
+  patch is never read back in.
+- **`export`** never overwrites work. A line keeps the translation from its file when the ID and Japanese
+  still match, otherwise the last imported one. Translations whose line changed or disappeared move to the
+  file's `removed` list.
+- **`import`** skips lines whose Japanese changed since export (with a warning), and settles statuses:
+  - no text means `untranslated`
+  - text typed by a human means `reviewed`
+  - AI text a human changed becomes `reviewed`
+  - unchanged AI text stays `machine`
+- **`install`** records what it put into the game folder in `project.json`, backs up any game file with the
+  same name, and `uninstall` removes only recorded files and restores the backups.
+- **File names from archives or JSON are checked** before use, so a bad name can't write outside the project
+  or touch other files in the game folder.
 
 ## CLI commands
 
@@ -103,12 +131,12 @@ vn-translator/
   docs/                          PLAN.md, TEST-GAME.md
   src/
     Vnt.Core/                    knows nothing about KiriKiri
-      Models/                    TextUnit, ScriptDocument
-      Engines/                   IEngine, IArchiveFormat, IScriptFormat, EngineRegistry
-      Project/                   workspace, settings, active project, project.json
-      Exchange/                  translation JSON files, names.json
-      Text/                      placeholders, word wrap, validation
-      Json/                      compile-time generated JSON code
+      Models/                    TextUnit, TextKind, TranslationStatus
+      Engines/                   IEngine, IArchiveFormat, IScriptFormat, GameProfile, EngineRegistry
+      Projects/                  Workspace (settings, active project), Project, ProjectConfig, ProjectNames
+      Storage/                   store and translation files, JSON reading/writing, safe paths
+      Pipeline/                  Unpacker, Exporter, Importer, Repacker, Installer
+      Text/                      later: placeholders, word wrap, validation
     Vnt.KiriKiri/
       KiriKiriEngine.cs          detection + wiring
       Xp3/                       Xp3Reader, Xp3Writer, Adler32
@@ -129,12 +157,13 @@ vn-translator/
       HelpWriter.cs
       ExitCodes.cs
       Parsing/                   our own argument parser (ArgParser, command/option specs, results)
-      Commands/                  command catalog; one class per command as they get built
+      Commands/                  CommandCatalog, ProjectCommands, PipelineCommands, CommandServices (engine list)
   tests/
-    Vnt.Cli.Tests/
-    Vnt.Core.Tests/
-    Vnt.KiriKiri.Tests/
-      Fixtures/                  small handmade .ks, .xp3 and .scn files
+    Shared/                      helpers linked into every test project (temporary folders)
+    Vnt.Cli.Tests/               parser, help, project commands, end-to-end pipeline
+      Fakes/                     fake engine (zip archives, simple text scripts) and test CLI runner
+    Vnt.Core.Tests/              paths, names, workspace, export/import rules, JSON format
+    Vnt.KiriKiri.Tests/          engine tests; later small handmade .ks, .xp3 and .scn fixtures
 ```
 
 ### Engine interfaces
@@ -142,31 +171,36 @@ vn-translator/
 ```csharp
 public interface IEngine
 {
-    string Id { get; }                         // "kirikiri"
-    double Detect(string gameDir);             // confidence 0..1
-    IArchiveFormat Archive { get; }
-    IReadOnlyList<IScriptFormat> Scripts { get; }
+    string Id { get; }                              // "kirikiri"
+    string DisplayName { get; }                     // "KiriKiri"
+    IArchiveFormat? Archive { get; }                // null while not supported yet
+    IReadOnlyList<IScriptFormat> ScriptFormats { get; }
+    double Detect(string gameDirectory);            // confidence 0..1
+    IReadOnlyList<string> FindArchives(string gameDirectory, string? ownPatchFileName);  // load order
+    string ChoosePatchFileName(string gameDirectory);   // e.g. patch2.xp3
+    string GetOverrideKey(string entryPath);        // entries with the same key replace each other
 }
 
 public interface IArchiveFormat
 {
-    bool CanOpen(string path);
-    IReadOnlyList<ArchiveEntry> List(string path);
-    void Extract(string path, string outDir, Func<string, bool> select);
-    void Build(IReadOnlyDictionary<string, string> files, string outPath);
+    IArchiveReader Open(string archivePath);        // Entries + ExtractAsync(entry, stream)
+    Task BuildAsync(string outputPath, IReadOnlyList<PackFile> files, CancellationToken ct);
 }
 
 public interface IScriptFormat
 {
-    bool CanHandle(string relativePath, ReadOnlySpan<byte> data);
-    ScriptDocument Extract(string relativePath, byte[] data, GameProfile profile);
-    byte[] Inject(string relativePath, byte[] data,
+    string Id { get; }                              // "kag", "scn"
+    bool CanHandle(string path);
+    IReadOnlyList<TextUnit> Extract(string path, byte[] data, GameProfile profile);
+    byte[] Inject(string path, byte[] data,
                   IReadOnlyDictionary<string, string> translations, GameProfile profile);
 }
 ```
 
-Engines are registered in a static list in `EngineRegistry`. Adding an engine means adding a project and
-one line there. There is no reflection-based plugin loading, which keeps trimmed single-file builds safe.
+The pipeline itself (unpack, export, import, repack, install) lives in `Vnt.Core` and works for any engine,
+so later phases only add engine pieces. Engines are listed in `CommandServices.CreateDefault()` in `Vnt.Cli`.
+Adding an engine means adding a project and one line there. There is no reflection-based plugin loading,
+which keeps trimmed single-file builds safe.
 
 ### Text units
 
@@ -181,9 +215,7 @@ Each translatable line is a `TextUnit`:
 | `Translation` | English text, empty until translated |
 | `Status` | `untranslated`, `machine` (AI wrote it), `reviewed` (a human checked it), `refused` / `failed` (AI couldn't translate it) |
 | `Origin` | For AI lines: provider, model, date |
-| `Context` | Label, line number, position in the script (lets the AI step send whole scenes) |
-| `SourceHash` | Detects changed lines when unpacking again |
-| *(store only)* `Location` | Data needed to put the text back |
+| `Context` | Position in the script, label, line number (lets the AI step send whole scenes) |
 
 What a translator sees:
 
@@ -218,8 +250,8 @@ VN Translator/               wherever you unzip vnt.exe
 ```
 
 - The tool folder is found with `AppContext.BaseDirectory`, which points at `vnt.exe`'s folder in single-file builds.
-- If that folder isn't writable (for example under Program Files), settings fall back to `%APPDATA%\vnt\`,
-  and `vnt` asks for a workspace location with `vnt config workspace`.
+- If that folder isn't writable (for example under Program Files), settings go to `%APPDATA%\vnt\` and
+  projects to `Documents\VN Translator\projects`. `vnt config workspace` can move new projects anywhere.
 - Everything for one game stays in one folder, so a project can be zipped, backed up or moved.
 - API keys never go in the tool folder or a project folder (see [AI translation](#ai-translation-planned)),
   so both can be shared safely.
@@ -378,10 +410,10 @@ package-free. Decide when phase 7 starts.
 | # | Phase | Done when |
 |---|---|---|
 | 0 | **Scaffolding:** .NET 10 solution, our own argument parser, MSTest, single-file publish, git, this plan | `vnt.exe --help` runs on a PC without .NET |
-| 1 | **Core:** data models (including `Status` / `Origin`), engine interfaces and registry, workspace and active project (`init`, `projects`, `use`, `open`, `config`), `project.json`, JSON export/import, async commands, a fake test engine | The full pipeline runs end to end on the fake engine, with no paths typed after `init` |
+| 1 | **Core** *(done)*: data models (including `Status` / `Origin`), engine interfaces and registry, workspace and active project (`init`, `projects`, `use`, `open`, `config`), `project.json`, JSON export/import, the generic unpack/repack/install pipeline, async commands, a fake test engine | The full pipeline runs end to end on the fake engine, with no paths typed after `init` |
 | 2 | **XP3 + checking your game:** reader, writer, descrambler, encoding detection, `inspect`, `unpack --from-folder` | We know whether your game is encrypted and whether it uses `.ks` or `.scn`, **and** it loads our patch with `version.dll` |
 | 3 | **`.ks` scripts:** lexer, message grouping, default profile, extraction and reinsertion | Every script parses, and putting back untranslated text gives identical files |
-| 4 | **Repack + install:** `repack`, `install`, `uninstall` with backups | A test line shows up in the running game |
+| 4 | **Repack + install on the real game:** the generic `repack` / `install` / `uninstall` logic exists since phase 1 and the XP3 writer comes in phase 2, so this phase is the first real-game run (and `version.dll` handling if needed) | A test line shows up in the running game |
 | 5 | **`.scn` scenarios:** PSB reader/writer, compressed wrapper, extraction and reinsertion | Reading then writing every `.scn` gives identical files, and a test line shows up in the game |
 | 6 | **Polish:** `status`, `validate`, `names.json`, `glossary.json`, word wrap, merging when unpacking again, docs | Usable for a real translation |
 | 7 | **AI translation:** `Vnt.Translation`, Anthropic and OpenAI providers, scene batching, checks, cache, `--estimate`, `--batch` | `vnt translate` fills a test script with both a Claude and a GPT model, placeholders survive, a re-run skips finished lines, and refusals are reported |
@@ -414,7 +446,8 @@ Phase 5 swaps with phase 3 if `inspect` shows the game only uses `.scn` files.
 - Publish: `dotnet publish src/Vnt.Cli -c Release -r win-x64` with `SelfContained`, `PublishSingleFile`,
   `PublishTrimmed` and `EnableCompressionInSingleFile` set in the project file. They only apply when a
   runtime is given, so normal builds stay fast.
-- Output: `artifacts/publish/Vnt.Cli/release_win-x64/vnt.exe`, about 11 MB as of phase 0.
+- Output: `artifacts/publish/Vnt.Cli/release_win-x64/vnt.exe` and nothing else (debug symbols are embedded),
+  about 12 MB as of phase 1.
 - JSON code is generated at compile time (`JsonSerializerContext`), because reflection-based JSON is
   disabled in trimmed builds.
 - A native (AOT) build can come later for a smaller, faster exe. It needs the Visual Studio C++ build tools.

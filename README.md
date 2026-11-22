@@ -4,8 +4,9 @@
 dialogue, exports it to JSON files for translation, and repacks the translated text into a patch that
 is installed into the game. The first supported engine is KiriKiri.
 
-**Status:** phase 0 (scaffolding) is done. Every command is listed in `vnt --help`, but none is
-implemented yet. See [docs/PLAN.md](docs/PLAN.md) for the full plan.
+**Status:** phase 1 (core) is done. Projects and the unpack → export → import → repack → install
+pipeline work, tested end to end with a fake engine. KiriKiri games are detected, but reading their XP3
+archives and scripts comes in the next phases. See [docs/PLAN.md](docs/PLAN.md) for the full plan.
 
 ## Using vnt
 

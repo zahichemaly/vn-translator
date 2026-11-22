@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Vnt.Cli.Commands;
 using Vnt.Cli.Parsing;
+using Vnt.Cli.Tests.Fakes;
 
 namespace Vnt.Cli.Tests;
 
@@ -32,7 +33,7 @@ public sealed class CliAppTests
         Assert.AreEqual("", error);
         AssertMentions(output, CommandCatalog.ProjectGroup + ":");
         AssertMentions(output, CommandCatalog.PipelineGroup + ":");
-        foreach (CommandDefinition command in CommandCatalog.CreateDefault())
+        foreach (CommandDefinition command in TestCatalog.Commands)
         {
             AssertMentions(output, $"  {command.Spec.Signature} ");
         }

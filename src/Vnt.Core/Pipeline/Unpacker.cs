@@ -1,0 +1,262 @@
+using Vnt.Core.Engines;
+using Vnt.Core.Models;
+using Vnt.Core.Projects;
+using Vnt.Core.Storage;
+
+namespace Vnt.Core.Pipeline;
+
+/// <param name="FromFolder">Read files extracted by another tool from this folder instead of the game's archives.</param>
+/// <param name="AllFiles">Extract every file, not just scripts.</param>
+public sealed record UnpackOptions(string? FromFolder = null, bool AllFiles = false);
+
+/// <param name="SourceCount">How many archives were read (1 for a folder).</param>
+/// <param name="FileCount">Files written to <c>raw/</c>.</param>
+/// <param name="ScriptCount">Scripts whose text was read.</param>
+/// <param name="UnitCount">Translatable lines found.</param>
+/// <param name="KeptTranslations">Previously imported translations carried over to the new text.</param>
+public sealed record UnpackResult(
+    int SourceCount, int FileCount, int ScriptCount, int UnitCount, int KeptTranslations, IReadOnlyList<string> Warnings);
+
+/// <summary>
+/// <c>vnt unpack</c>: extracts the game's files into <c>raw/</c> and reads their text into <c>store/</c>.
+/// Both folders are prepared next to the old ones and only swapped in when everything succeeded.
+/// </summary>
+public sealed class Unpacker
+{
+    private readonly EngineRegistry _engines;
+
+    public Unpacker(EngineRegistry engines)
+    {
+        _engines = engines;
+    }
+
+    public async Task<UnpackResult> RunAsync(Project project, UnpackOptions options, CancellationToken cancellationToken)
+    {
+        IEngine engine = _engines.Get(project.Config.Engine);
+        var warnings = new List<string>();
+        if (engine.ScriptFormats.Count == 0)
+        {
+            warnings.Add($"Reading {engine.DisplayName} scripts isn't implemented yet, so no text can be found.");
+        }
+
+        string rawStaging = project.RawDirectory + ".tmp";
+        string storeStaging = project.StoreDirectory + ".tmp";
+        FileSystem.DeleteDirectory(rawStaging);
+        FileSystem.DeleteDirectory(storeStaging);
+        Directory.CreateDirectory(rawStaging);
+        Directory.CreateDirectory(storeStaging);
+
+        try
+        {
+            (int sourceCount, List<string> files) = options.FromFolder is { } folder
+                ? CopyFromFolder(engine, folder, rawStaging, options.AllFiles, warnings, cancellationToken)
+                : await ExtractArchivesAsync(engine, project, rawStaging, options.AllFiles, warnings, cancellationToken);
+
+            (int scripts, int units, int kept) = await ReadScriptsAsync(
+                engine, project, files, rawStaging, storeStaging, warnings, cancellationToken);
+
+            FileSystem.ReplaceDirectory(rawStaging, project.RawDirectory);
+            FileSystem.ReplaceDirectory(storeStaging, project.StoreDirectory);
+            return new UnpackResult(sourceCount, files.Count, scripts, units, kept, warnings);
+        }
+        catch
+        {
+            FileSystem.DeleteDirectory(rawStaging);
+            FileSystem.DeleteDirectory(storeStaging);
+            throw;
+        }
+    }
+
+    private static bool IsScript(IEngine engine, string path) => engine.ScriptFormats.Any(f => f.CanHandle(path));
+
+    private static (int SourceCount, List<string> Files) CopyFromFolder(
+        IEngine engine, string folder, string staging, bool allFiles, List<string> warnings, CancellationToken cancellationToken)
+    {
+        string root = Path.GetFullPath(folder);
+        if (!Directory.Exists(root))
+        {
+            throw new VntException($"Folder not found: {root}");
+        }
+
+        var files = new List<string>();
+        foreach (string file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string relative = SafePaths.ToRelative(root, file);
+            string? path = SafePaths.Normalize(relative);
+            if (path is null)
+            {
+                warnings.Add($"Skipped '{relative}': not a usable file path.");
+                continue;
+            }
+
+            if (!allFiles && !IsScript(engine, path))
+            {
+                continue;
+            }
+
+            string target = SafePaths.Combine(staging, path);
+            FileSystem.EnsureParentDirectory(target);
+            File.Copy(file, target);
+            files.Add(path);
+        }
+
+        return (1, files);
+    }
+
+    private static async Task<(int SourceCount, List<string> Files)> ExtractArchivesAsync(
+        IEngine engine, Project project, string staging, bool allFiles, List<string> warnings, CancellationToken cancellationToken)
+    {
+        IArchiveFormat format = engine.Archive ?? throw new VntException(
+            $"Reading {engine.DisplayName} archives isn't implemented yet. " +
+            "Use --from-folder <dir> with files extracted by another tool.");
+
+        string gameDirectory = project.Config.GameDirectory;
+        if (!Directory.Exists(gameDirectory))
+        {
+            throw new VntException(
+                $"The game folder wasn't found: {gameDirectory}. If the game moved, run 'vnt config game <path>'.");
+        }
+
+        IReadOnlyList<string> archives = engine.FindArchives(gameDirectory, project.Config.PatchFileName);
+        if (archives.Count == 0)
+        {
+            throw new VntException($"No {engine.DisplayName} archives found in {gameDirectory}.");
+        }
+
+        var readers = new List<IArchiveReader>();
+        try
+        {
+            // Later archives replace earlier entries with the same override key, like the game itself does.
+            var winners = new Dictionary<string, (IArchiveReader Reader, ArchiveEntry Entry, string Path)>(StringComparer.Ordinal);
+            foreach (string archivePath in archives)
+            {
+                IArchiveReader reader = format.Open(archivePath);
+                readers.Add(reader);
+                foreach (ArchiveEntry entry in reader.Entries)
+                {
+                    string? path = SafePaths.Normalize(entry.Path);
+                    if (path is null)
+                    {
+                        warnings.Add($"Skipped '{entry.Path}' in {Path.GetFileName(archivePath)}: not a usable file path.");
+                        continue;
+                    }
+
+                    if (allFiles || IsScript(engine, path))
+                    {
+                        winners[engine.GetOverrideKey(path)] = (reader, entry, path);
+                    }
+                }
+            }
+
+            var files = new List<string>(winners.Count);
+            foreach ((IArchiveReader reader, ArchiveEntry entry, string path) in winners.Values)
+            {
+                string target = SafePaths.Combine(staging, path);
+                FileSystem.EnsureParentDirectory(target);
+                await using (FileStream output = File.Create(target))
+                {
+                    await reader.ExtractAsync(entry, output, cancellationToken);
+                }
+
+                files.Add(path);
+            }
+
+            return (archives.Count, files);
+        }
+        finally
+        {
+            foreach (IArchiveReader reader in readers)
+            {
+                reader.Dispose();
+            }
+        }
+    }
+
+    private static async Task<(int Scripts, int Units, int Kept)> ReadScriptsAsync(
+        IEngine engine,
+        Project project,
+        List<string> files,
+        string rawStaging,
+        string storeStaging,
+        List<string> warnings,
+        CancellationToken cancellationToken)
+    {
+        int scripts = 0, units = 0, kept = 0;
+        GameProfile profile = project.Profile;
+
+        foreach (string path in files.Order(StringComparer.Ordinal))
+        {
+            IScriptFormat? format = engine.ScriptFormats.FirstOrDefault(f => f.CanHandle(path));
+            if (format is null)
+            {
+                continue;
+            }
+
+            byte[] data = await File.ReadAllBytesAsync(SafePaths.Combine(rawStaging, path), cancellationToken);
+            IReadOnlyList<TextUnit> extracted;
+            try
+            {
+                extracted = format.Extract(path, data, profile);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                warnings.Add($"Couldn't read the text in {path}: {ex.Message}");
+                continue;
+            }
+
+            string? duplicate = extracted.GroupBy(u => u.Id).FirstOrDefault(g => g.Count() > 1)?.Key;
+            if (duplicate is not null)
+            {
+                warnings.Add($"Couldn't read the text in {path}: the line ID '{duplicate}' appears more than once.");
+                continue;
+            }
+
+            string previousPath = ScriptFiles.PathFor(project.StoreDirectory, path);
+            StoreFile? previous = File.Exists(previousPath)
+                ? await JsonFiles.ReadAsync(previousPath, VntJson.Context.StoreFile, cancellationToken)
+                : null;
+            (IReadOnlyList<TextUnit> merged, int keptHere) = CarryOverTranslations(extracted, previous);
+
+            var store = new StoreFile { Script = path, Format = format.Id, Units = merged };
+            await JsonFiles.WriteAsync(ScriptFiles.PathFor(storeStaging, path), store, VntJson.Context.StoreFile, cancellationToken);
+
+            scripts++;
+            units += merged.Count;
+            kept += keptHere;
+        }
+
+        return (scripts, units, kept);
+    }
+
+    /// <summary>Keeps imported translations for lines whose ID and Japanese are unchanged.</summary>
+    internal static (IReadOnlyList<TextUnit> Units, int Kept) CarryOverTranslations(
+        IReadOnlyList<TextUnit> extracted, StoreFile? previous)
+    {
+        if (previous is null)
+        {
+            return (extracted, 0);
+        }
+
+        Dictionary<string, TextUnit> old = previous.Units
+            .GroupBy(u => u.Id)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+
+        int kept = 0;
+        var units = new List<TextUnit>(extracted.Count);
+        foreach (TextUnit unit in extracted)
+        {
+            if (old.TryGetValue(unit.Id, out TextUnit? before) && before.Source == unit.Source && before.IsTranslated)
+            {
+                units.Add(unit with { Translation = before.Translation, Status = before.Status, Origin = before.Origin });
+                kept++;
+            }
+            else
+            {
+                units.Add(unit);
+            }
+        }
+
+        return (units, kept);
+    }
+}

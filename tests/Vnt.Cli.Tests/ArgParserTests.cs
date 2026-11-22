@@ -1,6 +1,7 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Vnt.Cli.Commands;
 using Vnt.Cli.Parsing;
+using Vnt.Cli.Tests.Fakes;
 
 namespace Vnt.Cli.Tests;
 
@@ -8,7 +9,7 @@ namespace Vnt.Cli.Tests;
 public sealed class ArgParserTests
 {
     private static readonly ArgParser Parser = new(
-        CommandCatalog.CreateDefault().Select(c => c.Spec).ToList(),
+        TestCatalog.Commands.Select(c => c.Spec).ToList(),
         CommandCatalog.GlobalOptions);
 
     private static ParseResult Parse(params string[] args) => Parser.Parse(args);

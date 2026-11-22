@@ -3,4 +3,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Vnt.Cli\Vnt.Cli.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

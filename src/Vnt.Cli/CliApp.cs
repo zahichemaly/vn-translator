@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Reflection;
 using Vnt.Cli.Commands;
 using Vnt.Cli.Parsing;
+using Vnt.Core;
 
 namespace Vnt.Cli;
 
@@ -21,7 +22,8 @@ public sealed class CliApp
         _parser = new ArgParser(_specs, globalOptions);
     }
 
-    public static CliApp CreateDefault() => new(CommandCatalog.CreateDefault(), CommandCatalog.GlobalOptions);
+    public static CliApp CreateDefault() =>
+        new(CommandCatalog.Create(CommandServices.CreateDefault()), CommandCatalog.GlobalOptions);
 
     /// <summary>The version from the build, without the source-revision suffix.</summary>
     public static string Version { get; } = ReadVersion();
@@ -60,6 +62,11 @@ public sealed class CliApp
                 {
                     error.WriteLine("Cancelled.");
                     return ExitCodes.Cancelled;
+                }
+                catch (Exception ex) when (ex is VntException or IOException or UnauthorizedAccessException)
+                {
+                    error.WriteLine($"error: {ex.Message}");
+                    return ExitCodes.Error;
                 }
 
             default:

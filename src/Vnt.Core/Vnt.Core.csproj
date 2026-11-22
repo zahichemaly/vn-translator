@@ -1,3 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Engine-agnostic core: data models, engine interfaces, projects, translation files. Filled in from phase 1. -->
+  <!-- Engine-agnostic core: data models, engine interfaces, projects, translation files and the pipeline. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Vnt.Core.Tests" />
+  </ItemGroup>
 </Project>

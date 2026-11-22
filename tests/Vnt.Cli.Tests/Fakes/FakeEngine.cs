@@ -1,0 +1,154 @@
+using System.Globalization;
+using System.IO.Compression;
+using System.Text;
+using Vnt.Core.Engines;
+using Vnt.Core.Models;
+
+namespace Vnt.Cli.Tests.Fakes;
+
+/// <summary>
+/// A tiny engine for testing the pipeline: games are folders with a <c>fakegame.txt</c> marker, archives are zip
+/// files named <c>data.fakearc</c>, <c>patch.fakearc</c>, <c>patch2.fakearc</c>, …, and scripts are
+/// <c>.fakescript</c> text files.
+/// </summary>
+internal sealed class FakeEngine : IEngine
+{
+    public const string MarkerFile = "fakegame.txt";
+    private const string Extension = ".fakearc";
+
+    public string Id => "fake";
+
+    public string DisplayName => "Fake";
+
+    public IArchiveFormat? Archive { get; } = new FakeArchiveFormat();
+
+    public IReadOnlyList<IScriptFormat> ScriptFormats { get; } = [new FakeScriptFormat()];
+
+    public double Detect(string gameDirectory) => File.Exists(Path.Combine(gameDirectory, MarkerFile)) ? 1 : 0;
+
+    public IReadOnlyList<string> FindArchives(string gameDirectory, string? ownPatchFileName) =>
+        Directory.EnumerateFiles(gameDirectory, "*" + Extension)
+            .Where(p => !string.Equals(Path.GetFileName(p), ownPatchFileName, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(p => PatchNumber(Path.GetFileNameWithoutExtension(p)))
+            .ToList();
+
+    public string ChoosePatchFileName(string gameDirectory)
+    {
+        int highest = Directory.EnumerateFiles(gameDirectory, "*" + Extension)
+            .Select(p => PatchNumber(Path.GetFileNameWithoutExtension(p)))
+            .DefaultIfEmpty(0)
+            .Max();
+        return highest == 0 ? "patch" + Extension : $"patch{highest + 1}{Extension}";
+    }
+
+    public string GetOverrideKey(string entryPath) => entryPath.ToLowerInvariant();
+
+    private static int PatchNumber(string name) =>
+        name == "patch" ? 1
+        : name.StartsWith("patch", StringComparison.Ordinal) && int.TryParse(name[5..], CultureInfo.InvariantCulture, out int n) ? n
+        : 0;
+}
+
+/// <summary>Zip files standing in for game archives.</summary>
+internal sealed class FakeArchiveFormat : IArchiveFormat
+{
+    public IArchiveReader Open(string archivePath) => new Reader(ZipFile.OpenRead(archivePath));
+
+    public Task BuildAsync(string outputPath, IReadOnlyList<PackFile> files, CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
+        File.Delete(outputPath);
+        using ZipArchive zip = ZipFile.Open(outputPath, ZipArchiveMode.Create);
+        foreach (PackFile file in files)
+        {
+            zip.CreateEntryFromFile(file.SourcePath, file.EntryPath);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private sealed class Reader : IArchiveReader
+    {
+        private readonly ZipArchive _zip;
+
+        public Reader(ZipArchive zip)
+        {
+            _zip = zip;
+            Entries = zip.Entries
+                .Where(e => e.Name.Length > 0)
+                .Select(e => new ArchiveEntry(e.FullName, e.Length))
+                .ToList();
+        }
+
+        public IReadOnlyList<ArchiveEntry> Entries { get; }
+
+        public async Task ExtractAsync(ArchiveEntry entry, Stream destination, CancellationToken cancellationToken)
+        {
+            await using Stream source = _zip.GetEntry(entry.Path)!.Open();
+            await source.CopyToAsync(destination, cancellationToken);
+        }
+
+        public void Dispose() => _zip.Dispose();
+    }
+}
+
+/// <summary>
+/// UTF-8 text scripts: <c>*label</c> lines, <c># comments</c>, <c>Speaker: text</c> dialogue and plain narration.
+/// </summary>
+internal sealed class FakeScriptFormat : IScriptFormat
+{
+    public string Id => "fakescript";
+
+    public bool CanHandle(string path) => path.EndsWith(".fakescript", StringComparison.OrdinalIgnoreCase);
+
+    public IReadOnlyList<TextUnit> Extract(string path, byte[] data, GameProfile profile) =>
+        Parse(path, data).Select(l => l.Unit).ToList();
+
+    public byte[] Inject(string path, byte[] data, IReadOnlyDictionary<string, string> translations, GameProfile profile)
+    {
+        string[] lines = Encoding.UTF8.GetString(data).Split('\n');
+        foreach ((int index, TextUnit unit) in Parse(path, data))
+        {
+            if (translations.TryGetValue(unit.Id, out string? translation))
+            {
+                string lineEnd = lines[index].EndsWith('\r') ? "\r" : "";
+                lines[index] = (unit.Speaker is { } speaker ? $"{speaker}: " : "") + translation + lineEnd;
+            }
+        }
+
+        return Encoding.UTF8.GetBytes(string.Join('\n', lines));
+    }
+
+    private static List<(int Index, TextUnit Unit)> Parse(string path, byte[] data)
+    {
+        string[] lines = Encoding.UTF8.GetString(data).Split('\n');
+        var result = new List<(int, TextUnit)>();
+        string? label = null;
+        for (int i = 0; i < lines.Length; i++)
+        {
+            string line = lines[i].TrimEnd('\r');
+            if (line.Length == 0 || line.StartsWith('#'))
+            {
+                continue;
+            }
+
+            if (line.StartsWith('*'))
+            {
+                label = line;
+                continue;
+            }
+
+            int colon = line.IndexOf(": ", StringComparison.Ordinal);
+            int order = result.Count + 1;
+            result.Add((i, new TextUnit
+            {
+                Id = $"{path}#{order:D4}",
+                Speaker = colon > 0 ? line[..colon] : null,
+                Source = colon > 0 ? line[(colon + 2)..] : line,
+                Context = new TextContext(order, label, i + 1),
+            }));
+        }
+
+        return result;
+    }
+}

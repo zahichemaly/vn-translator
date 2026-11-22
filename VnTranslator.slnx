@@ -6,5 +6,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Vnt.Cli.Tests/Vnt.Cli.Tests.csproj" />
+    <Project Path="tests/Vnt.Core.Tests/Vnt.Core.Tests.csproj" />
+    <Project Path="tests/Vnt.KiriKiri.Tests/Vnt.KiriKiri.Tests.csproj" />
   </Folder>
 </Solution>

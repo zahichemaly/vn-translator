@@ -22,38 +22,45 @@ public static class CommandCatalog
         new("project", "Run on this project instead of the active one", "name"),
     ];
 
-    public static IReadOnlyList<CommandDefinition> CreateDefault() =>
+    public static IReadOnlyList<CommandDefinition> Create(CommandServices services) =>
     [
         // Project commands
-        NotImplemented(new CommandSpec(
-            "init", "Create a project for a game and make it active", ProjectGroup,
-            [new("game_dir", "The game's folder")],
-            [new("name", "Project name (defaults to the game folder's name)", "name")],
-            "Running it again for the same game folder makes the existing project active instead of creating a second one.")),
-        NotImplemented(new CommandSpec(
-            "projects", "List all projects and mark the active one", ProjectGroup, [], [])),
-        NotImplemented(new CommandSpec(
-            "use", "Make another project the active one", ProjectGroup,
-            [new("name", "Project name, as listed by 'vnt projects'")], [])),
-        NotImplemented(new CommandSpec(
-            "open", "Open the active project's folder in Explorer", ProjectGroup, [], [])),
-        NotImplemented(new CommandSpec(
-            "config", "Change a setting", ProjectGroup,
-            [new("setting", "'game' or 'workspace'"), new("value", "The new path")], [],
-            "game       The active project's game folder, if the game moved.\n" +
-            "workspace  Where projects are stored.")),
+        new(new CommandSpec(
+                "init", "Create a project for a game and make it active", ProjectGroup,
+                [new("game_dir", "The game's folder")],
+                [new("name", "Project name (defaults to the game folder's name)", "name")],
+                "Running it again for the same game folder makes the existing project active instead of creating a second one."),
+            (invocation, context, ct) => ProjectCommands.InitAsync(services, invocation, context, ct)),
+        new(new CommandSpec(
+                "projects", "List all projects and mark the active one", ProjectGroup, [], []),
+            (invocation, context, ct) => ProjectCommands.ListAsync(services, context, ct)),
+        new(new CommandSpec(
+                "use", "Make another project the active one", ProjectGroup,
+                [new("name", "Project name, as listed by 'vnt projects'")], []),
+            (invocation, context, ct) => ProjectCommands.UseAsync(services, invocation, context, ct)),
+        new(new CommandSpec(
+                "open", "Open the active project's folder in Explorer", ProjectGroup, [], []),
+            (invocation, context, ct) => ProjectCommands.OpenAsync(services, invocation, context, ct)),
+        new(new CommandSpec(
+                "config", "Change a setting", ProjectGroup,
+                [new("setting", "'game' or 'workspace'"), new("value", "The new path")], [],
+                "game       The active project's game folder, if the game moved.\n" +
+                "workspace  Where projects are stored."),
+            (invocation, context, ct) => ProjectCommands.ConfigAsync(services, invocation, context, ct)),
 
         // Pipeline commands
         NotImplemented(new CommandSpec(
             "inspect", "Check the game's archives, encryption and script formats", PipelineGroup, [], [])),
-        NotImplemented(new CommandSpec(
-            "unpack", "Extract the game's scripts and read their text", PipelineGroup, [],
-            [
-                new("from-folder", "Use files extracted by another tool instead of the game's archives", "dir"),
-                new("all", "Extract every file, not just scripts"),
-            ])),
-        NotImplemented(new CommandSpec(
-            "export", "Write translation files for translators", PipelineGroup, [], [])),
+        new(new CommandSpec(
+                "unpack", "Extract the game's scripts and read their text", PipelineGroup, [],
+                [
+                    new("from-folder", "Use files extracted by another tool instead of the game's archives", "dir"),
+                    new("all", "Extract every file, not just scripts"),
+                ]),
+            (invocation, context, ct) => PipelineCommands.UnpackAsync(services, invocation, context, ct)),
+        new(new CommandSpec(
+                "export", "Write translation files for translators", PipelineGroup, [], []),
+            (invocation, context, ct) => PipelineCommands.ExportAsync(services, invocation, context, ct)),
         NotImplemented(new CommandSpec(
             "translate", "Fill empty translations using an AI model", PipelineGroup, [],
             [
@@ -61,18 +68,22 @@ public static class CommandCatalog
                 new("batch", "Use the provider's cheaper asynchronous batch API"),
                 new("retranslate", "Also replace lines a human has reviewed"),
             ])),
-        NotImplemented(new CommandSpec(
-            "import", "Read translation files back and check them", PipelineGroup, [], [])),
+        new(new CommandSpec(
+                "import", "Read translation files back and check them", PipelineGroup, [], []),
+            (invocation, context, ct) => PipelineCommands.ImportAsync(services, invocation, context, ct)),
         NotImplemented(new CommandSpec(
             "status", "Show translation progress per file", PipelineGroup, [], [])),
         NotImplemented(new CommandSpec(
             "validate", "Check translations for broken placeholders and other problems", PipelineGroup, [], [])),
-        NotImplemented(new CommandSpec(
-            "repack", "Put translations into the scripts and build the patch archive", PipelineGroup, [], [])),
-        NotImplemented(new CommandSpec(
-            "install", "Copy the patch into the game folder, backing up replaced files", PipelineGroup, [], [])),
-        NotImplemented(new CommandSpec(
-            "uninstall", "Remove the patch and restore the backed-up files", PipelineGroup, [], [])),
+        new(new CommandSpec(
+                "repack", "Put translations into the scripts and build the patch archive", PipelineGroup, [], []),
+            (invocation, context, ct) => PipelineCommands.RepackAsync(services, invocation, context, ct)),
+        new(new CommandSpec(
+                "install", "Copy the patch into the game folder, backing up replaced files", PipelineGroup, [], []),
+            (invocation, context, ct) => PipelineCommands.InstallAsync(services, invocation, context, ct)),
+        new(new CommandSpec(
+                "uninstall", "Remove the patch and restore the backed-up files", PipelineGroup, [], []),
+            (invocation, context, ct) => PipelineCommands.UninstallAsync(services, invocation, context, ct)),
     ];
 
     private static CommandDefinition NotImplemented(CommandSpec spec) =>

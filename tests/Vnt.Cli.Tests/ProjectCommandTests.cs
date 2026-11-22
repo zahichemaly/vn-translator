@@ -1,0 +1,189 @@
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Vnt.Cli.Tests.Fakes;
+
+namespace Vnt.Cli.Tests;
+
+[TestClass]
+public sealed class ProjectCommandTests
+{
+    private static void AssertMentions(string text, string expected) =>
+        Assert.IsTrue(text.Contains(expected, StringComparison.Ordinal), $"Expected '{expected}' in:\n{text}");
+
+    [TestMethod]
+    public async Task Init_CreatesTheProjectAndMakesItActive()
+    {
+        using var cli = new TestCli();
+        string game = FakeGame.Create(cli.Temp);
+
+        CliResult result = await cli.RunOkAsync("init", game);
+
+        AssertMentions(result.Out, "It's now the active project. Next: vnt unpack");
+        Assert.IsTrue(File.Exists(Path.Combine(cli.ProjectDirectory("Some Game"), "project.json")));
+        AssertMentions((await cli.RunOkAsync("projects")).Out, "* Some Game");
+    }
+
+    [TestMethod]
+    public async Task Init_WithName_UsesThatName()
+    {
+        using var cli = new TestCli();
+
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp), "--name", "My:Game");
+
+        Assert.IsTrue(Directory.Exists(cli.ProjectDirectory("My_Game")), "Characters not allowed in folder names are replaced.");
+    }
+
+    [TestMethod]
+    public async Task Init_TwiceForTheSameGame_ReactivatesTheProject()
+    {
+        using var cli = new TestCli();
+        string game = FakeGame.Create(cli.Temp);
+        await cli.RunOkAsync("init", game);
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp, "Other Game"));
+
+        CliResult again = await cli.RunOkAsync("init", game.ToUpperInvariant() + Path.DirectorySeparatorChar);
+
+        AssertMentions(again.Out, "Project 'Some Game' already exists for this game. It's now the active project.");
+        AssertMentions((await cli.RunOkAsync("projects")).Out, "* Some Game");
+    }
+
+    [TestMethod]
+    public async Task Init_FolderWithoutAKnownEngine_Fails()
+    {
+        using var cli = new TestCli();
+
+        CliResult result = await cli.RunAsync("init", cli.Temp.CreateDirectory("not a game"));
+
+        Assert.AreEqual(ExitCodes.Error, result.Code);
+        AssertMentions(result.Err, "No supported game engine found");
+        AssertMentions(result.Err, "Supported engines: Fake.");
+    }
+
+    [TestMethod]
+    public async Task Init_MissingFolder_Fails()
+    {
+        using var cli = new TestCli();
+
+        CliResult result = await cli.RunAsync("init", cli.Temp.Combine("missing"));
+
+        Assert.AreEqual(ExitCodes.Error, result.Code);
+        AssertMentions(result.Err, "Folder not found");
+    }
+
+    [TestMethod]
+    public async Task Init_NameAlreadyUsedByAnotherGame_Fails()
+    {
+        using var cli = new TestCli();
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp, "Same Name"));
+        string otherCopy = cli.Temp.CreateDirectory("elsewhere", "Same Name");
+        File.WriteAllText(Path.Combine(otherCopy, FakeEngine.MarkerFile), "fake");
+
+        CliResult result = await cli.RunAsync("init", otherCopy);
+
+        Assert.AreEqual(ExitCodes.Error, result.Code);
+        AssertMentions(result.Err, "A project named 'Same Name' already exists. Choose another name with --name <name>.");
+    }
+
+    [TestMethod]
+    public async Task Projects_WithNone_SaysHowToStart()
+    {
+        using var cli = new TestCli();
+
+        AssertMentions((await cli.RunOkAsync("projects")).Out, "No projects yet. Create one with: vnt init <game_dir>");
+    }
+
+    [TestMethod]
+    public async Task Use_SwitchesTheActiveProject()
+    {
+        using var cli = new TestCli();
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp, "First"));
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp, "Second"));
+
+        AssertMentions((await cli.RunOkAsync("use", "first")).Out, "Active project: First");
+
+        CliResult list = await cli.RunOkAsync("projects");
+        AssertMentions(list.Out, "* First");
+        AssertMentions(list.Out, "  Second");
+        AssertMentions((await cli.RunOkAsync("unpack")).Out, "Project: First");
+    }
+
+    [TestMethod]
+    public async Task Use_UnknownProject_Fails()
+    {
+        using var cli = new TestCli();
+
+        CliResult result = await cli.RunAsync("use", "nope");
+
+        Assert.AreEqual(ExitCodes.Error, result.Code);
+        AssertMentions(result.Err, "No project named 'nope'");
+    }
+
+    [TestMethod]
+    public async Task ProjectOption_RunsOnAnotherProjectWithoutSwitching()
+    {
+        using var cli = new TestCli();
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp, "First"));
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp, "Second"));
+
+        AssertMentions((await cli.RunOkAsync("unpack", "--project", "First")).Out, "Project: First");
+        AssertMentions((await cli.RunOkAsync("projects")).Out, "* Second");
+    }
+
+    [TestMethod]
+    public async Task PipelineCommand_WithoutAnActiveProject_ExplainsHowToGetOne()
+    {
+        using var cli = new TestCli();
+
+        CliResult result = await cli.RunAsync("unpack");
+
+        Assert.AreEqual(ExitCodes.Error, result.Code);
+        AssertMentions(result.Err, "No active project. Create one with 'vnt init <game_dir>' or choose one with 'vnt use <name>'.");
+    }
+
+    [TestMethod]
+    public async Task Open_OpensTheProjectFolder()
+    {
+        using var cli = new TestCli();
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp));
+
+        await cli.RunOkAsync("open");
+
+        CollectionAssert.AreEqual(new[] { cli.ProjectDirectory("Some Game") }, cli.Shell.OpenedFolders);
+    }
+
+    [TestMethod]
+    public async Task ConfigGame_PointsTheProjectAtTheMovedGame()
+    {
+        using var cli = new TestCli();
+        string game = FakeGame.Create(cli.Temp);
+        await cli.RunOkAsync("init", game);
+        string moved = cli.Temp.Combine("moved game");
+        Directory.Move(game, moved);
+
+        AssertMentions((await cli.RunOkAsync("config", "game", moved)).Out, $"Game folder for 'Some Game' set to {moved}");
+        AssertMentions((await cli.RunOkAsync("unpack")).Out, "Extracted 2 files");
+    }
+
+    [TestMethod]
+    public async Task ConfigWorkspace_ChangesWhereProjectsAreStored()
+    {
+        using var cli = new TestCli();
+        string workspace = cli.Temp.Combine("my projects");
+
+        await cli.RunOkAsync("config", "workspace", workspace);
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp));
+
+        Assert.IsTrue(File.Exists(Path.Combine(workspace, "Some Game", "project.json")));
+        AssertMentions((await cli.RunOkAsync("projects")).Out, $"Projects folder: {workspace}");
+    }
+
+    [TestMethod]
+    public async Task Config_UnknownSetting_IsAUsageError()
+    {
+        using var cli = new TestCli();
+
+        CliResult result = await cli.RunAsync("config", "colour", "blue");
+
+        Assert.AreEqual(ExitCodes.Usage, result.Code);
+        AssertMentions(result.Err, "Unknown setting 'colour'. Use 'game' or 'workspace'.");
+    }
+}

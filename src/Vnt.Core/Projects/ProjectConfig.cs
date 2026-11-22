@@ -1,0 +1,34 @@
+using System.Text.Json.Nodes;
+using Vnt.Core.Storage;
+
+namespace Vnt.Core.Projects;
+
+/// <summary>The contents of a project's project.json. The project's name is its folder name.</summary>
+public sealed record ProjectConfig : IVersionedFile
+{
+    public int FormatVersion { get; init; } = JsonFiles.CurrentFormatVersion;
+
+    /// <summary>The engine ID, e.g. <c>kirikiri</c>.</summary>
+    public required string Engine { get; init; }
+
+    public required string GameDirectory { get; init; }
+
+    public DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>Our patch's file name in the game folder, chosen at the first repack and kept from then on.</summary>
+    public string? PatchFileName { get; init; }
+
+    /// <summary>What <c>vnt install</c> put into the game folder; null when nothing is installed.</summary>
+    public InstallRecord? Installed { get; init; }
+
+    /// <summary>Per-game settings read by the engine.</summary>
+    public JsonObject? Profile { get; init; }
+}
+
+public sealed record InstallRecord(DateTimeOffset InstalledAt, IReadOnlyList<InstalledFile> Files);
+
+/// <summary>
+/// A file installed into the game folder. <see cref="BackupFileName"/> is set when a game file of the same name
+/// was there first; it is kept in the project's <c>backup/</c> folder and put back by <c>vnt uninstall</c>.
+/// </summary>
+public sealed record InstalledFile(string FileName, string? BackupFileName);
