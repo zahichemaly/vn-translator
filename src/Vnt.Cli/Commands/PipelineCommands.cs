@@ -3,6 +3,7 @@ using Vnt.Core;
 using Vnt.Core.Engines;
 using Vnt.Core.Pipeline;
 using Vnt.Core.Projects;
+using Vnt.Core.Text;
 
 namespace Vnt.Cli.Commands;
 
@@ -78,6 +79,10 @@ internal static class PipelineCommands
         context.Out.WriteLine(
             $"Wrote {Count(result.FileCount, "translation file")} to {project.TranslationDirectory} " +
             $"({Count(result.UnitCount, "line")}, {result.TranslatedCount:N0} translated).");
+        if (result.NameCount > 0)
+        {
+            context.Out.WriteLine($"Speaker names: {result.NamesTranslated:N0} of {result.NameCount:N0} translated in names.json.");
+        }
         if (result.NewlyRemovedCount > 0)
         {
             context.Out.WriteLine(
@@ -98,21 +103,110 @@ internal static class PipelineCommands
         WriteWarnings(context, result.Warnings);
         context.Out.WriteLine(
             $"Imported {Count(result.FileCount, "file")}: {result.TranslatedCount:N0} of {Count(result.TotalCount, "line")} translated.");
+        if (result.NameCount > 0)
+        {
+            context.Out.WriteLine($"Speaker names: {result.NamesTranslated:N0} of {result.NameCount:N0} translated.");
+        }
+
         context.Out.WriteLine("Next: vnt repack");
         return ExitCodes.Success;
+    }
+
+    public static async Task<int> StatusAsync(
+        CommandServices services, Invocation invocation, CommandContext context, CancellationToken ct)
+    {
+        Project project = await OpenProjectAsync(services, invocation, context, ct);
+        StatusResult result = await StatusReporter.RunAsync(project, ct);
+
+        int nameWidth = Math.Max("Script".Length, result.Scripts.Max(s => s.Script.Length));
+        context.Out.WriteLine($"{"Script".PadRight(nameWidth)}  {"Lines",7}  {"Translated",10}  {"Reviewed",8}  {"Machine",7}");
+        foreach (ScriptStatus script in result.Scripts)
+        {
+            context.Out.WriteLine(
+                $"{script.Script.PadRight(nameWidth)}  {script.Lines,7:N0}  {script.Translated,10:N0}  {script.Reviewed,8:N0}  {script.Machine,7:N0}" +
+                (script.Unusable > 0 ? $"  ({script.Unusable:N0} refused or failed)" : ""));
+        }
+
+        double percent = result.Lines == 0 ? 0 : 100.0 * result.Translated / result.Lines;
+        context.Out.WriteLine();
+        context.Out.WriteLine($"Total: {result.Translated:N0} of {Count(result.Lines, "line")} translated ({percent:0.0}%).");
+        if (result.NameCount > 0)
+        {
+            context.Out.WriteLine($"Speaker names: {result.NamesTranslated:N0} of {result.NameCount:N0} translated.");
+        }
+
+        if (!result.FromTranslationFiles)
+        {
+            context.Out.WriteLine("Counted from the unpacked scripts; run 'vnt export' to create the translation files.");
+        }
+
+        return ExitCodes.Success;
+    }
+
+    public static async Task<int> ValidateAsync(
+        CommandServices services, Invocation invocation, CommandContext context, CancellationToken ct)
+    {
+        Project project = await OpenProjectAsync(services, invocation, context, ct);
+        ValidationResult result = await new Validator(services.Engines).RunAsync(project, ct);
+
+        foreach (ValidationIssue issue in result.Issues)
+        {
+            string level = issue.Severity == IssueSeverity.Error ? "error" : "warning";
+            context.Out.WriteLine($"{level}: {issue.UnitId ?? issue.Script}: {issue.Message}");
+        }
+
+        if (result.Issues.Count > 0)
+        {
+            context.Out.WriteLine();
+        }
+
+        context.Out.WriteLine(
+            $"Checked {Count(result.CheckedLines, "translated line")}: {Count(result.Errors, "error")}, {Count(result.Warnings, "warning")}.");
+        if (result.Untranslated > 0 || result.NamesUntranslated > 0)
+        {
+            context.Out.WriteLine(
+                $"Not translated yet: {Count(result.Untranslated, "line")}" +
+                (result.NamesUntranslated > 0 ? $" and {Count(result.NamesUntranslated, "speaker name")}." : "."));
+        }
+
+        return result.Errors > 0 ? ExitCodes.Error : ExitCodes.Success;
     }
 
     public static async Task<int> RepackAsync(
         CommandServices services, Invocation invocation, CommandContext context, CancellationToken ct)
     {
         Project project = await OpenProjectAsync(services, invocation, context, ct);
-        RepackResult result = await new Repacker(services.Engines).RunAsync(project, ct);
+        RepackResult result = await new Repacker(services.Engines)
+            .RunAsync(project, new RepackOptions(WrapTest: invocation.HasOption("wrap-test")), ct);
+
+        if (result.WrapTest is { } test)
+        {
+            WriteWrapTestInstructions(context, result, test);
+            return ExitCodes.Success;
+        }
 
         context.Out.WriteLine(
-            $"Patched {Count(result.ScriptCount, "script")} with {Count(result.LineCount, "translated line")}.");
+            $"Patched {Count(result.ScriptCount, "script")} with {Count(result.LineCount, "translated line")}" +
+            (result.NameCount > 0 ? $" and {Count(result.NameCount, "speaker name")}." : "."));
         context.Out.WriteLine($"Built {result.PatchPath}");
         context.Out.WriteLine("Next: vnt install");
         return ExitCodes.Success;
+    }
+
+    private static void WriteWrapTestInstructions(CommandContext context, RepackResult result, WrapTestInfo test)
+    {
+        string unit = test.Settings.Mode == WrapMode.Proportional ? "px" : "columns";
+        context.Out.WriteLine($"Built a word-wrap test patch: {result.PatchPath}");
+        context.Out.WriteLine($"Current word wrap: {test.Settings.Describe()}.");
+        context.Out.WriteLine();
+        context.Out.WriteLine($"1. Run 'vnt install' and start a new game: the first lines of {test.Script} are replaced.");
+        context.Out.WriteLine("2. The first line is a ruler of repeated \"1234567890\" that the game breaks wherever its window ends.");
+        context.Out.WriteLine("   Count the characters on its first row: complete groups x 10 plus the last digit (a final 0 counts as 10).");
+        context.Out.WriteLine(
+            $"3. Set wrap.width in project.json to that count x {test.DigitWidth:0.##} {unit}" +
+            (test.Settings.Mode == WrapMode.Proportional ? " (the width of one digit)." : "."));
+        context.Out.WriteLine("4. The second line is a sample wrapped with the current settings, to check the result.");
+        context.Out.WriteLine("5. When done, run 'vnt repack' and 'vnt install' again to build the real patch.");
     }
 
     public static async Task<int> InstallAsync(

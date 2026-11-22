@@ -2,6 +2,7 @@ using Vnt.Cli.Parsing;
 using Vnt.Core;
 using Vnt.Core.Engines;
 using Vnt.Core.Projects;
+using Vnt.Core.Text;
 
 namespace Vnt.Cli.Commands;
 
@@ -22,6 +23,11 @@ internal static class ProjectCommands
         {
             await workspace.SetActiveProjectAsync(existing.Name, ct);
             context.Out.WriteLine($"Project '{existing.Name}' already exists for this game. It's now the active project.");
+            if (existing.Config.Wrap is null && services.Engines.Find(existing.Config.Engine) is { } existingEngine)
+            {
+                await SetUpWrapAsync(existingEngine, existing, context, ct);
+            }
+
             return ExitCodes.Success;
         }
 
@@ -37,8 +43,33 @@ internal static class ProjectCommands
         Project project = await workspace.CreateProjectAsync(name, engine.Id, gameDirectory, ct);
         await workspace.SetActiveProjectAsync(project.Name, ct);
         context.Out.WriteLine($"Created project '{project.Name}' ({engine.DisplayName}) in {project.Root}");
+        await SetUpWrapAsync(engine, project, context, ct);
         context.Out.WriteLine("It's now the active project. Next: vnt unpack");
         return ExitCodes.Success;
+    }
+
+    /// <summary>Saves word-wrap settings detected from the game, or says how to set them up by hand.</summary>
+    private static async Task SetUpWrapAsync(IEngine engine, Project project, CommandContext context, CancellationToken ct)
+    {
+        WrapSettings? wrap;
+        try
+        {
+            wrap = await engine.SuggestWrapAsync(project.Config.GameDirectory, project.Root, ct);
+        }
+        catch (VntException ex)
+        {
+            context.Error.WriteLine($"warning: couldn't detect word-wrap settings: {ex.Message}");
+            wrap = null;
+        }
+
+        if (wrap is null)
+        {
+            context.Out.WriteLine("Word wrap: not detected. Set it up in the \"wrap\" section of project.json.");
+            return;
+        }
+
+        await project.UpdateAsync(c => c with { Wrap = wrap }, ct);
+        context.Out.WriteLine($"Word wrap: {wrap.Describe()} (detected from the game; check it with 'vnt repack --wrap-test').");
     }
 
     public static async Task<int> ListAsync(CommandServices services, CommandContext context, CancellationToken ct)
@@ -94,11 +125,54 @@ internal static class ProjectCommands
         CommandServices services, Invocation invocation, CommandContext context, CancellationToken ct)
     {
         string setting = invocation.Argument("setting").ToLowerInvariant();
-        string value = Path.TrimEndingDirectorySeparator(Path.GetFullPath(invocation.Argument("value")));
+        string rawValue = invocation.Argument("value");
+        string value = setting is "game" or "workspace"
+            ? Path.TrimEndingDirectorySeparator(Path.GetFullPath(rawValue))
+            : rawValue;
         Workspace workspace = await Workspace.LoadAsync(services.Paths, ct);
 
         switch (setting)
         {
+            case "wrap":
+            {
+                Project project = await workspace.ResolveProjectAsync(invocation.Option("project"), ct);
+                switch (value.ToLowerInvariant())
+                {
+                    case "auto":
+                        IEngine engine = services.Engines.Get(project.Config.Engine);
+                        await SetUpWrapAsync(engine, project, context, ct);
+                        return ExitCodes.Success;
+                    case "off":
+                        await project.UpdateAsync(c => c with { Wrap = (c.Wrap ?? new WrapSettings()) with { Mode = WrapMode.Off } }, ct);
+                        context.Out.WriteLine("Word wrap: off");
+                        return ExitCodes.Success;
+                    default:
+                        context.Error.WriteLine($"error: Use 'vnt config wrap auto' or 'vnt config wrap off', not '{value}'.");
+                        return ExitCodes.Usage;
+                }
+            }
+
+            case "wrap-width":
+            {
+                Project project = await workspace.ResolveProjectAsync(invocation.Option("project"), ct);
+                if (!double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double width)
+                    || width <= 0)
+                {
+                    context.Error.WriteLine($"error: The width must be a positive number, not '{value}'.");
+                    return ExitCodes.Usage;
+                }
+
+                if (project.Config.Wrap is not { Mode: not WrapMode.Off } wrap)
+                {
+                    throw new VntException("Word wrap is off. Turn it on first with 'vnt config wrap auto'.");
+                }
+
+                WrapSettings updated = wrap with { Width = width };
+                await project.UpdateAsync(c => c with { Wrap = updated }, ct);
+                context.Out.WriteLine($"Word wrap: {updated.Describe()}");
+                return ExitCodes.Success;
+            }
+
             case "game":
             {
                 Project project = await workspace.ResolveProjectAsync(invocation.Option("project"), ct);
@@ -136,7 +210,8 @@ internal static class ProjectCommands
             }
 
             default:
-                context.Error.WriteLine($"error: Unknown setting '{invocation.Argument("setting")}'. Use 'game' or 'workspace'.");
+                context.Error.WriteLine(
+                    $"error: Unknown setting '{invocation.Argument("setting")}'. Use 'game', 'workspace', 'wrap' or 'wrap-width'.");
                 context.Error.WriteLine("Run 'vnt help config' for usage.");
                 return ExitCodes.Usage;
         }

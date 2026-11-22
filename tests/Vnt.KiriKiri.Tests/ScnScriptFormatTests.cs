@@ -15,6 +15,8 @@ public sealed class ScnScriptFormatTests
     private static readonly GameProfile Profile = new(new JsonObject());
     private readonly ScnScriptFormat _format = new();
 
+    private static PatchContent Lines(Dictionary<string, string> translations) => new(translations, PatchContent.NoNames);
+
     /// <summary>A scenario in the layout the test game uses: texts are [name, display_name, text, voice, number, state].</summary>
     private static byte[] V1Scenario() => PsbWriter.Write(FileWith(Obj(
         ("name", Str("1_01.ks")),
@@ -70,7 +72,7 @@ public sealed class ScnScriptFormatTests
             ["1_01.ks.scn#s1.c0"] = "Candy apple?",
         };
 
-        byte[] patched = _format.Inject(Path, original, translations, Profile);
+        byte[] patched = _format.Inject(Path, original, Lines(translations), Profile);
 
         IReadOnlyList<TextUnit> units = _format.Extract(Path, patched, Profile);
         Assert.AreEqual("\"Wait!{%D500} Don't go.\"", units[2].Source);
@@ -83,7 +85,7 @@ public sealed class ScnScriptFormatTests
             ["1_01.ks.scn#s1.t1"] = "「待って！{%D500}　行かないで」",
             ["1_01.ks.scn#s1.c0"] = "リンゴ飴？",
         };
-        byte[] restored = _format.Inject(Path, patched, restore, Profile);
+        byte[] restored = _format.Inject(Path, patched, Lines(restore), Profile);
         Assert.IsTrue(PsbValue.StructuralEquals(PsbReader.Read(original).Root, PsbReader.Read(restored).Root));
     }
 
@@ -103,8 +105,34 @@ public sealed class ScnScriptFormatTests
             units.Select(u => u.Id).ToArray());
         CollectionAssert.AreEqual(new[] { "ハル", "ハルちゃん", "ナツ" }, units.Select(u => u.Speaker).ToArray());
 
-        byte[] patched = _format.Inject(Path, data, new Dictionary<string, string> { ["1_01.ks.scn#s0.t0.d1"] = "Second" }, Profile);
+        byte[] patched = _format.Inject(Path, data, Lines(new() { ["1_01.ks.scn#s0.t0.d1"] = "Second" }), Profile);
         Assert.AreEqual("Second", _format.Extract(Path, patched, Profile)[1].Source);
+    }
+
+    [TestMethod]
+    public void Names_AreTranslatedThroughTheDisplayName()
+    {
+        var names = new Dictionary<string, string> { ["ハル"] = "Haru", ["？？？"] = "???" };
+
+        byte[] patched = _format.Inject(Path, V1Scenario(), new PatchContent(new Dictionary<string, string>(), names), Profile);
+
+        PsbList texts = (PsbList)((PsbObject)((PsbList)((PsbObject)PsbReader.Read(patched).Root)["scenes"]!).Items[1])["texts"]!;
+        List<PsbValue> haru = ((PsbList)texts.Items[1]).Items;
+        List<PsbValue> natsu = ((PsbList)texts.Items[2]).Items;
+        Assert.AreEqual("ハル", ((PsbString)haru[0]).Value, "The internal name stays, since the game uses it as an ID.");
+        Assert.AreEqual("Haru", ((PsbString)haru[1]).Value);
+        Assert.AreEqual("ナツ", ((PsbString)natsu[0]).Value);
+        Assert.AreEqual("???", ((PsbString)natsu[1]).Value, "An existing display name is translated in place.");
+        Assert.IsInstanceOfType<PsbNull>(((PsbList)texts.Items[0]).Items[1], "Narration has no speaker to translate.");
+        Assert.AreEqual("Haru", _format.Extract(Path, patched, Profile)[2].Speaker);
+    }
+
+    [TestMethod]
+    public void CheckTranslation_FlagsTextTheGameWouldMisread()
+    {
+        Assert.AreEqual(0, _format.CheckTranslation("\"Wait!{%D500} Don't go.\" {{braces}} (fine)").Count);
+        StringAssert.Contains(_format.CheckTranslation("[Laughs] Hello").Single(), "ruby reading");
+        StringAssert.Contains(_format.CheckTranslation("Wait%D500 now").Single(), "'%D500'");
     }
 
     [TestMethod]

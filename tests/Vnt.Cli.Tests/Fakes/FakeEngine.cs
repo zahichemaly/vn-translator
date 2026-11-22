@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Text;
 using Vnt.Core.Engines;
 using Vnt.Core.Models;
+using Vnt.Core.Text;
 
 namespace Vnt.Cli.Tests.Fakes;
 
@@ -53,6 +54,14 @@ internal sealed class FakeEngine : IEngine
         !(ProtectDataRoot && Path.GetFileName(archivePath) == "data" + Extension && !entryPath.Contains('/', StringComparison.Ordinal));
 
     public string GetPatchEntryPath(string scriptPath) => FlattenPatchPaths ? Path.GetFileName(scriptPath) : scriptPath;
+
+    /// <summary>What SuggestWrapAsync returns.</summary>
+    public WrapSettings? SuggestedWrap { get; init; }
+
+    public Task<WrapSettings?> SuggestWrapAsync(string gameDirectory, string projectDirectory, CancellationToken cancellationToken) =>
+        Task.FromResult(SuggestedWrap);
+
+    public IFontMetrics? LoadFont(string fileName, byte[] data) => null;
 
     public Task<InspectionReport> InspectAsync(string gameDirectory, string? ownPatchFileName, CancellationToken cancellationToken)
     {
@@ -124,20 +133,28 @@ internal sealed class FakeScriptFormat : IScriptFormat
     public IReadOnlyList<TextUnit> Extract(string path, byte[] data, GameProfile profile) =>
         Parse(path, data).Select(l => l.Unit).ToList();
 
-    public byte[] Inject(string path, byte[] data, IReadOnlyDictionary<string, string> translations, GameProfile profile)
+    /// <summary>Line breaks in translations are written as " / ", since a line can't hold a newline.</summary>
+    public byte[] Inject(string path, byte[] data, PatchContent content, GameProfile profile)
     {
         string[] lines = Encoding.UTF8.GetString(data).Split('\n');
         foreach ((int index, TextUnit unit) in Parse(path, data))
         {
-            if (translations.TryGetValue(unit.Id, out string? translation))
+            bool translated = content.Translations.TryGetValue(unit.Id, out string? translation);
+            string? speaker = unit.Speaker is { } s && content.Names.TryGetValue(s, out string? name) ? name : unit.Speaker;
+            if (translated || speaker != unit.Speaker)
             {
                 string lineEnd = lines[index].EndsWith('\r') ? "\r" : "";
-                lines[index] = (unit.Speaker is { } speaker ? $"{speaker}: " : "") + translation + lineEnd;
+                string text = translated ? translation!.Replace("\n", " / ", StringComparison.Ordinal) : unit.Source;
+                lines[index] = (speaker is not null ? $"{speaker}: " : "") + text + lineEnd;
             }
         }
 
         return Encoding.UTF8.GetBytes(string.Join('\n', lines));
     }
+
+    /// <summary>A translation starting with '#' would become a comment line.</summary>
+    public IReadOnlyList<string> CheckTranslation(string translation) =>
+        translation.StartsWith('#') ? ["starts with '#', which makes the line a comment"] : [];
 
     private static List<(int Index, TextUnit Unit)> Parse(string path, byte[] data)
     {

@@ -33,8 +33,14 @@ other engines can be added later without changing the core.
   - Four translated opening lines showed up in English in the running game. They went through the normal
     `unpack → export → import → repack → install` pipeline, and `vnt uninstall` removed them again.
   - This also completes phase 4's goal: the first real-game run, without `version.dll`.
-- **Next:** phase 6 (names, validation, word wrap) makes the story translatable in practice. Phase 3 (`.ks`)
-  covers the menus and system text.
+- **Phase 6 (polish): done** (2026-11-23, version 0.5.0).
+  - **Speaker names** (`names.json`, applied through `display_name`) and **`glossary.json`**.
+  - **`vnt validate`**, **`vnt status`**, and `import` refusing lines whose placeholders don't match.
+  - **Word wrap**, with settings detected from the game and calibrated in it: the test game draws messages
+    with the pre-rendered font `font8_24.tft`, and its window fits 612 px. Wrapped English lines showed up
+    in the game exactly as vnt laid them out.
+- **Next:** phase 3 (`.ks` scripts: menus and system text), or phase 7 (AI translation) to start
+  translating the story.
 
 ## Decisions
 
@@ -119,6 +125,8 @@ vnt install
 | `vnt open` | Opens the active project's folder in Explorer |
 | `vnt config game <path>` | Updates the game folder if the game moved |
 | `vnt config workspace <path>` | Changes where projects are stored |
+| `vnt config wrap auto\|off` | Detects word-wrap settings from the game again, or turns word wrap off |
+| `vnt config wrap-width <n>` | Sets the message window's text width measured with `vnt repack --wrap-test` |
 
 Any command also accepts `--project <name>` to run once on another project without switching.
 Every command starts by printing which project it is working on, so it's always clear what will change.
@@ -132,8 +140,8 @@ Every command starts by printing which project it is working on, so it's always 
 | `vnt export` | Writes translator files to `translation/`, keeping existing translations |
 | `vnt translate` *(phase 7)* | Fills empty translations using an AI model. `--estimate` shows the expected cost first; `--batch` uses the provider's cheaper asynchronous batch API |
 | `vnt import` | Reads translations back into `store/` and checks them |
-| `vnt status` | Translation progress per file |
-| `vnt validate` | Missing or broken placeholders, untranslated lines, lines too long |
+| `vnt status` | Translation progress per file (translated, reviewed, machine), totals and names |
+| `vnt validate` | Errors: placeholders that don't match, text the game would misread. Warnings: rows that don't fit the window, unused glossary terms. Exits with 1 on errors |
 | `vnt repack` | Puts translations into the scripts and builds `build/patchN.xp3` |
 | `vnt install` / `vnt uninstall` | Copies the patch (and `version.dll` if needed) into the game folder with a backup, or removes it |
 
@@ -154,12 +162,13 @@ vn-translator/
       Projects/                  Workspace (settings, active project), Project, ProjectConfig, ProjectNames
       Storage/                   store and translation files, JSON reading/writing, safe paths
       Pipeline/                  Unpacker, Exporter, Importer, Repacker, Installer
-      Text/                      later: placeholders, word wrap, validation
+      Text/                      placeholders, word wrap, wrap settings, TrueType reader, font metrics
     Vnt.KiriKiri/
       KiriKiriEngine.cs          detection + wiring
       Xp3/                       Xp3Reader, Xp3Writer, Adler32
         Crypt/                   later: per-game decryption classes
-      Text/                      encoding detection (BOM / Shift-JIS), Descrambler
+      Text/                      encoding detection (BOM / Shift-JIS), descrambler, pre-rendered fonts (.tft)
+      KiriKiriWrapDefaults.cs    word-wrap settings and message font detected from the game
       Kag/                       KagLexer, KagExtractor, KagInjector, KagProfile
       Psb/                       PsbReader, PsbWriter, PsbValue, PsbNameTree, PsbDocument (MDF)
       Scn/                       ScnScriptFormat, ScnText (placeholders)
@@ -268,6 +277,7 @@ VN Translator/               wherever you unzip vnt.exe
       cache/                 saved AI responses, so re-runs don't pay twice
       build/                 patched scripts + patch archive
       backup/                game files replaced by install, put back by uninstall
+      fonts/                 the game's message font, copied for word wrap
 ```
 
 - The tool folder is found with `AppContext.BaseDirectory`, which points at `vnt.exe`'s folder in single-file builds.
@@ -365,11 +375,29 @@ Built in phase 5 and confirmed in the test game.
 
 ### Word wrap
 
-- Fixed-width: maximum characters per line, set in the game profile.
-- Proportional: character widths read straight from the game's font file (`cmap` and `hmtx` tables of a
-  TTF/OTF), parsed by our own code.
+Built in phase 6 and calibrated in the test game.
 
-Word wrap runs at `repack`, so both humans and the AI write plain sentences without line breaks.
+- **When it runs:** at `repack`. Translators (and the AI step) write plain sentences, and vnt breaks them at
+  spaces so every row fits the message window. Line breaks a translator writes are kept, placeholders take
+  no space, and a word wider than a whole line is split.
+- **Modes** (the `wrap` section of `project.json`):
+  - `fixed`: width in columns, with full-width characters counting 2.
+  - `proportional`: width in pixels, measured with a font file at a size plus the game's letter spacing.
+  - `off`.
+- **Fonts:** our own readers for TrueType/OpenType (`cmap`, `hmtx`). Engines can add their own formats;
+  KiriKiri reads pre-rendered `.tft` fonts, which games map with `Font.mapPrerenderedFont`.
+- **Detected at `vnt init`** (KiriKiri):
+  - **From `Config.tjs`:** the message layer's width minus margins and the characters kept free at the
+    right, plus font size, letter spacing and how many lines fit.
+  - **The font:** the pre-rendered font mapped for the game's message face, otherwise the first font file
+    in its archives. It's copied into the project's `fonts/` folder.
+- **Calibration:** many games lay out their window in other files, so the detected width is a starting point.
+  1. `vnt repack --wrap-test` replaces the first lines of the first script. Line 1 is a 100-character ruler
+     the game breaks wherever its window ends; line 2 is a sample wrapped with the current settings.
+  2. The command prints how to turn the ruler's count into a width.
+  3. Apply it with `vnt config wrap-width <n>`; `vnt config wrap auto` detects again.
+- **Overflow warnings:** `vnt validate` reports translations that need more rows than `maxLines`.
+- **Not wrapped by default:** choices and names (`kinds: ["dialogue"]`).
 
 ## AI translation (planned)
 
@@ -452,7 +480,7 @@ package-free. Decide when phase 7 starts.
 | 3 | **`.ks` scripts:** lexer, message grouping, default profile, extraction and reinsertion | Every script parses, and putting back untranslated text gives identical files |
 | 4 | **Repack + install on the real game** *(done in phase 5)*: the generic `repack` / `install` / `uninstall` logic exists since phase 1 and the XP3 writer comes in phase 2, so this phase is the first real-game run (and `version.dll` handling if needed) | A test line shows up in the running game |
 | 5 | **`.scn` scenarios** *(done)*: PSB reader/writer, compressed wrapper, extraction and reinsertion | Reading then writing every `.scn` gives an identical value tree (byte-for-byte copies aren't practical, see above), and a test line shows up in the game |
-| 6 | **Polish:** `status`, `validate`, `names.json`, `glossary.json`, word wrap, merging when unpacking again, docs | Usable for a real translation |
+| 6 | **Polish** *(done)*: `status`, `validate`, `names.json`, `glossary.json`, word wrap, merging when unpacking again, docs | Usable for a real translation |
 | 7 | **AI translation:** `Vnt.Translation`, Anthropic and OpenAI providers, scene batching, checks, cache, `--estimate`, `--batch` | `vnt translate` fills a test script with both a Claude and a GPT model, placeholders survive, a re-run skips finished lines, and refusals are reported |
 | Later | Per-game decryption and patch encryption ([Unsupported encryption](#unsupported-encryption-later)), our own `version.dll` replacement, CSV/PO export, strings inside `.tjs` files, other engines | |
 
@@ -474,8 +502,10 @@ Phase 5 swaps with phase 3 if `inspect` shows the game only uses `.scn` files.
    the game loads our rewritten scenarios. The original risk note: the identical-file round trip test
    is the safety net.
 7. **`.scn` text is matched by position,** so translations stay one-to-one with the original lines.
-8. **English layout:** wrap width, fonts, choice and name boxes too small for English. Fonts may need a
-   small game-script patch later.
+8. **English layout:** word wrap is solved for the default font (phase 6). Still open:
+   - Games that let players choose fonts: the test game offers eight bitmap fonts with different widths,
+     and wrapping follows the default one. A future option could wrap for the widest of them.
+   - Choice and name boxes that are too small for English.
 9. **AI consistency** (names, tone, recurring terms). Handled by `names.json`, `glossary.json`, `style.md`,
    scene-sized batches and the `reviewed` status.
 10. **AI cost on large games.** Handled by `--estimate`, prompt caching, the response cache, batch APIs and

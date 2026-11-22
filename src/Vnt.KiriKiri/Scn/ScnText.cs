@@ -50,6 +50,34 @@ public static partial class ScnText
         return result.ToString();
     }
 
+    /// <summary>The text with every <c>{placeholder}</c> removed and doubled braces left in place.</summary>
+    public static string WithoutPlaceholders(string text)
+    {
+        var result = new StringBuilder(text.Length);
+        for (int i = 0; i < text.Length; i++)
+        {
+            char c = text[i];
+            if ((c == '{' || c == '}') && i + 1 < text.Length && text[i + 1] == c)
+            {
+                result.Append(c).Append(c);
+                i++;
+            }
+            else if (c == '{' && text.IndexOf('}', i + 1) is int end and > 0)
+            {
+                i = end;
+            }
+            else
+            {
+                result.Append(c);
+            }
+        }
+
+        return result.ToString();
+    }
+
+    /// <summary>Formatting codes the game would recognize in this text.</summary>
+    public static IEnumerable<string> FindCodes(string text) => ControlCode().Matches(text).Select(m => m.Value);
+
     private static void AppendEscaped(StringBuilder builder, ReadOnlySpan<char> text)
     {
         foreach (char c in text)

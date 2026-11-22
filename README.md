@@ -4,10 +4,13 @@
 dialogue, exports it to JSON files for translation, and repacks the translated text into a patch that
 is installed into the game. The first supported engine is KiriKiri.
 
-**Status:** KiriKiri games whose story is in compiled `.scn` scenarios can be translated end to end.
-Lines are extracted to JSON, and translations are repacked into a patch that the game loads (tested in a
-real game). Names, validation and word wrap come next, then `.ks` scripts. See
-[docs/PLAN.md](docs/PLAN.md) for the full plan.
+**Status:** KiriKiri games whose story is in compiled `.scn` scenarios can be translated end to end, tested
+in a real game:
+- lines and speaker names are extracted to JSON
+- translations are checked and wrapped to the game's message window
+- everything is repacked into a patch the game loads
+
+`.ks` scripts and AI translation come next. See [docs/PLAN.md](docs/PLAN.md) for the full plan.
 
 ## Using vnt
 
@@ -18,9 +21,18 @@ then every command works on that project:
 vnt init "D:\Games\SomeVN"
 vnt unpack
 vnt export
+vnt import
+vnt validate
 vnt repack
 vnt install
 ```
+
+Translate between `export` and `import`: one JSON file per script in the project's `translation/` folder,
+plus `names.json` for speaker names. `vnt status` shows progress.
+
+Word wrap is detected when the project is created. Check it once in the game:
+1. Run `vnt repack --wrap-test`, then `vnt install`, and start a new game.
+2. Set the width you measured with `vnt config wrap-width <n>`.
 
 Run `vnt --help` for all commands and `vnt help <command>` for details.
 

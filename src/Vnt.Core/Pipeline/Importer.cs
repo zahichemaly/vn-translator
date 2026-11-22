@@ -1,13 +1,15 @@
 using Vnt.Core.Models;
 using Vnt.Core.Projects;
 using Vnt.Core.Storage;
+using Vnt.Core.Text;
 
 namespace Vnt.Core.Pipeline;
 
 /// <param name="FileCount">Translation files imported.</param>
 /// <param name="TranslatedCount">Lines in the whole project that now have a translation.</param>
 /// <param name="TotalCount">Lines in the whole project.</param>
-public sealed record ImportResult(int FileCount, int TranslatedCount, int TotalCount, IReadOnlyList<string> Warnings);
+public sealed record ImportResult(
+    int FileCount, int TranslatedCount, int TotalCount, IReadOnlyList<string> Warnings, int NamesTranslated = 0, int NameCount = 0);
 
 /// <summary>
 /// <c>vnt import</c>: checks the translation files and copies their translations into <c>store/</c>,
@@ -57,7 +59,27 @@ public static class Importer
             translated += store.Units.Count(u => u.IsTranslated);
         }
 
-        return new ImportResult(imported, translated, total, warnings);
+        (int namesTranslated, int nameCount) = await ImportNamesAsync(project, warnings, cancellationToken);
+        return new ImportResult(imported, translated, total, warnings, namesTranslated, nameCount);
+    }
+
+    private static async Task<(int Translated, int Total)> ImportNamesAsync(
+        Project project, List<string> warnings, CancellationToken cancellationToken)
+    {
+        string path = Path.Combine(project.TranslationDirectory, NamesFile.FileName);
+        if (!File.Exists(path))
+        {
+            return (0, 0);
+        }
+
+        NamesFile names = await JsonFiles.ReadAsync(path, VntJson.Context.NamesFile, cancellationToken);
+        foreach (IGrouping<string, NameEntry> duplicate in names.Names.GroupBy(n => n.Source, StringComparer.Ordinal).Where(g => g.Count() > 1))
+        {
+            warnings.Add($"{NamesFile.FileName}: the name '{duplicate.Key}' appears more than once; only the first one is used.");
+        }
+
+        await JsonFiles.WriteAsync(Path.Combine(project.StoreDirectory, NamesFile.FileName), names, VntJson.Context.NamesFile, cancellationToken);
+        return (names.Translations().Count, names.Names.Count);
     }
 
     /// <summary>The store file with the translation file's translations applied, or the same instance if nothing changed.</summary>
@@ -93,6 +115,15 @@ public static class Importer
             if (fromFile.Source != current.Source)
             {
                 warnings.Add($"line '{current.Id}' changed in the game since it was exported, so its translation was skipped. Run 'vnt export' to update the file.");
+                units.Add(current);
+                continue;
+            }
+
+            if (!string.IsNullOrEmpty(fromFile.Translation) && !Placeholders.Match(current.Source, fromFile.Translation))
+            {
+                warnings.Add(
+                    $"line '{current.Id}': its placeholders don't match the Japanese ({Placeholders.DescribeDifference(current.Source, fromFile.Translation)}), " +
+                    "so it wasn't imported.");
                 units.Add(current);
                 continue;
             }

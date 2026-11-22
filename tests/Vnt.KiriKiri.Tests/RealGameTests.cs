@@ -163,7 +163,7 @@ public sealed class RealGameTests
         IReadOnlyList<TextUnit> units = format.Extract("1_01.ks.scn", original, profile);
         Dictionary<string, string> english = units.Take(4).ToDictionary(u => u.Id, u => $"English {u.Context.Order}");
 
-        byte[] patched = format.Inject("1_01.ks.scn", original, english, profile);
+        byte[] patched = format.Inject("1_01.ks.scn", original, new PatchContent(english, PatchContent.NoNames), profile);
         IReadOnlyList<TextUnit> after = format.Extract("1_01.ks.scn", patched, profile);
 
         for (int i = 0; i < units.Count; i++)
@@ -171,7 +171,8 @@ public sealed class RealGameTests
             Assert.AreEqual(i < 4 ? $"English {i + 1}" : units[i].Source, after[i].Source, units[i].Id);
         }
 
-        byte[] restored = format.Inject("1_01.ks.scn", patched, units.Take(4).ToDictionary(u => u.Id, u => u.Source), profile);
+        byte[] restored = format.Inject(
+            "1_01.ks.scn", patched, new PatchContent(units.Take(4).ToDictionary(u => u.Id, u => u.Source), PatchContent.NoNames), profile);
         Assert.IsTrue(PsbValue.StructuralEquals(PsbReader.Read(original).Root, PsbReader.Read(restored).Root));
     }
 

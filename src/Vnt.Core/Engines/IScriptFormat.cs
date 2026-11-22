@@ -15,8 +15,19 @@ public interface IScriptFormat
     IReadOnlyList<TextUnit> Extract(string path, byte[] data, GameProfile profile);
 
     /// <summary>
-    /// The script with <paramref name="translations"/> (unit ID → English text) put in.
-    /// Everything else stays exactly as it was.
+    /// The script with the translations and translated speaker names put in. Line breaks in translations are
+    /// <c>\n</c> and must become the format's own line breaks. Everything else stays exactly as it was.
     /// </summary>
-    byte[] Inject(string path, byte[] data, IReadOnlyDictionary<string, string> translations, GameProfile profile);
+    byte[] Inject(string path, byte[] data, PatchContent content, GameProfile profile);
+
+    /// <summary>Problems that would make the game show a translation wrong, such as characters it reads as formatting.</summary>
+    IReadOnlyList<string> CheckTranslation(string translation);
+}
+
+/// <summary>What to put into a script.</summary>
+/// <param name="Translations">Line ID → English text, already word-wrapped.</param>
+/// <param name="Names">Speaker name as it appears in the game → English name.</param>
+public sealed record PatchContent(IReadOnlyDictionary<string, string> Translations, IReadOnlyDictionary<string, string> Names)
+{
+    public static IReadOnlyDictionary<string, string> NoNames { get; } = new Dictionary<string, string>();
 }

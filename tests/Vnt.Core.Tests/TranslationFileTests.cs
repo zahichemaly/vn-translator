@@ -101,6 +101,17 @@ public sealed class TranslationFileTests
     }
 
     [TestMethod]
+    public void Import_RefusesTranslationsWithBrokenPlaceholders()
+    {
+        StoreFile store = Store(Unit(1, "待って{%D500}行かないで"));
+
+        (StoreFile updated, IReadOnlyList<string> warnings) = Importer.Apply(store, Translation(Unit(1, "待って{%D500}行かないで", "Wait, don't go")));
+
+        Assert.AreSame(store, updated);
+        StringAssertions.Mentions(warnings.Single(), "placeholders don't match the Japanese (missing {%D500})");
+    }
+
+    [TestMethod]
     public void Import_WithNothingNew_ReturnsTheSameStore()
     {
         StoreFile store = Store(Unit(1, "おはよう", "Good morning!", TranslationStatus.Reviewed));

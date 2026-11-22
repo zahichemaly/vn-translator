@@ -43,9 +43,11 @@ public static class CommandCatalog
             (invocation, context, ct) => ProjectCommands.OpenAsync(services, invocation, context, ct)),
         new(new CommandSpec(
                 "config", "Change a setting", ProjectGroup,
-                [new("setting", "'game' or 'workspace'"), new("value", "The new path")], [],
-                "game       The active project's game folder, if the game moved.\n" +
-                "workspace  Where projects are stored."),
+                [new("setting", "'game', 'workspace', 'wrap' or 'wrap-width'"), new("value", "The new value")], [],
+                "game <path>        The active project's game folder, if the game moved.\n" +
+                "workspace <path>   Where projects are stored.\n" +
+                "wrap auto|off      Detect word-wrap settings from the game again, or turn word wrap off.\n" +
+                "wrap-width <n>     The message window's text width, as measured with 'vnt repack --wrap-test'."),
             (invocation, context, ct) => ProjectCommands.ConfigAsync(services, invocation, context, ct)),
 
         // Pipeline commands
@@ -72,12 +74,18 @@ public static class CommandCatalog
         new(new CommandSpec(
                 "import", "Read translation files back and check them", PipelineGroup, [], []),
             (invocation, context, ct) => PipelineCommands.ImportAsync(services, invocation, context, ct)),
-        NotImplemented(new CommandSpec(
-            "status", "Show translation progress per file", PipelineGroup, [], [])),
-        NotImplemented(new CommandSpec(
-            "validate", "Check translations for broken placeholders and other problems", PipelineGroup, [], [])),
         new(new CommandSpec(
-                "repack", "Put translations into the scripts and build the patch archive", PipelineGroup, [], []),
+                "status", "Show translation progress per file", PipelineGroup, [], []),
+            (invocation, context, ct) => PipelineCommands.StatusAsync(services, invocation, context, ct)),
+        new(new CommandSpec(
+                "validate", "Check translations for broken placeholders and other problems", PipelineGroup, [], [],
+                "Errors: placeholders that don't match the Japanese, and text the game would misread.\n" +
+                "Warnings: lines too long for the message window, and glossary terms that weren't used.\n" +
+                "Exits with code 1 when there are errors."),
+            (invocation, context, ct) => PipelineCommands.ValidateAsync(services, invocation, context, ct)),
+        new(new CommandSpec(
+                "repack", "Put translations into the scripts and build the patch archive", PipelineGroup, [],
+                [new("wrap-test", "Build a calibration patch to check the word-wrap width in the game")]),
             (invocation, context, ct) => PipelineCommands.RepackAsync(services, invocation, context, ct)),
         new(new CommandSpec(
                 "install", "Copy the patch into the game folder, backing up replaced files", PipelineGroup, [], []),

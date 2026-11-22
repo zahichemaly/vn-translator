@@ -1,6 +1,8 @@
 using System.Globalization;
 using Vnt.Core.Engines;
+using Vnt.Core.Text;
 using Vnt.KiriKiri.Scn;
+using Vnt.KiriKiri.Text;
 using Vnt.KiriKiri.Xp3;
 
 namespace Vnt.KiriKiri;
@@ -88,6 +90,13 @@ public sealed class KiriKiriEngine : IEngine
 
     public Task<InspectionReport> InspectAsync(string gameDirectory, string? ownPatchFileName, CancellationToken cancellationToken) =>
         KiriKiriInspector.InspectAsync(this, gameDirectory, ownPatchFileName, cancellationToken);
+
+    public Task<WrapSettings?> SuggestWrapAsync(string gameDirectory, string projectDirectory, CancellationToken cancellationToken) =>
+        KiriKiriWrapDefaults.SuggestAsync(this, gameDirectory, projectDirectory, cancellationToken);
+
+    /// <summary>KiriKiri pre-rendered fonts (.tft); other formats fall back to TrueType/OpenType.</summary>
+    public IFontMetrics? LoadFont(string fileName, byte[] data) =>
+        PrerenderedFont.IsPrerenderedFont(data) ? PrerenderedFont.Load(data) : null;
 
     private static int LoadRank(string path)
     {

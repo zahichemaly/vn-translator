@@ -184,6 +184,6 @@ public sealed class ProjectCommandTests
         CliResult result = await cli.RunAsync("config", "colour", "blue");
 
         Assert.AreEqual(ExitCodes.Usage, result.Code);
-        AssertMentions(result.Err, "Unknown setting 'colour'. Use 'game' or 'workspace'.");
+        AssertMentions(result.Err, "Unknown setting 'colour'. Use 'game', 'workspace', 'wrap' or 'wrap-width'.");
     }
 }

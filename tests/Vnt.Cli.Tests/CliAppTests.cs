@@ -92,10 +92,10 @@ public sealed class CliAppTests
     [TestMethod]
     public async Task CommandNotBuiltYet_SaysSo()
     {
-        (int code, _, string error) = await RunAsync("status");
+        (int code, _, string error) = await RunAsync("translate");
 
         Assert.AreEqual(ExitCodes.Error, code);
-        AssertMentions(error, "'vnt status' isn't implemented yet.");
+        AssertMentions(error, "'vnt translate' isn't implemented yet.");
     }
 
     [TestMethod]

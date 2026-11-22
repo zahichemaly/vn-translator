@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Vnt.Core.Storage;
+using Vnt.Core.Text;
 
 namespace Vnt.Core.Projects;
 
@@ -20,6 +21,9 @@ public sealed record ProjectConfig : IVersionedFile
 
     /// <summary>What <c>vnt install</c> put into the game folder; null when nothing is installed.</summary>
     public InstallRecord? Installed { get; init; }
+
+    /// <summary>How translations are broken into lines at repack. Filled in from the game at init when possible.</summary>
+    public WrapSettings? Wrap { get; init; }
 
     /// <summary>Per-game settings read by the engine.</summary>
     public JsonObject? Profile { get; init; }

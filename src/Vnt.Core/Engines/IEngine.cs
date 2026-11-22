@@ -1,3 +1,5 @@
+using Vnt.Core.Text;
+
 namespace Vnt.Core.Engines;
 
 /// <summary>
@@ -46,4 +48,13 @@ public interface IEngine
     /// else that decides how the game can be translated.
     /// </summary>
     Task<InspectionReport> InspectAsync(string gameDirectory, string? ownPatchFileName, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Word-wrap settings detected from the game, or null when they can't be. May copy the game's font file into
+    /// the project folder, which the settings then point to.
+    /// </summary>
+    Task<WrapSettings?> SuggestWrapAsync(string gameDirectory, string projectDirectory, CancellationToken cancellationToken);
+
+    /// <summary>Reads a font in a format specific to this engine, or returns null to fall back to TrueType/OpenType.</summary>
+    IFontMetrics? LoadFont(string fileName, byte[] data);
 }

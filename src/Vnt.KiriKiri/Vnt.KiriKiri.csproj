@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- KiriKiri engine: XP3 archives, .ks scripts, .scn scenarios. Filled in from phase 2. -->
+  <!-- KiriKiri engine: XP3 archives, compiled .scn scenarios (PSB), text decoding, inspect, word-wrap defaults. -->
   <ItemGroup>
     <ProjectReference Include="..\Vnt.Core\Vnt.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Vnt.KiriKiri.Tests" />
   </ItemGroup>
 </Project>

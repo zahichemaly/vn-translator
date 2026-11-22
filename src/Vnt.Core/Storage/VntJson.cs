@@ -14,6 +14,8 @@ namespace Vnt.Core.Storage;
 [JsonSerializable(typeof(ProjectConfig))]
 [JsonSerializable(typeof(StoreFile))]
 [JsonSerializable(typeof(TranslationFile))]
+[JsonSerializable(typeof(NamesFile))]
+[JsonSerializable(typeof(GlossaryFile))]
 internal sealed partial class VntJsonContext : JsonSerializerContext
 {
 }

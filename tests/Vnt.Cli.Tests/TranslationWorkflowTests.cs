@@ -1,0 +1,217 @@
+using System.Text.Json.Nodes;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Vnt.Cli.Tests.Fakes;
+using Vnt.Core.Models;
+using Vnt.Core.Text;
+
+namespace Vnt.Cli.Tests;
+
+/// <summary>Names, word wrap, status, validate and the wrap test, on the fake engine.</summary>
+[TestClass]
+public sealed class TranslationWorkflowTests
+{
+    private const string Ch01 = "scenario/ch01.fakescript";
+    private const string Ch02 = "scenario/ch02.fakescript";
+
+    private static void AssertMentions(string text, string expected) =>
+        Assert.IsTrue(text.Contains(expected, StringComparison.Ordinal), $"Expected '{expected}' in:\n{text}");
+
+    private static string TranslationFile(string project, string script) =>
+        Path.Combine(project, "translation", script.Replace('/', Path.DirectorySeparatorChar) + ".json");
+
+    private static async Task<(TestCli Cli, string Game, string Project)> ExportedAsync(FakeEngine? engine = null)
+    {
+        var cli = new TestCli(engine);
+        string game = FakeGame.Create(cli.Temp);
+        await cli.RunOkAsync("init", game);
+        await cli.RunOkAsync("unpack");
+        await cli.RunOkAsync("export");
+        return (cli, game, cli.ProjectDirectory("Some Game"));
+    }
+
+    private static void TranslateName(string project, string source, string translation)
+    {
+        string path = Path.Combine(project, "translation", "names.json");
+        JsonNode root = JsonNode.Parse(File.ReadAllText(path))!;
+        foreach (JsonNode? entry in root["names"]!.AsArray())
+        {
+            if (entry!["source"]!.GetValue<string>() == source)
+            {
+                entry["translation"] = translation;
+            }
+        }
+
+        File.WriteAllText(path, root.ToJsonString());
+    }
+
+    private static void SetWrap(string project, WrapSettings wrap)
+    {
+        string path = Path.Combine(project, "project.json");
+        JsonNode root = JsonNode.Parse(File.ReadAllText(path))!;
+        root["wrap"] = new JsonObject
+        {
+            ["mode"] = wrap.Mode.ToString().ToLowerInvariant(),
+            ["width"] = wrap.Width,
+            ["maxLines"] = wrap.MaxLines,
+            ["kinds"] = new JsonArray("dialogue"),
+        };
+        File.WriteAllText(path, root.ToJsonString());
+    }
+
+    [TestMethod]
+    public async Task Names_AreListedTranslatedOnceAndAppliedEverywhere()
+    {
+        (TestCli cli, string game, string project) = await ExportedAsync();
+        using (cli)
+        {
+            string names = File.ReadAllText(Path.Combine(project, "translation", "names.json"));
+            AssertMentions(names, "\"source\": \"ハル\"");
+            AssertMentions(names, "\"lines\": 2");
+            Assert.IsTrue(File.Exists(Path.Combine(project, "glossary.json")), "export creates an empty glossary.");
+
+            TranslateName(project, "ハル", "Haru");
+            AssertMentions((await cli.RunOkAsync("import")).Out, "Speaker names: 1 of 2 translated.");
+
+            CliResult repack = await cli.RunOkAsync("repack");
+            AssertMentions(repack.Out, "Patched 1 script with 0 translated lines and 1 speaker name.");
+
+            await cli.RunOkAsync("install");
+            Dictionary<string, string> files = FakeGame.ReadArchive(Path.Combine(game, "patch2.fakearc"));
+            Assert.AreEqual("*start\nHaru: おはよう！\n今日はいい天気だ。\n# not a line\nHaru: 行こう。\n", files[Ch01]);
+            Assert.IsFalse(files.ContainsKey(Ch02), "Chapter 2 has no Haru and no translations, so it isn't patched.");
+
+            // A second export keeps the name translation.
+            await cli.RunOkAsync("export");
+            AssertMentions(File.ReadAllText(Path.Combine(project, "translation", "names.json")), "\"translation\": \"Haru\"");
+        }
+    }
+
+    [TestMethod]
+    public async Task Init_SavesTheDetectedWordWrap_AndRepackWrapsDialogue()
+    {
+        var engine = new FakeEngine { SuggestedWrap = new WrapSettings { Mode = WrapMode.Fixed, Width = 16, MaxLines = 2, Kinds = [TextKind.Dialogue] } };
+        using var cli = new TestCli(engine);
+        string game = FakeGame.Create(cli.Temp);
+        string project = cli.ProjectDirectory("Some Game");
+
+        AssertMentions((await cli.RunOkAsync("init", game)).Out, "Word wrap: 16 columns, up to 2 lines (detected from the game");
+        await cli.RunOkAsync("unpack");
+        await cli.RunOkAsync("export");
+        FakeGame.Translate(TranslationFile(project, Ch01), new() { [$"{Ch01}#0002"] = "What lovely weather we have today." });
+        await cli.RunOkAsync("import");
+        await cli.RunOkAsync("repack");
+        await cli.RunOkAsync("install");
+
+        string patched = FakeGame.ReadArchive(Path.Combine(game, "patch2.fakearc"))[Ch01];
+        AssertMentions(patched, "What lovely / weather we have / today.");
+    }
+
+    [TestMethod]
+    public async Task Status_ShowsProgressPerScript()
+    {
+        (TestCli cli, _, string project) = await ExportedAsync();
+        using (cli)
+        {
+            FakeGame.Translate(TranslationFile(project, Ch01), new() { [$"{Ch01}#0001"] = "Good morning!" });
+
+            CliResult status = await cli.RunOkAsync("status");
+
+            AssertMentions(status.Out, Ch01);
+            AssertMentions(status.Out, "Total: 1 of 5 lines translated (20.0%).");
+            AssertMentions(status.Out, "Speaker names: 0 of 2 translated.");
+        }
+    }
+
+    [TestMethod]
+    public async Task Validate_ReportsErrorsAndWarnings()
+    {
+        (TestCli cli, _, string project) = await ExportedAsync();
+        using (cli)
+        {
+            SetWrap(project, new WrapSettings { Mode = WrapMode.Fixed, Width = 10, MaxLines = 1 });
+            File.WriteAllText(Path.Combine(project, "glossary.json"),
+                """{ "terms": [ { "source": "天気", "translation": "weather" } ] }""");
+            FakeGame.Translate(TranslationFile(project, Ch01), new()
+            {
+                [$"{Ch01}#0001"] = "# Good morning!",
+                [$"{Ch01}#0002"] = "The sky is so nice and blue today.",
+            });
+
+            CliResult validate = await cli.RunAsync("validate");
+
+            Assert.AreEqual(ExitCodes.Error, validate.Code);
+            AssertMentions(validate.Out, $"error: {Ch01}#0001: starts with '#'");
+            AssertMentions(validate.Out, $"warning: {Ch01}#0002: needs 4 lines, but the message window shows 1");
+            AssertMentions(validate.Out, $"warning: {Ch01}#0002: the Japanese has '天気', but the translation doesn't use 'weather'");
+            AssertMentions(validate.Out, $"warning: {Ch01}#0001: needs 2 lines, but the message window shows 1");
+            AssertMentions(validate.Out, "Checked 2 translated lines: 1 error, 3 warnings.");
+            AssertMentions(validate.Out, "Not translated yet: 3 lines and 2 speaker names.");
+        }
+    }
+
+    [TestMethod]
+    public async Task Validate_WithoutProblems_Succeeds()
+    {
+        (TestCli cli, _, string project) = await ExportedAsync();
+        using (cli)
+        {
+            FakeGame.Translate(TranslationFile(project, Ch01), new() { [$"{Ch01}#0001"] = "Good morning!" });
+
+            CliResult validate = await cli.RunOkAsync("validate");
+
+            AssertMentions(validate.Out, "Checked 1 translated line: 0 errors, 0 warnings.");
+        }
+    }
+
+    [TestMethod]
+    public async Task WrapTest_ReplacesTheFirstLinesWithARulerAndASample()
+    {
+        var engine = new FakeEngine { SuggestedWrap = new WrapSettings { Mode = WrapMode.Fixed, Width = 40 } };
+        using var cli = new TestCli(engine);
+        string game = FakeGame.Create(cli.Temp);
+        await cli.RunOkAsync("init", game);
+        await cli.RunOkAsync("unpack");
+
+        CliResult test = await cli.RunOkAsync("repack", "--wrap-test");
+
+        AssertMentions(test.Out, "Built a word-wrap test patch");
+        AssertMentions(test.Out, "Set wrap.width in project.json to that count x 1 columns.");
+        await cli.RunOkAsync("install");
+        string patched = FakeGame.ReadArchive(Path.Combine(game, "patch2.fakearc"))[Ch01];
+        AssertMentions(patched, "ハル: 1234567890123456789012345678901234567890");
+        AssertMentions(patched, "This line shows how vnt wraps English / text");
+        AssertMentions(patched, "End of the word-wrap test.");
+    }
+
+    [TestMethod]
+    public async Task ConfigWrap_RedetectsSetsTheWidthAndTurnsWrapOff()
+    {
+        var engine = new FakeEngine { SuggestedWrap = new WrapSettings { Mode = WrapMode.Fixed, Width = 40 } };
+        using var cli = new TestCli(engine);
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp));
+
+        AssertMentions((await cli.RunOkAsync("config", "wrap-width", "36")).Out, "Word wrap: 36 columns");
+        AssertMentions((await cli.RunOkAsync("config", "wrap", "auto")).Out, "Word wrap: 40 columns");
+        AssertMentions((await cli.RunOkAsync("config", "wrap", "off")).Out, "Word wrap: off");
+        AssertMentions((await cli.RunAsync("config", "wrap-width", "36")).Err, "Word wrap is off");
+        Assert.AreEqual(ExitCodes.Usage, (await cli.RunAsync("config", "wrap-width", "wide")).Code);
+    }
+
+    [TestMethod]
+    public async Task Import_SkipsLinesWithBrokenPlaceholders()
+    {
+        using var cli = new TestCli();
+        string game = FakeGame.Create(cli.Temp);
+        FakeGame.WriteArchive(Path.Combine(game, "patch.fakearc"), new() { [Ch02] = "ナツ: 待って{%D500}行かないで\n" });
+        string project = cli.ProjectDirectory("Some Game");
+        await cli.RunOkAsync("init", game);
+        await cli.RunOkAsync("unpack");
+        await cli.RunOkAsync("export");
+        FakeGame.Translate(TranslationFile(project, Ch02), new() { [$"{Ch02}#0001"] = "Wait, don't go" });
+
+        CliResult import = await cli.RunOkAsync("import");
+
+        AssertMentions(import.Err, "placeholders don't match the Japanese (missing {%D500})");
+        AssertMentions(import.Out, "0 of 4 lines translated");
+    }
+}

@@ -126,9 +126,31 @@ testing (or before running `vnt unpack`), because `vnt` would otherwise read it 
 4. **`version.dll` isn't needed** (confirmed by the probes above): the game loads our unencrypted `patch2.xp3` as is.
 5. **The XP3 reader must tolerate** `time` chunks, the decoy entry's bad checksum, the `0x80000000` flag
    and Unicode names.
-6. **Word wrap:** the game's own fonts (`sysscn/MTLc3m.ttf`, `MTLmr3m.ttf`) are the source for character
-   widths. English may need a different font later.
+6. **Word wrap:** see "Message font and word wrap" below. The `.ttf` files in `sysscn/` turned out not
+   to be the message font.
 7. **AI translation (phase 7):** this is an adult title, so expect refusals on some lines.
+
+## Message font and word wrap (found in phase 6)
+
+- **`main/Config.tjs`** suggests the message layer's size: an 828 px wide window (`mw = 860-32`), 8 px
+  margins, 2 characters kept free at the right (`marginRCh`), font size 24, letter spacing −2, line
+  spacing 10, height for 3 rows. That gives 764 px, but the game lays out its real window elsewhere.
+- **`main/custom.tjs`** sets the message face to `アニト` and registers eight pre-rendered fonts
+  (`main/font1_22.tft` … `font8_24.tft`, sizes 22 and 24). Players can switch between them in CONFIG.
+  - **Default:** `アニト` is `font8`, so messages use `font8_24.tft`.
+  - **Names** use `namefont_20.tft`.
+  - **The `.ttf` files in `sysscn/`** (`MTLc3m`, `MTLmr3m`) are monospaced and aren't used for messages.
+- **`.tft` layout:** a 22-byte signature, version 1, 2-byte characters, the glyph count (2,777), the offset
+  of the sorted character list, the offset of 20-byte glyph records (advance at byte 12).
+  - **`font8_24`:** '0' advances 19 px, 'i' 6, 'W' 24, a space 11, 'あ' 24.
+- **Wrap test in the game** (two screenshots):
+  - **Rows:** 36 ruler digits per row, and 3 rows per page.
+  - **English row:** "This line shows how vnt wraps English text with the" fits on a row, but one more space doesn't.
+  - **Fit:** only `font8_24.tft` with the −2 letter spacing fits both observations, so the text area is
+    615–623 px wide.
+  - **Width set:** 36 × 17 px = **612 px** (`vnt config wrap-width 612`).
+- **Result:** a sample wrapped at 612 px showed in the game row for row as vnt laid it out (rows of
+  569–603 px), with no words split.
 
 ## Round-trip targets
 
@@ -151,4 +173,6 @@ skipped when it isn't set. No game files are copied into the repo or into test f
 - `evimage.xp3`, `video.xp3` and `voice.xp3` were only checked by `vnt inspect`'s samples (assets only; no text expected).
 - How much UI text lives in `.tjs` files.
 - What the fifth value of each text entry is (88, 72, …). It's left unchanged.
-- How long English lines can be before they overflow the message window (word wrap, phase 6).
+- Where the game sets its real message window size (the 615–623 px text area). It was measured instead.
+- How the seven other selectable fonts wrap. Their widths differ from `font8_24.tft`.
+- How the name box and choice buttons handle long English text.
