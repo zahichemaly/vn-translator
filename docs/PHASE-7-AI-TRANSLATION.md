@@ -1,24 +1,57 @@
 # Phase 7 — AI translation (plan)
 
 **Status:** planned, no code yet. This expands the "AI translation (planned)" section of [PLAN.md](PLAN.md)
-with what phases 1–6 built and what the test game showed.
+with what phases 1–6 built and what the two test games showed.
 
 ## Goal
 
-`vnt translate` fills the empty lines of the translation files with an AI model (Claude, GPT, or a local
-model behind an OpenAI-compatible endpoint), so translators review instead of starting from nothing. The
-result goes through the same `validate → import → repack → install` path as human translations.
+`vnt translate` fills the empty lines of the translation files with an AI model, so translators review instead
+of starting from nothing. The model can be:
+- **Claude**, through Anthropic's API
+- **GPT**, through OpenAI's API
+- **a local model on your own machine**, behind an OpenAI-compatible server (Ollama, LM Studio, llama.cpp,
+  vLLM, koboldcpp)
+
+The result goes through the same `validate → import → repack → install` path as human translations.
+
+## Approach: one translator with rich context
+
+Phase 7 builds **one translator**: each request translates a scene's lines, and the model gets the context a
+human translator would have.
+
+| Context | Where it comes from | What it fixes |
+|---|---|---|
+| **Golden prompt** (`prompt.md`) | A template vnt creates; you edit it | Tone, honorifics, how each character talks, the house style |
+| **Characters** (`context/characters.md`) | VNDB, or written by hand | Name readings, gender (he/she), roles and relationships |
+| **Story** (`context/story.md`) | VNDB, or written by hand | What the game is about |
+| **Speaker names** (`names.json`) | Already exists; VNDB fills in readings | The same name everywhere |
+| **Glossary** (`glossary.json`) | Already exists | The same term everywhere |
+| **The scene** | Whole scenes per request, plus the lines before | Who is talking to whom, continuity |
+
+**Why this first:** the biggest quality factors for visual-novel translation are, in order:
+1. context (whole scenes, who speaks)
+2. consistent names, terms and voices
+3. the model
+4. a review pass
+
+This approach covers the first three. Extra roles (a reader that summarizes scenes, a reviewer that checks each
+translation against the Japanese) come later as separate steps; see [Later: more roles](#later-more-roles).
 
 ### Done when
 
-1. **Both providers work:** `vnt translate` fills a test script with a Claude model and with a GPT model.
+1. **Each kind of provider works:** a test script is filled by a Claude model, a GPT model and a local model.
 2. **Lines survive the checks:** every filled line keeps its placeholders and passes `vnt validate`'s errors.
-3. **Re-runs are safe:** a re-run skips finished lines, never overwrites reviewed ones, and an interrupted
-   run resumes where it stopped.
+3. **Re-runs are safe:** a re-run skips finished lines, never overwrites reviewed ones, and an interrupted run
+   resumes where it stopped.
 4. **Refusals don't stop a run:** they're marked `refused` and listed.
-5. **Cost is predictable:** `--estimate` lands within about 25% of the real cost of a trial run.
-6. **The game shows it:** the test game's first scenario (`1_01.ks.scn`, 983 lines) is translated, repacked,
-   and shown in the game, wrapped correctly.
+5. **Estimates are useful:** for cloud models, `--estimate` lands within about 25% of the real cost of a trial
+   run. For a local model, it estimates the time.
+6. **The golden prompt works:** editing `prompt.md` changes the output, and `--show-prompt` prints exactly what
+   is sent.
+7. **VNDB context works:** for both test games, `vnt context` writes the character and story files and fills
+   `names.json` with the right readings.
+8. **The game shows it:** the first test game's first scenario (`1_01.ks.scn`, 983 lines) is translated,
+   repacked, and shown in the game, wrapped correctly.
 
 ## What phases 1–6 already provide
 
@@ -29,13 +62,15 @@ result goes through the same `validate → import → repack → install` path a
 | Translation files as the working copy | `translation/*.json` | The AI writes where translators edit |
 | `names.json`, `glossary.json` | Project folder | Consistent names and terms in prompts |
 | `{placeholder}` checks, `CheckTranslation` | `Placeholders`, script formats | Rejecting broken AI output |
-| Word wrap at `repack` | Core | The AI writes plain sentences; no line-break instructions needed |
+| Word wrap and shrinking at `repack` (`TextFitter`) | Core | The AI writes plain sentences; vnt knows when a line won't fit even shrunk |
 | `import` turning edited `machine` lines into `reviewed` | Importer | Tracking human review |
 | Async commands, atomic file writes | CLI, `JsonFiles` | Long runs, safe interruption |
 
-**The test game's numbers:** 50,286 dialogue lines and 87 choices (about 878,000 Japanese characters) in
-108 scenarios, 2 speakers in the sample, and many more in the full `names.json`. It's an adult title, so
-refusals will happen.
+**The test games' numbers:**
+- **First game:** 50,286 dialogue lines and 87 choices (about 878,000 Japanese characters).
+- **Second game:** 17,394 lines and 23 choices.
+
+Both are adult titles, so refusals will happen.
 
 ## Decision 1: HTTP code or official SDKs
 
@@ -45,13 +80,14 @@ The project rule so far: the shipped program uses only the .NET standard library
 |---|---|---|
 | Project rule | Kept | Broken for one project |
 | Single-file, trimmed exe | No risk | Needs checking for trimming warnings and size |
-| Work to write | Request/response shapes for two providers, retries, batch polling, OpenAI's file upload for batches | Thin adapters |
+| Local servers | One OpenAI-compatible client covers OpenAI and every local server, quirks included | The OpenAI SDK can point at a local server, but the quirks (no JSON schema, thinking text) still need our own handling |
+| Work to write | Request/response shapes for two APIs, retries, batch polling, OpenAI's file upload for batches | Thin adapters |
 | API changes | We follow them. Recent examples: newer Claude models reject `temperature`; refusal handling and fallbacks were added | The SDKs follow them; we update a package |
 
 **Recommendation: own HTTP code.**
 - **It keeps the rule and the single exe.**
-- **The surface is small:** one message call, token counting, and the batch create/poll/results endpoints
-  per provider.
+- **Local servers favour it:** their differences have to be handled in our code either way.
+- **The surface is small:** one message call, token counting, and the batch create/poll/results endpoints.
 - **Breakage is contained:** all provider code lives in two classes with recorded-response tests, so an API
   change breaks a test, not the pipeline.
 - **Revisit if drift gets costly:** switching to the SDKs later only touches those two classes.
@@ -66,12 +102,12 @@ in config rather than in code):
 | Claude Opus 5.5 | `claude-opus-5-5` | $4 / $20 | **Suggested default.** Strong quality at a moderate price. Thinking can't be turned off; `effort` controls depth (default `medium`) |
 | Claude Fable 5.2 | `claude-fable-5-2` | $8 / $40 | Most capable; twice the price. Thinking always on |
 | Claude Sonnet 5.5 | `claude-sonnet-5-5` | $2 / $10 | Cheaper; worth comparing on a sample |
-| Claude Haiku 5.5 | `claude-haiku-5-5` | $0.10 / $0.50 | Cheapest; for drafts or names |
+| Claude Haiku 5.5 | `claude-haiku-5-5` | $0.10 / $0.50 | Cheapest; for drafts |
 | GPT models | config string | provider's prices | Through the OpenAI provider |
-| Local models | config string | free | OpenAI-compatible endpoint (`baseUrl`) |
+| Local models | the server's model name | free | Quality and speed depend on the model and your hardware |
 
 **Recommendation: start with a comparison run.** Translate the same 50 lines with Opus 5.5, Fable 5.2,
-Sonnet 5.5 and a GPT model, review them side by side, then pick the default for the full game.
+Sonnet 5.5, a GPT model and a local model, review them side by side, then pick the default for the full game.
 
 ## Architecture
 
@@ -81,50 +117,80 @@ A new project, `Vnt.Translation`, knows nothing about game engines; `Vnt.Cli` re
 src/Vnt.Translation/
   TranslationSettings.cs      the "translation" section of project.json
   TranslationRunner.cs        selects lines → plans batches → calls the provider → checks → writes files
-  BatchPlanner.cs             groups lines by script and scene, adds context lines, splits by size
-  PromptBuilder.cs            fixed part (cached) + per-batch part; byte-for-byte stable
-  ResponseChecker.cs          IDs, placeholders, format checks; decides what to retry
+  BatchPlanner.cs             groups lines by script and scene, adds context lines, sizes batches to the model
+  PromptBuilder.cs            golden prompt + game context + names + glossary + vnt's rules; byte-for-byte stable
+  DefaultPrompt.md            the golden prompt template, built into vnt.exe
+  ResponseChecker.cs          IDs, placeholders, format and length checks; decides what to retry
   TranslationCache.cs         cache/: request hash → response, so re-runs don't pay twice
-  CostEstimator.cs            token counts × prices
+  CostEstimator.cs            token counts × prices; time for local models
   ITranslationProvider.cs
   Providers/
-    AnthropicProvider.cs      Messages API, token counting, Message Batches
-    OpenAIProvider.cs         chat API, Batch API; also any OpenAI-compatible endpoint
-    FakeProvider.cs           tests only (in the test project)
+    AnthropicProvider.cs        Messages API, token counting, Message Batches
+    OpenAICompatibleProvider.cs OpenAI's API and local servers
+    FakeProvider.cs             tests only (in the test project)
+  Context/
+    VndbClient.cs             search, game details, characters
+    GameContextWriter.cs      context/story.md, context/characters.md, names.json readings
 ```
 
 ```
-translation/*.json ─┐
-names.json ─────────┼─▶ BatchPlanner ─▶ PromptBuilder ─▶ provider ─▶ ResponseChecker ─┬─▶ translation/*.json
-glossary.json ──────┤        ▲                                │                       │    (status machine,
-style.md ───────────┘        │                                ▼                       │     origin set)
-                             └──── retry smaller batch ◀── failed lines ◀─────────────┘
-                                                           cache/ ◀── raw responses
+prompt.md ───────────────┐
+context/story.md ────────┤
+context/characters.md ───┼─▶ PromptBuilder ─┐
+names.json ──────────────┤                  │
+glossary.json ───────────┘                  ▼
+translation/*.json ─▶ BatchPlanner ─▶ provider ─▶ ResponseChecker ─┬─▶ translation/*.json
+                          ▲                                        │    (status machine, origin set)
+                          └───── retry smaller or shorter ◀────────┘
+                                                cache/ ◀── raw responses
 ```
 
 ```csharp
 public interface ITranslationProvider
 {
-    string Name { get; }                                   // "anthropic", "openai"
+    string Name { get; }                                   // "anthropic", "openai-compatible"
+    ProviderCapabilities Capabilities { get; }             // structured output, token counting, batches, …
     Task<BatchResult> TranslateAsync(TranslationRequest request, CancellationToken ct);
-    Task<int> CountTokensAsync(TranslationRequest request, CancellationToken ct);
+    Task<int?> CountTokensAsync(TranslationRequest request, CancellationToken ct);   // null: estimate instead
     Task<string> SubmitBatchAsync(IReadOnlyList<TranslationRequest> requests, CancellationToken ct);
-    Task<BatchJobStatus> GetBatchAsync(string batchId, CancellationToken ct);  // results when finished
+    Task<BatchJobStatus> GetBatchAsync(string batchId, CancellationToken ct);
 }
 
 // Per line: Translated(text) | Refused(reason) | Failed(reason); plus token usage for the cost report.
 ```
 
+## Providers
+
+| | Anthropic | OpenAI | Local (OpenAI-compatible) |
+|---|---|---|---|
+| Examples | Claude models | GPT models | Ollama `http://localhost:11434/v1`, LM Studio `http://localhost:1234/v1`, llama.cpp server `http://localhost:8080/v1`, vLLM, koboldcpp |
+| API key | `ANTHROPIC_API_KEY` | `OPENAI_API_KEY` | None |
+| Structured output | JSON schema | JSON schema | Depends on the server: JSON schema when it supports it, otherwise JSON asked for in the prompt, read leniently, retried when broken |
+| Prompt caching | Explicit cache breakpoint | Automatic | Many servers reuse a repeated prompt start, so the fixed part stays identical |
+| Token counting | Free endpoint | Estimated | Estimated from character counts |
+| Batch API | Yes | Yes | No |
+| Concurrency | 4 | 4 | 1 |
+| Cost | Per token | Per token | Free; `--estimate` shows the expected time |
+
+**Local servers need a few allowances:**
+- **Context size:** `contextTokens` in the settings (local models often have 8K–32K tokens). vnt sizes batches
+  and context lines to fit. When the full names, characters and glossary don't fit, it keeps only the entries
+  that appear in the batch.
+- **Thinking text:** models that think out loud (`<think>…</think>`) have it stripped before the answer is read.
+- **Checking the setup:** `vnt translate --check` sends one short request and reports whether the server
+  answers, which model replied, and whether it followed the output format.
+- **Out of scope:** models fine-tuned for one fixed prompt format (some visual-novel translation models). Phase 7
+  targets instruction-following models.
+
 ## Configuration
 
-A new `translation` section in `project.json`:
+A new `translation` section in `project.json`. With Claude:
 
 ```json
 "translation": {
   "provider": "anthropic",
   "model": "claude-opus-5-5",
   "options": { "effort": "medium" },
-  "baseUrl": null,
   "batchLines": 60,
   "contextLines": 8,
   "concurrency": 4,
@@ -134,34 +200,107 @@ A new `translation` section in `project.json`:
 }
 ```
 
-- **Options** are passed to the provider as they are. Parameters differ between providers and change
-  over time.
-- **`maxCost`** stops the run before going over a budget, in dollars.
-- **API keys:** from `ANTHROPIC_API_KEY` / `OPENAI_API_KEY`, or `%APPDATA%\vnt\keys.json`. They're never stored in
-  the project or tool folder.
+With a local model:
+
+```json
+"translation": {
+  "provider": "openai-compatible",
+  "baseUrl": "http://localhost:11434/v1",
+  "model": "my-local-model",
+  "contextTokens": 16384,
+  "structuredOutput": "auto",
+  "concurrency": 1
+}
+```
+
+- **`model`:** the name the server lists, for example from `ollama list`.
+- **Options** are passed to the provider as they are. Parameters differ between providers and change over time.
+- **`structuredOutput`:**
+  - `auto` (default) tries the JSON schema mode and falls back to JSON asked for in the prompt
+  - `schema` or `json` forces one of them
+- **`maxCost`** stops a cloud run before going over a budget, in dollars.
+- **API keys:**
+  - **Where they come from:** `ANTHROPIC_API_KEY` / `OPENAI_API_KEY`, or `%APPDATA%\vnt\keys.json`. They're never
+    stored in the project or tool folder.
+  - **Local servers:** they need none. `apiKeyEnv` names a variable for servers that want one.
 - **`vnt config translation-model <id>`** changes the model without editing JSON.
 
-New files, created by `export` when missing (so they can be edited before translating):
+## The golden prompt (`prompt.md`)
 
-| File | Contents |
-|---|---|
-| `style.md` | Translation instructions, starting from a template: tone, how to handle honorifics (`-san`, `-senpai`), speech styles per character, what to do with sound effects |
-| `names.json` | Already exists. Translating names first keeps them consistent in every line |
-| `glossary.json` | Already exists. Recurring terms such as places, items and school clubs |
+One editable Markdown file per project. It holds the translation brief: what a lead translator would hand a
+team.
+
+- **Created** by `vnt export` when it's missing, from a template built into vnt.exe. A personal template in the
+  tool folder (`prompt-template.md`) replaces the built-in one for new projects.
+- **The template covers:**
+  - the task and audience
+  - tone and register
+  - honorifics (`-san`, `-senpai`)
+  - name order
+  - how each character speaks
+  - sound effects and interjections
+  - punctuation (`……`, `――`, `「」` quotes)
+  - mature content: translate faithfully
+  - keeping lines short enough for the window
+- **Edit it freely.** vnt only sends it. The parts vnt depends on are added by vnt and can't be deleted by
+  accident:
+  - **Game context:** `context/story.md` and `context/characters.md`, when they exist.
+  - **Names and glossary:** translated names (most frequent first) and glossary terms.
+  - **vnt's rules:**
+    - keep every `{placeholder}`
+    - no line breaks (vnt wraps)
+    - no `[` (`.scn` reads it as a ruby reading)
+    - each format's other `CheckTranslation` rules
+  - **The length budget:** how many characters fit in the window, from the wrap settings and shrinking limit
+    (about 150 characters for the second game's 3 rows of 700 px).
+  - **The output format:** numbered lines in, `{ "translations": [{ "n": 1, "text": "…" }] }` out.
+- **`vnt translate --show-prompt`** prints the full prompt and the first batch's message, and sends nothing.
+- **Changes are tracked:**
+  - **Origin:** each translated line records a short hash of the prompt in its `origin`.
+  - **Cache:** cache keys include the full prompt.
+  - **Applying a change:** an edit applies to lines translated afterwards; `--retranslate` redoes `machine`
+    lines with the new prompt.
+
+## Game context from VNDB
+
+[VNDB](https://vndb.org) has nearly every commercial visual novel, with its characters. Its public API
+(`https://api.vndb.org/kana`, no key needed for reading) gives the context translators would otherwise
+research by hand.
+
+```
+vnt context search [<title>]   lists matching VNDB entries (ID, titles, year, developer)
+vnt context fetch <id>         fetches the game and its characters, e.g. vnt context fetch v19233
+```
+
+- **Finding the game:**
+  - **Search:** `search` uses the given title, or the title vnt finds: the game folder, the executable and the
+    title the engine reports (KiriKiri's `AppConfig.tjs`).
+  - **You choose:** you pick the entry, and vnt saves its ID in `project.json`. There's no silent auto-pick.
+- **What `fetch` writes** (all editable; a second `fetch` asks before replacing your edits):
+
+  | File | Contents |
+  |---|---|
+  | `context/story.md` | Original and romanized title, and the synopsis with VNDB's formatting removed and spoilers labelled |
+  | `context/characters.md` | Per character: Japanese name, romanized name, aliases, gender, age, role (main, side), short description with spoilers labelled |
+  | `names.json` | Empty translations of speakers who match a character's Japanese name, part of it or an alias get the romanized name. Filled names are listed, and existing ones are never changed |
+  | `context/vndb.json` | The raw answer, for reference |
+
+- **In the prompt:** `story.md` and `characters.md` go into the fixed part of every request.
+- **Games not on VNDB:** write the two files by hand, with the same effect.
+- **Requests:** two or three per fetch, far below VNDB's rate limits. vnt prints what it sends, which is the
+  title or ID only.
+- **Caveats:**
+  - **Gaps:** minor speakers (メイド, 謎の男) aren't on VNDB; they stay for `names.json` or the model.
+  - **Spoilers:** descriptions contain spoilers. They help the translator, and vnt labels them.
+  - **Accuracy:** the data is user-contributed, so read the files once.
 
 ## Prompts
 
 **Fixed part, sent as the system prompt and identical in every request so prompt caching applies:**
-- **The task:** translate Japanese visual-novel lines into natural English.
-- **Rules:**
-  - keep every `{placeholder}` exactly
-  - don't add line breaks (vnt wraps)
-  - don't use square brackets, since `.scn` text reads `[` as a ruby reading; each format's
-    `CheckTranslation` rules become instructions
-  - translate each line on its own while using the context
-- **The style guide** (`style.md`).
-- **Translated names** (`names.json`, most frequent first) and **glossary terms**.
-- **The output format.**
+1. the golden prompt (`prompt.md`)
+2. the game context (`story.md`, `characters.md`)
+3. translated names and glossary terms
+4. vnt's rules, the length budget and the output format, last so they stay prominent
 
 **Per-batch part, sent as the user message:**
 - **Where it is:** the script and scene label.
@@ -169,21 +308,22 @@ New files, created by `export` when missing (so they can be edited before transl
 - **The lines to translate** as JSON: `[{ "n": 1, "speaker": "ハル", "source": "…" }, …]`. Short numbers
   instead of full line IDs save tokens; vnt maps them back.
 
-**Output:** a JSON schema enforced by the provider's structured output mode:
-`{ "translations": [{ "n": 1, "text": "…" }, …] }`.
+**Output:** `{ "translations": [{ "n": 1, "text": "…" }, …] }`, enforced by the provider's structured output
+mode when there is one.
 
 **Prompt caching** (Claude):
 - **Placement:** one cache breakpoint after the fixed part.
-- **Stability:** the fixed part is serialized deterministically (names in a stable order, no timestamps).
-- **Size:** it has to be longer than the model's minimum cacheable size, which a style guide plus the names
-  list will be.
+- **Stability:** the fixed part is serialized deterministically (stable order, no timestamps).
+- **Size:** it has to be longer than the model's minimum cacheable size, which the golden prompt plus context
+  will be.
 - **Verification:** the run report shows cache-read tokens, so a broken cache is noticed.
 
 ## Batching
 
-- **Units:** batches follow scripts and scenes in order. A scene larger than `batchLines` is split, and
-  each part carries the previous lines as context.
-- **Scale:** about 50,400 lines at 60 per batch is roughly 850 requests for the test game.
+- **Units:** batches follow scripts and scenes in order. A scene larger than `batchLines` is split, and each
+  part carries the previous lines as context.
+- **Local models:** `batchLines` and `contextLines` shrink to fit `contextTokens`.
+- **Scale:** about 50,400 lines at 60 per batch is roughly 850 requests for the first test game.
 - **Identical lines:** interjections such as `……` and `えっ？` can be translated once and reused when
   `reuseIdenticalLines` is on. Reuse is limited to short lines, since longer ones depend on context.
 - **Choices** are translated with their scene so they read naturally. They aren't wrapped.
@@ -195,18 +335,21 @@ New files, created by `export` when missing (so they can be edited before transl
 - text is non-empty
 - placeholders match (`Placeholders.Match`)
 - the format's `CheckTranslation` passes
-- lines too long for the window are only noted, the same as in `validate`
+- **length:** the line fits the window, shrinking included (`TextFitter`)
 
-**Retries:** failed lines go into a smaller batch with the reason stated, up to two times. Lines that still
-fail are marked `failed`.
+**Retries:**
+- **Format problems:** lines with them go into a smaller batch with the reason stated, up to two times.
+- **Too long:** lines too long for the window get one retry asking for a shorter version. If they're still too
+  long, they're kept, and `validate` reports them.
+- **Still failing:** lines that fail after the retries are marked `failed`.
 
 **Refusals:**
 - **Claude** returns stop reason `refusal`. The server-side fallback option (beta
   `server-side-fallback-2026-07-01`, `fallbacks: "default"`) lets Anthropic retry a refused request on another
   model; vnt turns it on by default for Claude models and reports when a fallback was used.
-- **OpenAI** reports content-filter stops.
-- **Narrowing it down:** a refused batch is split in halves to find the lines that trigger it, so the rest
-  of the scene still gets translated. The remaining lines are marked `refused` for a human or another model.
+- **OpenAI** reports content-filter stops. Local models refuse in plain text, which shows up as a format failure.
+- **Narrowing it down:** a refused batch is split in halves to find the lines that trigger it, so the rest of
+  the scene still gets translated. The remaining lines are marked `refused` for a human or another model.
 
 **Rate limits and errors:**
 - 429 and overloaded responses are retried after the provider's `retry-after` delay, with exponential
@@ -214,32 +357,33 @@ fail are marked `failed`.
 - `concurrency` limits how many requests run at once.
 - Other errors stop the run with a clear message. Everything translated so far is already saved.
 
-**Model parameters:** none of `temperature`, `top_p` or `top_k`; current Claude models reject them.
+**Model parameters:** none of `temperature`, `top_p` or `top_k` for Claude; current models reject them.
 Translation depth is controlled with `effort`.
 
 ## Safety rules
 
 - **Only empty lines are filled:** `untranslated`, `failed` and `refused`. `reviewed` and `machine` lines are
   left alone unless `--retranslate` is given, and `reviewed` lines need `--retranslate --include-reviewed`.
-- **Every filled line** gets status `machine` and `origin` = provider, model, date.
-- **Saved as it goes:** results are written to the translation files after every batch (atomically), so
-  Ctrl+C loses at most the batches in flight. Running `vnt translate` again resumes.
-- **Cache:** `cache/` keeps raw responses keyed by provider, model, options, the fixed prompt and the batch,
-  so repeating a run (for example after fixing a crash) costs nothing. `--no-cache` turns this off.
-- **Privacy:** the run prints which provider receives the script text before the first request.
-  Providers' data-retention rules apply; for example, Claude Fable 5.2 isn't available under zero data
-  retention.
+- **Every filled line** gets status `machine` and an `origin`: provider, model, date and prompt hash.
+- **Saved as it goes:** results are written to the translation files after every batch (atomically), so Ctrl+C
+  loses at most the batches in flight. Running `vnt translate` again resumes.
+- **Cache:** `cache/` keeps raw responses keyed by provider, model, options, the fixed prompt and the batch, so
+  repeating a run costs nothing. `--no-cache` turns this off.
+- **Privacy:**
+  - **Cloud:** before the first request, the run prints which provider receives the script text. Providers'
+    data-retention rules apply; for example, Claude Fable 5.2 isn't available under zero data retention.
+  - **Local models:** nothing leaves the machine.
 
 ## Batch mode (`--batch`)
 
-Both providers offer asynchronous batch APIs at about half the price, suited to whole-game runs.
+Anthropic and OpenAI offer asynchronous batch APIs at about half the price, suited to whole-game runs. Local
+servers don't.
 
 1. **Submit:** `vnt translate --batch` builds all requests, submits them, and saves the batch IDs in
    `cache/batches.json`.
-2. **Collect:** `vnt translate --batch` again (or `vnt translate --batch-status`) checks progress and
-   collects finished results. Results come back in any order and are matched by request ID.
-3. **Second round:** retries and refusal splitting run as a normal (interactive) round afterwards, or as a
-   second batch.
+2. **Collect:** `vnt translate --batch` again (or `--batch-status`) checks progress and collects finished
+   results. Results come back in any order and are matched by request ID.
+3. **Second round:** retries and refusal splitting run as a normal round afterwards, or as a second batch.
 
 - **Anthropic** uses Message Batches.
 - **OpenAI** uses a JSONL file upload plus a batch job.
@@ -248,11 +392,12 @@ Both providers offer asynchronous batch APIs at about half the price, suited to 
 ## Cost estimate (`--estimate`)
 
 - **Claude:** token counts come from Anthropic's token-counting endpoint, which costs nothing.
-- **Offline:** a characters-per-token ratio when there's no key or network.
+- **Offline or other providers:** a characters-per-token ratio.
 - **Output:** estimated as a ratio of input, refined with the actual ratio once some batches have run.
 - **Pricing:** uses the `prices` table, with batch prices at half.
+- **Local models:** no cost; the expected time comes from the measured speed of the first batch.
 
-**Rough order of magnitude for the whole test game** (to be replaced by `--estimate`'s real numbers):
+**Rough order of magnitude for the whole first test game** (to be replaced by `--estimate`'s real numbers):
 
 | Model | Interactive | Batch |
 |---|---|---|
@@ -262,7 +407,7 @@ Both providers offer asynchronous batch APIs at about half the price, suited to 
 | Claude Fable 5.2 | about $80 | about $40 |
 
 **Assumptions behind these:**
-- about 2 million input tokens (Japanese source, JSON, context lines; cached instructions)
+- about 2 million input tokens (Japanese source, JSON, context lines; cached instructions and context)
 - about 1.5 million output tokens (English, JSON, some thinking)
 
 Thinking depth (`effort`) moves the output side the most.
@@ -270,8 +415,11 @@ Thinking depth (`effort`) moves the output side the most.
 ## CLI
 
 ```
+vnt context search [<title>]
+vnt context fetch <vndb-id>
 vnt translate [--estimate] [--batch] [--batch-status] [--retranslate] [--include-reviewed]
               [--scripts <pattern>] [--limit <lines>] [--model <id>] [--names] [--no-cache]
+              [--show-prompt] [--check]
 ```
 
 | Option | What it does |
@@ -279,62 +427,103 @@ vnt translate [--estimate] [--batch] [--batch-status] [--retranslate] [--include
 | `--scripts 1_01.ks.scn` | Only these scripts, for trials |
 | `--limit 50` | At most this many lines, for comparisons |
 | `--model <id>` | A different model for this run |
-| `--names` | Translate `names.json` first, for review before any lines |
-| `--estimate` | Show the expected tokens and cost, send nothing |
+| `--names` | Translate the names still empty in `names.json` (after VNDB), for review before any lines |
+| `--estimate` | Show the expected tokens and cost (or time), send nothing |
+| `--show-prompt` | Print the full prompt and the first batch, send nothing |
+| `--check` | Send one short request to test the provider, model and output format |
 
-**Progress while running:** batches done/total, lines translated / refused / failed, cache hits, cost so
-far (from the providers' usage reports).
+**Progress while running:** batches done/total, lines translated / refused / failed, cache hits, cost so far
+(from the providers' usage reports).
 
 **Summary at the end:** per-script counts, refused lines (IDs) and the total cost. `vnt status` already
 separates `machine` from `reviewed`.
 
 ## Review workflow
 
-1. `vnt translate --names` → review `names.json`.
-2. Write `style.md`; add glossary terms.
-3. `vnt translate --scripts 1_01.ks.scn` → read the result, adjust `style.md`, and retranslate if needed.
-4. `vnt translate --batch` for the rest.
-5. `vnt validate` → fix errors; read through. Edited lines become `reviewed` on import.
-6. `vnt import → repack → install`.
+1. `vnt context search`, then `vnt context fetch <id>`. Read `context/characters.md`, `context/story.md` and
+   the readings filled into `names.json`.
+2. `vnt translate --names` for the remaining names; review `names.json`.
+3. Edit `prompt.md` (tone, honorifics, character voices) and add glossary terms.
+4. `vnt translate --show-prompt` to read what will be sent.
+5. `vnt translate --scripts 1_01.ks.scn`. Read the result, adjust `prompt.md`, and retranslate if needed.
+6. `vnt translate --batch` (cloud) or `vnt translate` (local) for the rest.
+7. `vnt validate` → fix errors; read through. Edited lines become `reviewed` on import.
+8. `vnt import → repack → install`.
+
+## Later: more roles
+
+Built on the same machinery once the single translator works. Each role is one more step with its own
+instructions and output format, run by vnt in a fixed order, so runs stay resumable, cached and testable.
+
+| Role | When | Value | Extra cost |
+|---|---|---|---|
+| **Reader** | Per scene, before translating: who's present, who speaks to whom, what happens, tone; plus a running "story so far" | High: fixes speaker and pronoun mistakes | +30–50% |
+| **Reviewer** | After translating: compares each line with the Japanese for mistranslations, omissions, wrong speakers and glossary misses, and returns fixes only | Medium–high | About +1× (less if only flagged lines go) |
+| **Terminology** | Once per game: finds recurring names and terms and proposes glossary entries | High, one-time | Small |
+
+- **Settings:** which steps run, and which model each uses, would be project settings. For example, only the
+  translator for a local model, and all steps for a cloud run.
+- **Precedent:** the earlier English patch for the second test game used this pattern (scene-by-scene
+  translation with a character roster and glossary, then a quality-check and an editing pass).
 
 ## Tests
 
 - **Unit tests with a fake provider** (no network):
-  - batching by scene, context lines, the stable fixed prompt (byte-identical across batches)
-  - answer checking, retries, refusal splitting
+  - batching by scene, context lines, batch sizing for small context windows
+  - prompt assembly: the golden prompt, context, names, glossary and rules, byte-identical across batches
+  - answer checking, retries (format and length), refusal splitting
   - status and origin, never touching reviewed lines
   - resuming after an interruption, the cache, the cost cap
-- **Contract tests** against recorded JSON request/response fixtures for each provider, so API changes show
-  up as failing tests.
-- **Opt-in live tests** (`VNT_LIVE_AI=1` plus a key): about 20 lines per provider, costing cents.
-- **Real game:** the first scenario translated with the default model, repacked, and checked in the game,
-  plus the 50-line model comparison.
+- **Contract tests** against recorded JSON request/response fixtures:
+  - **Anthropic and OpenAI:** recorded exchanges, so API changes show up as failing tests.
+  - **Local servers:** answers without schema support, thinking text, and broken JSON.
+  - **VNDB:** search and character answers, and how names are matched to speakers.
+- **Opt-in live tests:**
+  - **Cloud:** `VNT_LIVE_AI=1` plus a key; about 20 lines per provider, costing cents.
+  - **Local:** `VNT_LOCAL_AI=<base URL>` for a local server.
+- **Real games:**
+  - **VNDB:** `vnt context` on both test games.
+  - **Translation:** the first scenario translated with the default model, repacked and checked in the game.
+  - **Comparison:** the 50-line model comparison, including a local model.
 
 ## Milestones
 
 | # | Step | Done when |
 |---|---|---|
-| 7.1 | `Vnt.Translation` core: settings, planner, prompts, checks, cache, runner, fake provider, `vnt translate` | The full flow runs on the fake provider, including retries, refusals and resuming |
-| 7.2 | Anthropic provider: messages, structured output, prompt caching, fallbacks, usage and cost, `--estimate` | 20 live lines translated; cache reads visible; estimate close to actual |
-| 7.3 | OpenAI provider (and compatible endpoints) | The same 20 lines through a GPT model |
-| 7.4 | Batch mode for both providers | A batch run submits, survives closing vnt, and collects |
-| 7.5 | Real-game trial: model comparison, `1_01.ks.scn` translated and shown in the game | You pick the default model; the scenario reads well in the game |
+| 7.1 | `Vnt.Translation` core: settings, planner, golden prompt and `PromptBuilder` (`--show-prompt`), checks, cache, runner, fake provider, `vnt translate` | The full flow runs on the fake provider, including retries, refusals and resuming |
+| 7.2 | Game context: `vnt context search` / `fetch`, `story.md`, `characters.md`, readings in `names.json` | Both test games get correct character files and name readings |
+| 7.3 | Anthropic provider: messages, structured output, prompt caching, fallbacks, usage and cost, `--estimate` | 20 live lines translated; cache reads visible; estimate close to actual |
+| 7.4 | OpenAI-compatible provider: OpenAI's API and local servers (structured-output fallback, context sizing, thinking text, `--check`) | The same 20 lines through a GPT model and a local model |
+| 7.5 | Batch mode for Anthropic and OpenAI | A batch run submits, survives closing vnt, and collects |
+| 7.6 | Real-game trial: model comparison (including a local model), `1_01.ks.scn` translated and shown in the game | You pick the default model; the scenario reads well in the game |
 
 ## Risks
 
-1. **Quality and consistency** (names, honorifics, each character's voice). Mitigations: names first,
-   `style.md`, glossary, scene-sized batches with context, the comparison run, human review.
-2. **Refusals on adult content.** Fallbacks, splitting, marking, and trying another model.
+1. **Quality and consistency** (names, honorifics, each character's voice). Mitigations:
+   - VNDB characters
+   - names first
+   - `prompt.md` and the glossary
+   - scene-sized batches with context
+   - the comparison run
+   - human review
+2. **Refusals on adult content.** Fallbacks, splitting, marking, and trying another model (a local model doesn't
+   refuse by policy).
 3. **Broken placeholders or formatting.** Every answer is checked before saving; failures are retried, then
-   marked.
-4. **Cost overruns.** `--estimate`, `maxCost`, `--limit`, caching, batch mode.
-5. **API changes.** Provider code in two classes, contract tests, options passed through as they are.
-6. **Rate limits on long runs.** Concurrency limit, backoff, batch mode.
-7. **Sending the script to third parties.** Printed before the first request; the user decides.
+   marked. Local models without schema support need the lenient reading and retries most.
+4. **Local models: quality and speed.** Smaller models translate worse and run slowly on modest hardware. The
+   comparison run shows where a local model stands; `--estimate` shows the time.
+5. **A wrong VNDB match or wrong data.** You confirm the entry; the files are editable and shown before use.
+6. **Prompt edits breaking output.** vnt's rules and output format are added by vnt, not taken from
+   `prompt.md`, and `--show-prompt` shows the result.
+7. **Cost overruns.** `--estimate`, `maxCost`, `--limit`, caching, batch mode.
+8. **API changes.** Provider code in two classes, contract tests, options passed through as they are.
+9. **Rate limits on long runs.** Concurrency limit, backoff, batch mode.
+10. **Sending the script to third parties.** Printed before the first request; local models keep it on the
+    machine.
 
 ## Open questions
 
 1. **Decision 1:** own HTTP code (recommended) or official SDKs.
 2. **Default model:** after the comparison run, with Opus 5.5 as the starting assumption.
-3. **Default honorific policy for the `style.md` template:** keep them (`Haru-san`), or adapt them into
-   English.
+3. **The template's honorific policy:** keep them (`Haru-san`), or adapt them into English.
+4. **Local test setup:** which server and model to test with (Ollama, LM Studio, …).

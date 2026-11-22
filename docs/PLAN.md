@@ -83,7 +83,7 @@ other engines can be added later without changing the core.
 | Translation files | JSON: one file per script, plus `names.json` for speaker names. |
 | Config files | JSON (`project.json`, game profiles). TOML isn't in the standard library. |
 | Encrypted games | **Extracting:** files from another tool through `unpack --from-folder`. **Loading the patch:** `repack` encrypts it with the key stream of one extracted original (see [XP3 archives](#xp3-archives)), confirmed in the second test game. KirikiriTools' `version.dll` stays the fallback for schemes this can't cover. Encryption we can't handle yet follows the steps in [Unsupported encryption](#unsupported-encryption-later). |
-| AI translation | Planned for phase 7: `vnt translate` fills the translation JSON files using AI models (GPT, Claude Opus, Claude Fable, …) before repacking. The architecture accounts for it now; nothing is built yet. See [AI translation](#ai-translation-planned). |
+| AI translation | Planned for phase 7: `vnt translate` fills the translation JSON files before repacking, with one AI translator given rich context: an editable golden prompt, characters and story from VNDB, names and glossary. Claude, GPT, or a local model behind an OpenAI-compatible server. The architecture accounts for it now; nothing is built yet. See [AI translation](#ai-translation-planned). |
 
 ## Workflow
 
@@ -138,6 +138,7 @@ vnt init "D:\Games\SomeVN"     # creates projects\SomeVN and makes it active
 vnt inspect
 vnt unpack
 vnt export
+vnt context fetch v12345       # phase 7: characters and story from VNDB
 vnt translate                  # phase 7, or edit translation\*.json by hand
 vnt import
 vnt repack
@@ -167,7 +168,8 @@ Every command starts by printing which project it is working on, so it's always 
 | `vnt inspect` | Checks the game: archives, signs of encryption, script types, text encodings |
 | `vnt unpack [--from-folder DIR] [--all]` | Extracts script files from the game's archives into `raw/` and parses them into `store/`. `--all` extracts every file, not just scripts. `--from-folder` takes files extracted by another tool instead. |
 | `vnt export` | Writes translator files to `translation/`, keeping existing translations |
-| `vnt translate` *(phase 7)* | Fills empty translations using an AI model. `--estimate` shows the expected cost first; `--batch` uses the provider's cheaper asynchronous batch API |
+| `vnt context search\|fetch` *(phase 7)* | Finds the game on VNDB and writes its characters and story into the project, filling name readings into `names.json` |
+| `vnt translate` *(phase 7)* | Fills empty translations using an AI model (Claude, GPT or a local OpenAI-compatible server) and the project's golden prompt. `--estimate` shows the expected cost or time first; `--batch` uses the provider's cheaper asynchronous batch API; `--show-prompt` prints what would be sent |
 | `vnt import` | Reads translations back into `store/` and checks them |
 | `vnt status` | Translation progress per file (translated, reviewed, machine), totals and names |
 | `vnt validate` | Errors: placeholders that don't match, text the game would misread. Warnings: rows that don't fit the window, unused glossary terms. Exits with 1 on errors |
@@ -302,7 +304,8 @@ VN Translator/               wherever you unzip vnt.exe
       store/                 the tool's own data, one file per script
       translation/           what translators edit: one JSON per script + names.json
       glossary.json          fixed translations for terms (places, items, honorific rules); used by the AI step and validate
-      style.md               translation instructions for the AI (tone, honorifics, speech styles per character)
+      prompt.md              the golden prompt: translation brief for the AI (tone, honorifics, character voices)
+      context/               story.md and characters.md, from VNDB or written by hand (phase 7)
       cache/                 saved AI responses, so re-runs don't pay twice
       build/                 patched scripts + patch archive
       backup/                game files replaced by install, put back by uninstall
@@ -475,68 +478,34 @@ Built in phase 7. Only the parts listed under "Prepared now" are built earlier. 
 
 - `Status` and `Origin` on every text unit, and `formatVersion` in translation files.
 - Units keep their label and order, so lines can be grouped by scene.
-- `glossary.json` and `style.md` have a place in the project folder.
+- `glossary.json` has a place in the project folder. The golden prompt (`prompt.md`) replaces the `style.md`
+  planned earlier.
 - CLI commands are `async` from the start, so network calls fit in later.
 - `validate` already checks placeholders, so AI output gets the same checks as human output.
 
-### Providers
+### In short
 
-- `ITranslationProvider` in a separate `Vnt.Translation` project:
-  `Task<BatchResult> TranslateAsync(TranslationBatch batch, CancellationToken ct)`.
-- Providers: **Anthropic** (Claude models) and **OpenAI** (GPT, plus any OpenAI-compatible endpoint, such as a local model).
-- The provider and model are plain strings in `project.json` (for example `claude-opus-5-5`,
-  `claude-fable-5-2`), so a new model needs no code change.
-- Provider-specific settings (effort level, output limits) go in a free-form options section, because
-  parameters differ between providers and change over time. For example, newer Claude models reject `temperature`.
-- Each line comes back as **translated**, **refused** or **failed (with a reason)**.
-
-### Prompts and context
-
-- **Fixed part first:** instructions, `style.md`, character names, glossary. It's serialized identically
-  in every request so the providers' prompt caching applies, which matters across thousands of requests.
-- **Changing part last:** the batch of lines, plus a few lines before it (source and existing translation)
-  for continuity.
-- Batches follow scene boundaries, so the model sees whole conversations rather than isolated lines.
-- The prompt explains `{placeholders}` and requires keeping them.
-
-### Output and checks
-
-- The model returns structured JSON (`[{id, translation}]`) using the providers' JSON-schema output modes.
-- Every batch is checked: each ID exactly once, placeholders intact, nothing empty. A batch that fails is
-  retried in smaller pieces; lines that still fail are marked `failed`.
-- The AI only fills `untranslated`, `failed` and `refused` lines. It never overwrites `reviewed` lines
-  unless asked to (`--retranslate`).
-- `import` marks a `machine` line as `reviewed` when a translator has changed its text.
-
-### Cost, speed and interruptions
-
-- Results are written after every batch, so stopping the run (Ctrl+C) loses at most one batch.
-- `cache/` keeps raw responses keyed by model, prompt and batch, so re-runs don't pay twice.
-- Identical source lines can be translated once and reused (optional, since some short lines depend on context).
-- `--estimate` counts tokens and shows the expected cost before anything is sent.
-- `--batch` uses the providers' asynchronous batch APIs. They cost about half and suit whole-game runs.
-  Results come back in any order and are matched by ID.
-- Rate limits: retry with backoff, honoring the provider's retry-after delay.
-
-### Refusals
-
-Visual novel scripts can contain mature content, and models may decline some requests. For example,
-Claude models return a "refusal" stop reason. Those lines are marked `refused`, the run continues, and
-`status` lists them for a human or another model. Claude's server-side fallback option, which retries
-a refused request on another model, is worth enabling.
-
-### API keys
-
-Read from environment variables (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`) or `%APPDATA%\vnt\keys.json`.
-They are never stored in the tool folder or `project.json`, so sharing either never leaks a key.
-
-### Open decision for phase 7: HTTP code or official SDKs
-
-Under the standard-library-only rule, providers call the HTTP APIs with `HttpClient` and System.Text.Json,
-and we write retries, streaming, error handling and batch polling ourselves. The alternative is to allow
-the official Anthropic and OpenAI .NET SDKs inside `Vnt.Translation` only. They follow API changes
-(which happen often) and handle retries and streaming for us. The rest of the program would stay
-package-free. Decide when phase 7 starts.
+- **One translator with rich context:**
+  - **The model gets:** whole scenes plus the lines before them, the project's golden prompt (`prompt.md`,
+    editable), characters and story (from VNDB or written by hand), translated names and glossary terms.
+  - **Later roles:** a reader and a reviewer are planned after phase 7.
+- **Providers:**
+  - **Anthropic** (Claude) and **OpenAI** (GPT).
+  - **Local models:** any OpenAI-compatible server on your machine (Ollama, LM Studio, llama.cpp, …), with
+    allowances for small context windows, missing JSON-schema support and thinking text.
+- **The golden prompt:**
+  - **Yours to edit:** tone, honorifics and character voices.
+  - **Added by vnt, not editable:** its rules (placeholders, length budget, output format), so edits can't
+    break parsing.
+- **VNDB:** `vnt context` fetches the game's characters (Japanese and romanized names, gender, roles) and
+  synopsis, and fills name readings into `names.json`.
+- **Safety:**
+  - **Which lines:** only empty lines are filled, and they're marked `machine`.
+  - **Cost:** results are saved per batch and cached, `--estimate` and `maxCost` limit spending, and refusals
+    are marked and listed.
+  - **Keys:** API keys come from environment variables or `%APPDATA%\vnt\keys.json`, never from project files.
+- **Open decisions:** own HTTP code (recommended) or the official SDKs; the default model (after a comparison
+  run); the template's honorific policy.
 
 ## Phases
 
@@ -549,7 +518,7 @@ package-free. Decide when phase 7 starts.
 | 4 | **Repack + install on the real game** *(done in phase 5)*: the generic `repack` / `install` / `uninstall` logic exists since phase 1 and the XP3 writer comes in phase 2, so this phase is the first real-game run (and `version.dll` handling if needed) | A test line shows up in the running game |
 | 5 | **`.scn` scenarios** *(done)*: PSB reader/writer, compressed wrapper, extraction and reinsertion | Reading then writing every `.scn` gives an identical value tree (byte-for-byte copies aren't practical, see above), and a test line shows up in the game |
 | 6 | **Polish** *(done)*: `status`, `validate`, `names.json`, `glossary.json`, word wrap, merging when unpacking again, docs | Usable for a real translation |
-| 7 | **AI translation:** `Vnt.Translation`, Anthropic and OpenAI providers, scene batching, checks, cache, `--estimate`, `--batch` | `vnt translate` fills a test script with both a Claude and a GPT model, placeholders survive, a re-run skips finished lines, and refusals are reported |
+| 7 | **AI translation:** `Vnt.Translation` with one translator given rich context: golden prompt, VNDB characters and story (`vnt context`), names, glossary. Anthropic, OpenAI and local OpenAI-compatible providers, scene batching, checks, cache, `--estimate`, `--batch` | `vnt translate` fills a test script with a Claude, a GPT and a local model, placeholders survive, a re-run skips finished lines, refusals are reported, and `vnt context` gets both test games' characters right |
 | Later | Per-game decryption and patch encryption ([Unsupported encryption](#unsupported-encryption-later)), our own `version.dll` replacement, CSV/PO export, strings inside `.tjs` files, other engines | |
 
 Phase 5 swaps with phase 3 if `inspect` shows the game only uses `.scn` files.
@@ -577,8 +546,8 @@ Phase 5 swaps with phase 3 if `inspect` shows the game only uses `.scn` files.
    - Games that let players choose fonts: the test game offers eight bitmap fonts with different widths,
      and wrapping follows the default one. A future option could wrap for the widest of them.
    - Choice and name boxes that are too small for English.
-9. **AI consistency** (names, tone, recurring terms). Handled by `names.json`, `glossary.json`, `style.md`,
-   scene-sized batches and the `reviewed` status.
+9. **AI consistency** (names, tone, recurring terms). Handled by `names.json`, `glossary.json`, the golden
+   prompt (`prompt.md`), VNDB characters, scene-sized batches and the `reviewed` status.
 10. **AI cost on large games.** Handled by `--estimate`, prompt caching, the response cache, batch APIs and
    reusing identical lines.
 11. **AI refusals on mature content.** Lines are marked and listed instead of stopping the run.
