@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Vnt.Cli/Vnt.Cli.csproj" />
+    <Project Path="src/Vnt.Core/Vnt.Core.csproj" />
+    <Project Path="src/Vnt.KiriKiri/Vnt.KiriKiri.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Vnt.Cli.Tests/Vnt.Cli.Tests.csproj" />
+  </Folder>
+</Solution>

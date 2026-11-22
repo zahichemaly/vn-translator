@@ -1,0 +1,93 @@
+# Test game
+
+The game used to develop and test `vnt`. Findings come from a read-only inspection of the game files
+on 2026-11-22; nothing in the game folder was modified.
+
+| | |
+|---|---|
+| Title | ひこうき雲の向こう側 (FLAT, 2012) |
+| Location | `C:\Users\ZC-PC\Documents\Repos\vn-game` (outside this repo; game files are never committed) |
+| Engine | KiriKiri 2 (`TVP(KIRIKIRI) 2 core / Scripting Platform for Win32`, © 1997–2008) |
+| Script system | KAGEX-style: compiled `.ks.scn` scenarios (PSB) for the story, `.ks` / `.tjs` for the system and UI |
+| Rating | Adult title (the readme says it isn't for players under 18) |
+
+## Files in the game folder
+
+| File | Size | Notes |
+|---|---|---|
+| `ひこうき雲の向こう側.exe` | 3.5 MB | Game executable, plus `.exe.emb` |
+| `data.xp3` | 786 MB | Main archive: 2,871 entries (scripts, images, fonts, sounds) |
+| `patch.xp3` | 120 MB | Official patch: 257 entries, including 103 updated scenario files. `patch.txt` lists its fixes, including text fixes. |
+| `evimage.xp3` | 892 MB | Event CGs (not inspected; no text expected) |
+| `video.xp3` | 835 MB | Movies (not inspected) |
+| `voice.xp3` | 1.3 GB | Voices (not inspected) |
+| `*.sig` | 212 B each | Signatures next to every archive, DLL and the exe. The bundled file-corruption check tool verifies them (its `.ini` holds the public key). |
+| `plugin/` | | `KAGParserEx.dll`, `kagexopt.dll`, `psbfile.dll`, `motionplayer.dll` (E-mote), `extNagano.dll`, `PackinOne.dll` and others, plus `ひこうき雲の向こう側.tpm` (2 KB, a game-specific plugin) |
+| `savedata/` | | Existing save data |
+
+## XP3 archive format (data.xp3, patch.xp3)
+
+- Newer header (version 2, with the extra header at offset `0x17`) and a zlib-compressed index.
+- Each file entry has `info`, `segm` and `adlr` chunks, **plus a `time` chunk** (a timestamp). The reader
+  must skip unknown chunks.
+- Every real file has `info` flag `0x80000000`. This is KiriKiri's "protected" marker, not encryption.
+- The first entry is a decoy text file named `$$$ This is a protected archive. $$$ …` (157 bytes) whose
+  checksum deliberately doesn't match. The reader should warn about it, not fail.
+- Mixed segments: 2,405 stored and 466 zlib-compressed in `data.xp3`.
+- File names are proper UTF-16, including Japanese and full-width characters (for example under
+  `bgimage/` and `fgimage/`). Extracted paths must handle Unicode.
+- **Not encrypted.** Every sampled file has a valid header and a matching Adler-32: `.ks`, `.tjs`, `.csv`,
+  `.func`, `.txt`, `.scn` (PSB), `.png`, `.tlg` (TLG5.0), `.jpg`, `.ogg`, `.ttf`. Our own XP3 reader can
+  extract everything; GARbro or a runtime dump isn't needed.
+
+## Scripts
+
+| Kind | Where | Count | Format |
+|---|---|---|---|
+| Story scenarios | `data.xp3` → `scn/*.ks.scn` | 111 | PSB version 2, flags 0 (unencrypted), not MDF-compressed |
+| Story scenarios (newer) | `patch.xp3` → `*.ks.scn` (archive root) | 103 | Same format; these replace the `data.xp3` copies |
+| System / UI scripts | `data.xp3` | 76 `.ks`, 233 `.tjs` | Shift-JIS, not scrambled |
+| UI data | `data.xp3` | 30 `.csv`, 21 `.func`, 74 `.txt` | Shift-JIS (e.g. `main/cglist.csv`) |
+| Fonts | `data.xp3` → `sysscn/` | 2 | `MTLc3m.ttf`, `MTLmr3m.ttf` |
+
+- Example: `1_01.ks.scn` is about 1.1 MB with 1,631 strings, 1,090 of them containing Japanese
+  (dialogue, plus things like BGM titles). The whole game likely has tens of thousands of lines.
+- The line break code `\n` appears inside scenario text.
+
+## What this means for the plan
+
+1. **Story text is in `.scn` files,** so phase 5 (`.scn`) comes before phase 3 (`.ks`), as the plan's swap
+   rule says. The `.ks` / `.tjs` / `.csv` work covers the system and UI text afterwards.
+2. **Patch archives override `data.xp3` by file name.** The official `patch.xp3` stores `1_01.ks.scn` at
+   its root to replace `data.xp3`'s `scn/1_01.ks.scn`. `unpack` must build the effective file set:
+   `data.xp3` first, then `patch.xp3`, `patch2.xp3`, … with later archives winning. The phase 2 test
+   confirms the game behaves this way.
+3. **Our patch will be `patch2.xp3`,** since `patch.xp3` is taken. The writer's "next unused number" rule
+   covers this.
+4. **`version.dll` may not be needed.** The archive contents aren't encrypted, but the `.tpm` plugin could
+   still apply a filter at load time, and the game might check `.sig` files. The phase 2 test loads an
+   unencrypted `patch2.xp3` first without `version.dll`, then with it if needed.
+5. **The XP3 reader must tolerate** `time` chunks, the decoy entry's bad checksum, the `0x80000000` flag
+   and Unicode names.
+6. **Word wrap:** the game's own fonts (`sysscn/MTLc3m.ttf`, `MTLmr3m.ttf`) are the source for character
+   widths. English may need a different font later.
+7. **AI translation (phase 7):** this is an adult title, so expect refusals on some lines.
+
+## Round-trip targets
+
+- Read then write all 214 `.scn` files (111 + 103) and get identical bytes.
+- Parse all 76 `.ks` files; putting back untranslated text gives identical files.
+- Extract all 2,871 + 257 entries from `data.xp3` and `patch.xp3` with checksums matching
+  (except the decoy entry).
+
+## How tests use it
+
+Tests that need the real game read its location from the `VNT_TEST_GAME` environment variable and are
+skipped when it isn't set. No game files are copied into the repo or into test fixtures.
+
+## Not checked yet
+
+- `evimage.xp3`, `video.xp3` and `voice.xp3` (assets only; no text expected).
+- What the `.tpm` plugin does at load time, and whether the game itself checks `.sig` files.
+- The exact `.scn` text layout (scn-tool's two text layouts) and which formatting codes besides `\n` occur.
+- How much UI text lives in `.tjs` files.

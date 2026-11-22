@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>vnt</AssemblyName>
+    <RootNamespace>Vnt.Cli</RootNamespace>
+  </PropertyGroup>
+
+  <!--
+    Publishing for a runtime produces one self-contained, trimmed vnt.exe that needs no .NET installed:
+      dotnet publish src/Vnt.Cli -c Release -r win-x64
+  -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <PublishTrimmed>true</PublishTrimmed>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Vnt.Core\Vnt.Core.csproj" />
+    <ProjectReference Include="..\Vnt.KiriKiri\Vnt.KiriKiri.csproj" />
+  </ItemGroup>
+</Project>

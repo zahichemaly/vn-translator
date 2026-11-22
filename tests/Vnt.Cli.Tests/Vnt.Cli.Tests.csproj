@@ -1,0 +1,6 @@
+<Project Sdk="MSTest.Sdk">
+  <!-- MSTest is a development-only dependency; it never ships in vnt.exe. Version: global.json. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Vnt.Cli\Vnt.Cli.csproj" />
+  </ItemGroup>
+</Project>

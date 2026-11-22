@@ -1,0 +1,14 @@
+# Build output (see UseArtifactsOutput in Directory.Build.props)
+artifacts/
+bin/
+obj/
+
+# Test results
+TestResults/
+
+# IDE files
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo

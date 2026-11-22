@@ -1,0 +1,58 @@
+# VN Translator
+
+`vnt` is a command-line tool for translating Japanese visual novels into English. It unpacks a game's
+dialogue, exports it to JSON files for translation, and repacks the translated text into a patch that
+is installed into the game. The first supported engine is KiriKiri.
+
+**Status:** phase 0 (scaffolding) is done. Every command is listed in `vnt --help`, but none is
+implemented yet. See [docs/PLAN.md](docs/PLAN.md) for the full plan.
+
+## Using vnt
+
+`vnt.exe` is a single self-contained file; nothing needs to be installed. Choose the game folder once,
+then every command works on that project:
+
+```powershell
+vnt init "D:\Games\SomeVN"
+vnt unpack
+vnt export
+vnt repack
+vnt install
+```
+
+Run `vnt --help` for all commands and `vnt help <command>` for details.
+
+## Development
+
+Requires the .NET 10 SDK:
+
+```powershell
+winget install Microsoft.DotNet.SDK.10
+```
+
+Build, test and run from the repository root:
+
+```powershell
+dotnet build
+```
+
+```powershell
+dotnet test
+```
+
+```powershell
+dotnet run --project src/Vnt.Cli -- --help
+```
+
+Publish the single-file `vnt.exe` to `artifacts/publish/Vnt.Cli/release_win-x64/`:
+
+```powershell
+dotnet publish src/Vnt.Cli -c Release -r win-x64
+```
+
+The shipped program uses only the .NET standard library. MSTest is used for tests only.
+
+## Documentation
+
+- [docs/PLAN.md](docs/PLAN.md): decisions, architecture, phases and risks
+- [docs/TEST-GAME.md](docs/TEST-GAME.md): the game used for testing and what was found in it

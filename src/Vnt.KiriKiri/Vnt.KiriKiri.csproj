@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- KiriKiri engine: XP3 archives, .ks scripts, .scn scenarios. Filled in from phase 2. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Vnt.Core\Vnt.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Engine-agnostic core: data models, engine interfaces, projects, translation files. Filled in from phase 1. -->
+</Project>

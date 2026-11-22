@@ -1,0 +1,443 @@
+# VN Translator — Project Plan
+
+A command-line tool (`vnt.exe`) for translating Japanese visual novels into English.
+The first supported engine is **KiriKiri** (KiriKiri 2 and KiriKiri Z). The code is structured so
+other engines can be added later without changing the core.
+
+## Status
+
+- **Phase 0 (scaffolding): done** (2026-11-22). A single self-contained `vnt.exe` runs on a PC without
+  .NET installed. `vnt --help` lists every command, but each one reports "isn't implemented yet".
+- **Next:** phase 1 (core).
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| Language | C# on .NET 10 (LTS) |
+| Distribution | One self-contained `vnt.exe` (single-file, trimmed). Users install nothing. |
+| Projects | Choose the game folder once with `vnt init`. It creates `projects/<name>/` next to `vnt.exe` and makes it the active project, so later commands need no paths. The game folder isn't touched until `vnt install`. |
+| Dependencies | No third-party packages in the shipped program, only the .NET standard library. MSTest is used for tests only and never ships. |
+| Format code | Everything KiriKiri-specific is written from scratch. Existing projects are documentation only (see [References](#references)). |
+| Translation files | JSON: one file per script, plus `names.json` for speaker names. |
+| Config files | JSON (`project.json`, game profiles). TOML isn't in the standard library. |
+| Encrypted games | Use KirikiriTools' `version.dll`, downloaded by the user and copied into the game folder by `vnt install`. Our own hook is a later, optional phase. Encryption we can't handle yet follows the steps in [Unsupported encryption](#unsupported-encryption-later). |
+| AI translation | Planned for phase 7: `vnt translate` fills the translation JSON files using AI models (GPT, Claude Opus, Claude Fable, …) before repacking. The architecture accounts for it now; nothing is built yet. See [AI translation](#ai-translation-planned). |
+
+## Workflow
+
+```
+game folder ──unpack──▶ raw/ ──parse──▶ store/ ──export──▶ translation/*.json
+                                          ▲                       │
+                                          │            translate (AI fills empty lines)
+                                          │                       │
+                                          │            review (translators edit)
+                                          │                       │
+                                          └────────import─────────┘
+store/ + raw/ ──repack──▶ build/patchN.xp3 ──install──▶ game folder
+```
+
+The **store** is the tool's own copy of every text line, including everything needed to put text back
+into the script (positions, original tags). The **translation** files are kept clean for translators.
+This split means translations survive unpacking again (for example after a game update), and lets new
+export formats or the AI step plug in without touching engine code.
+
+`translate` works on the same translation files that translators edit, so AI output and human edits
+live in one place and go through the same `import` and `validate` checks.
+
+## CLI commands
+
+You choose the game folder once. `vnt init` creates a project for it in the tool's `projects/` folder and
+makes it the **active project**. Every other command works on the active project, so no paths are needed.
+Everything is extracted, translated and repacked inside the project folder. The game folder isn't touched
+until `vnt install`.
+
+```powershell
+vnt init "D:\Games\SomeVN"     # creates projects\SomeVN and makes it active
+vnt inspect
+vnt unpack
+vnt export
+vnt translate                  # phase 7, or edit translation\*.json by hand
+vnt import
+vnt repack
+vnt install
+```
+
+### Project commands
+
+| Command | What it does |
+|---|---|
+| `vnt init <game_dir> [--name NAME]` | Detects the engine, creates `projects/<name>/` and makes it active. The name defaults to the game folder's name. Running it again for the same game folder reactivates the existing project instead of creating a second one. |
+| `vnt projects` | Lists all projects and marks the active one |
+| `vnt use <name>` | Switches the active project |
+| `vnt open` | Opens the active project's folder in Explorer |
+| `vnt config game <path>` | Updates the game folder if the game moved |
+| `vnt config workspace <path>` | Changes where projects are stored |
+
+Any command also accepts `--project <name>` to run once on another project without switching.
+Every command starts by printing which project it is working on, so it's always clear what will change.
+
+### Pipeline commands
+
+| Command | What it does |
+|---|---|
+| `vnt inspect` | Checks the game: archives, signs of encryption, script types, text encodings |
+| `vnt unpack [--from-folder DIR] [--all]` | Extracts script files from the game's archives into `raw/` and parses them into `store/`. `--all` extracts every file, not just scripts. `--from-folder` takes files extracted by another tool instead. |
+| `vnt export` | Writes translator files to `translation/`, keeping existing translations |
+| `vnt translate` *(phase 7)* | Fills empty translations using an AI model. `--estimate` shows the expected cost first; `--batch` uses the provider's cheaper asynchronous batch API |
+| `vnt import` | Reads translations back into `store/` and checks them |
+| `vnt status` | Translation progress per file |
+| `vnt validate` | Missing or broken placeholders, untranslated lines, lines too long |
+| `vnt repack` | Puts translations into the scripts and builds `build/patchN.xp3` |
+| `vnt install` / `vnt uninstall` | Copies the patch (and `version.dll` if needed) into the game folder with a backup, or removes it |
+
+## Architecture
+
+### Solution layout
+
+```
+vn-translator/
+  VnTranslator.slnx
+  global.json                    pins the .NET 10 SDK and the MSTest version
+  Directory.Build.props          shared settings (net10.0, nullable, warnings as errors, output to artifacts/)
+  docs/                          PLAN.md, TEST-GAME.md
+  src/
+    Vnt.Core/                    knows nothing about KiriKiri
+      Models/                    TextUnit, ScriptDocument
+      Engines/                   IEngine, IArchiveFormat, IScriptFormat, EngineRegistry
+      Project/                   workspace, settings, active project, project.json
+      Exchange/                  translation JSON files, names.json
+      Text/                      placeholders, word wrap, validation
+      Json/                      compile-time generated JSON code
+    Vnt.KiriKiri/
+      KiriKiriEngine.cs          detection + wiring
+      Xp3/                       Xp3Reader, Xp3Writer, Adler32
+        Crypt/                   later: per-game decryption classes
+      Text/                      encoding detection (BOM / Shift-JIS), Descrambler
+      Kag/                       KagLexer, KagExtractor, KagInjector, KagProfile
+      Psb/                       PsbReader, PsbWriter, PsbValue, Mdf
+      Scn/                       ScnExtractor, ScnInjector
+      Profiles/                  default.json (embedded in the exe)
+    Vnt.Translation/             phase 7; knows nothing about game engines
+      ITranslationProvider.cs
+      PromptBuilder.cs           fixed instructions first, lines last
+      Batcher.cs                 groups lines by scene
+      Providers/                 Anthropic (Claude models), OpenAI (GPT and compatible endpoints)
+    Vnt.Cli/
+      Program.cs                 entry point, Ctrl+C handling
+      CliApp.cs                  parses, shows help or runs a command
+      HelpWriter.cs
+      ExitCodes.cs
+      Parsing/                   our own argument parser (ArgParser, command/option specs, results)
+      Commands/                  command catalog; one class per command as they get built
+  tests/
+    Vnt.Cli.Tests/
+    Vnt.Core.Tests/
+    Vnt.KiriKiri.Tests/
+      Fixtures/                  small handmade .ks, .xp3 and .scn files
+```
+
+### Engine interfaces
+
+```csharp
+public interface IEngine
+{
+    string Id { get; }                         // "kirikiri"
+    double Detect(string gameDir);             // confidence 0..1
+    IArchiveFormat Archive { get; }
+    IReadOnlyList<IScriptFormat> Scripts { get; }
+}
+
+public interface IArchiveFormat
+{
+    bool CanOpen(string path);
+    IReadOnlyList<ArchiveEntry> List(string path);
+    void Extract(string path, string outDir, Func<string, bool> select);
+    void Build(IReadOnlyDictionary<string, string> files, string outPath);
+}
+
+public interface IScriptFormat
+{
+    bool CanHandle(string relativePath, ReadOnlySpan<byte> data);
+    ScriptDocument Extract(string relativePath, byte[] data, GameProfile profile);
+    byte[] Inject(string relativePath, byte[] data,
+                  IReadOnlyDictionary<string, string> translations, GameProfile profile);
+}
+```
+
+Engines are registered in a static list in `EngineRegistry`. Adding an engine means adding a project and
+one line there. There is no reflection-based plugin loading, which keeps trimmed single-file builds safe.
+
+### Text units
+
+Each translatable line is a `TextUnit`:
+
+| Field | Meaning |
+|---|---|
+| `Id` | Stable ID, e.g. `ch01.ks#0042` |
+| `Kind` | Dialogue, Name, Choice, Title, System |
+| `Speaker` | Speaker name, if any |
+| `Source` | Original Japanese, with inline tags turned into `{placeholders}` |
+| `Translation` | English text, empty until translated |
+| `Status` | `untranslated`, `machine` (AI wrote it), `reviewed` (a human checked it), `refused` / `failed` (AI couldn't translate it) |
+| `Origin` | For AI lines: provider, model, date |
+| `Context` | Label, line number, position in the script (lets the AI step send whole scenes) |
+| `SourceHash` | Detects changed lines when unpacking again |
+| *(store only)* `Location` | Data needed to put the text back |
+
+What a translator sees:
+
+```json
+{ "id": "ch01.ks#0042", "speaker": "春香",
+  "source": "おはよう！今日も{emb:f.name}と一緒だね。",
+  "translation": "", "status": "untranslated",
+  "context": { "label": "*morning", "line": 118 } }
+```
+
+Speaker names are translated once, in `names.json`. Each translation file starts with a `formatVersion`,
+so the format can grow without breaking older files. `Status` and `Origin` exist from phase 1, so adding
+the AI step later needs no file migration.
+
+### Tool folder and projects
+
+```
+VN Translator/               wherever you unzip vnt.exe
+  vnt.exe
+  vnt.settings.json          workspace location, active project
+  projects/                  the workspace (location can be changed)
+    SomeVN/                  one folder per game
+      project.json           engine, game folder path, game profile (speaker patterns, wrap width…)
+      raw/                   extracted files, never modified
+      store/                 the tool's own data, one file per script
+      translation/           what translators edit: one JSON per script + names.json
+      glossary.json          fixed translations for terms (places, items, honorific rules); used by the AI step and validate
+      style.md               translation instructions for the AI (tone, honorifics, speech styles per character)
+      cache/                 saved AI responses, so re-runs don't pay twice
+      build/                 patched scripts + patch archive
+      backup/                game files replaced by install, put back by uninstall
+```
+
+- The tool folder is found with `AppContext.BaseDirectory`, which points at `vnt.exe`'s folder in single-file builds.
+- If that folder isn't writable (for example under Program Files), settings fall back to `%APPDATA%\vnt\`,
+  and `vnt` asks for a workspace location with `vnt config workspace`.
+- Everything for one game stays in one folder, so a project can be zipped, backed up or moved.
+- API keys never go in the tool folder or a project folder (see [AI translation](#ai-translation-planned)),
+  so both can be shared safely.
+
+## KiriKiri support
+
+### XP3 archives
+
+- **Reader:** both header versions (with and without the extra header used by newer KiriKiri 2 builds),
+  raw or zlib-compressed index, `File` / `info` / `segm` / `adlr` chunks, files split into segments,
+  each segment optionally zlib-compressed. Adler-32 is checked when it isn't zero. Unknown chunk types are skipped.
+- **Writer:** Xp3Pack's format. Each file is zlib-compressed, the index is uncompressed, and every Adler-32
+  is 0. The zero checksum tells `version.dll` to skip the game's decryption for those files.
+  The patch is named `patchN.xp3` using the next unused number.
+- **Encrypted archives:** `inspect` reports the signs (checksum mismatches, zlib failures, unreadable text,
+  hashed file names). Extraction then goes through `--from-folder`, using files from GARbro or KrkrExtract,
+  or the `version.dll` dump mode (`extract-unencrypted.txt`).
+
+### Unsupported encryption (later)
+
+`version.dll` doesn't unpack games; it only makes them load our patch (apart from its dump mode).
+When a new game's archives can't be read, try these in order:
+
+1. **GARbro.** It already supports many games' encryption.
+2. **Dump the files while the game runs.** The game has to decrypt its own files to play them, so a tool
+   that hooks the running game gets them already decrypted, whatever the encryption: KrkrExtract, KrkrDump,
+   or `version.dll`'s `extract-unencrypted.txt` mode (which only saves files as the game reads them).
+   The output goes into `vnt unpack --from-folder`.
+3. **Reverse-engineer it.** The decryption code is in the game's .exe or a `.tpm` plugin. Find it with a
+   debugger or disassembler (x64dbg, Ghidra) and rewrite it as a decryption class in `Xp3/Crypt/`.
+   The XP3 reader gets a slot for per-game decryption, chosen by the game profile, so each new scheme
+   is a single new class. KiriKiri schemes are usually XOR-style, so the same code can encrypt too.
+
+If `version.dll` also can't make the game load our patch:
+
+- encrypt the patch with the scheme from step 3 (then no DLL is needed), or
+- write our own hook (see "Later" in [Phases](#phases)).
+
+Steps 1 and 2 already work with the plan as it stands (`--from-folder`, phase 2). Step 3, the decryption
+slot and patch encryption are later work.
+
+### Text files
+
+- **Encodings:** UTF-16LE with BOM, UTF-8 with BOM, otherwise Shift-JIS (code page 932).
+- **Scrambled files:** signatures `FE FE 00 FF FE`, `FE FE 01 FF FE` (bit transforms) and `FE FE 02 FF FE`
+  (zlib-compressed). The game reads plain text back, so nothing needs re-scrambling.
+- **Output** is always UTF-16LE with BOM, so any English character works.
+
+### `.ks` scripts (KAG)
+
+- **Lexer:** labels (`*label|title`, where the title is a save-slot name), `;` comments, `@commands`,
+  `[tags]`, plain text. `iscript`/`endscript` and `macro`/`endmacro` blocks are skipped.
+- **Messages:** text is grouped into messages that end at a click-wait tag (`[p]`, `[l]`; configurable).
+- **Game profile** (JSON, per game) defines speakers, choices and allowed inline tags. The default profile
+  starts from VNTextPatch's rules:
+  - name commands: `nm`, `set_title`, `speaker`, `talk`, `cn`, `name`, `名前`
+  - `#name` lines, `【name】` tags, `[ns]…[nse]` blocks
+  - choice commands: `sel01`–`sel04`, `AddSelect`
+- **Inline tags** become `{placeholders}`, and `validate` checks the translation keeps them.
+  Japanese manual line breaks (`[r]`) are removed and regenerated by word wrap. Ruby (furigana) is dropped
+  for English.
+- **Reinsertion** splices text back by position, so everything else stays exactly as it was.
+  Literal `[` becomes `[[`, and lines that would start with `@`, `*` or `;` are protected.
+
+### `.scn` scenarios (PSB)
+
+- **Compressed wrapper:** `mdf\0` + uncompressed size + zlib data.
+- **PSB reader/writer:** header, name table, string table, typed value tree, resource chunks.
+  Writing keeps every resource and setting from the original.
+- **Scenario layout** (per scn-tool): `scenes[{title, texts[], selects[{text}]}]`, with two text layouts:
+  `[name, display_name, text, …]` and `[name, [[display_name, text, …], …]]`.
+- **Formatting codes** inside text become placeholders: `%f…;`, `%b`, `%i`, `\n`, `[ruby]`, `#color;`,
+  `$eval;`, `&image;` and others (list from VNTextPatch). Line breaks are `\n`.
+
+### Word wrap
+
+- Fixed-width: maximum characters per line, set in the game profile.
+- Proportional: character widths read straight from the game's font file (`cmap` and `hmtx` tables of a
+  TTF/OTF), parsed by our own code.
+
+Word wrap runs at `repack`, so both humans and the AI write plain sentences without line breaks.
+
+## AI translation (planned)
+
+Built in phase 7. Only the parts listed under "Prepared now" are built earlier.
+
+### Prepared now (phases 1–6)
+
+- `Status` and `Origin` on every text unit, and `formatVersion` in translation files.
+- Units keep their label and order, so lines can be grouped by scene.
+- `glossary.json` and `style.md` have a place in the project folder.
+- CLI commands are `async` from the start, so network calls fit in later.
+- `validate` already checks placeholders, so AI output gets the same checks as human output.
+
+### Providers
+
+- `ITranslationProvider` in a separate `Vnt.Translation` project:
+  `Task<BatchResult> TranslateAsync(TranslationBatch batch, CancellationToken ct)`.
+- Providers: **Anthropic** (Claude models) and **OpenAI** (GPT, plus any OpenAI-compatible endpoint, such as a local model).
+- The provider and model are plain strings in `project.json` (for example `claude-opus-5-5`,
+  `claude-fable-5-2`), so a new model needs no code change.
+- Provider-specific settings (effort level, output limits) go in a free-form options section, because
+  parameters differ between providers and change over time. For example, newer Claude models reject `temperature`.
+- Each line comes back as **translated**, **refused** or **failed (with a reason)**.
+
+### Prompts and context
+
+- **Fixed part first:** instructions, `style.md`, character names, glossary. It's serialized identically
+  in every request so the providers' prompt caching applies, which matters across thousands of requests.
+- **Changing part last:** the batch of lines, plus a few lines before it (source and existing translation)
+  for continuity.
+- Batches follow scene boundaries, so the model sees whole conversations rather than isolated lines.
+- The prompt explains `{placeholders}` and requires keeping them.
+
+### Output and checks
+
+- The model returns structured JSON (`[{id, translation}]`) using the providers' JSON-schema output modes.
+- Every batch is checked: each ID exactly once, placeholders intact, nothing empty. A batch that fails is
+  retried in smaller pieces; lines that still fail are marked `failed`.
+- The AI only fills `untranslated`, `failed` and `refused` lines. It never overwrites `reviewed` lines
+  unless asked to (`--retranslate`).
+- `import` marks a `machine` line as `reviewed` when a translator has changed its text.
+
+### Cost, speed and interruptions
+
+- Results are written after every batch, so stopping the run (Ctrl+C) loses at most one batch.
+- `cache/` keeps raw responses keyed by model, prompt and batch, so re-runs don't pay twice.
+- Identical source lines can be translated once and reused (optional, since some short lines depend on context).
+- `--estimate` counts tokens and shows the expected cost before anything is sent.
+- `--batch` uses the providers' asynchronous batch APIs. They cost about half and suit whole-game runs.
+  Results come back in any order and are matched by ID.
+- Rate limits: retry with backoff, honoring the provider's retry-after delay.
+
+### Refusals
+
+Visual novel scripts can contain mature content, and models may decline some requests. For example,
+Claude models return a "refusal" stop reason. Those lines are marked `refused`, the run continues, and
+`status` lists them for a human or another model. Claude's server-side fallback option, which retries
+a refused request on another model, is worth enabling.
+
+### API keys
+
+Read from environment variables (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`) or `%APPDATA%\vnt\keys.json`.
+They are never stored in the tool folder or `project.json`, so sharing either never leaks a key.
+
+### Open decision for phase 7: HTTP code or official SDKs
+
+Under the standard-library-only rule, providers call the HTTP APIs with `HttpClient` and System.Text.Json,
+and we write retries, streaming, error handling and batch polling ourselves. The alternative is to allow
+the official Anthropic and OpenAI .NET SDKs inside `Vnt.Translation` only. They follow API changes
+(which happen often) and handle retries and streaming for us. The rest of the program would stay
+package-free. Decide when phase 7 starts.
+
+## Phases
+
+| # | Phase | Done when |
+|---|---|---|
+| 0 | **Scaffolding:** .NET 10 solution, our own argument parser, MSTest, single-file publish, git, this plan | `vnt.exe --help` runs on a PC without .NET |
+| 1 | **Core:** data models (including `Status` / `Origin`), engine interfaces and registry, workspace and active project (`init`, `projects`, `use`, `open`, `config`), `project.json`, JSON export/import, async commands, a fake test engine | The full pipeline runs end to end on the fake engine, with no paths typed after `init` |
+| 2 | **XP3 + checking your game:** reader, writer, descrambler, encoding detection, `inspect`, `unpack --from-folder` | We know whether your game is encrypted and whether it uses `.ks` or `.scn`, **and** it loads our patch with `version.dll` |
+| 3 | **`.ks` scripts:** lexer, message grouping, default profile, extraction and reinsertion | Every script parses, and putting back untranslated text gives identical files |
+| 4 | **Repack + install:** `repack`, `install`, `uninstall` with backups | A test line shows up in the running game |
+| 5 | **`.scn` scenarios:** PSB reader/writer, compressed wrapper, extraction and reinsertion | Reading then writing every `.scn` gives identical files, and a test line shows up in the game |
+| 6 | **Polish:** `status`, `validate`, `names.json`, `glossary.json`, word wrap, merging when unpacking again, docs | Usable for a real translation |
+| 7 | **AI translation:** `Vnt.Translation`, Anthropic and OpenAI providers, scene batching, checks, cache, `--estimate`, `--batch` | `vnt translate` fills a test script with both a Claude and a GPT model, placeholders survive, a re-run skips finished lines, and refusals are reported |
+| Later | Per-game decryption and patch encryption ([Unsupported encryption](#unsupported-encryption-later)), our own `version.dll` replacement, CSV/PO export, strings inside `.tjs` files, other engines | |
+
+Phase 5 swaps with phase 3 if `inspect` shows the game only uses `.scn` files.
+
+## Risks
+
+1. **Extracting from encrypted archives.** Many commercial games use per-game encryption. Fallback: files
+   extracted by GARbro / KrkrExtract, or the `version.dll` dump mode; reverse-engineering the scheme
+   later (see [Unsupported encryption](#unsupported-encryption-later)).
+2. **Hashed file names** in newer XP3 archives. Same fallback.
+3. **`version.dll` may not work for some games** (the "psb" storage type, unusual launchers). Checked in phase 2.
+4. **Game-specific macros** for speakers and choices. Handled by game profiles instead of code changes.
+5. **PSB writer fidelity.** The biggest technical risk in `.scn` support; the identical-file round trip test
+   is the safety net.
+6. **`.scn` text is matched by position,** so translations stay one-to-one with the original lines.
+7. **English layout:** wrap width, fonts, choice and name boxes too small for English. Fonts may need a
+   small game-script patch later.
+8. **AI consistency** (names, tone, recurring terms). Handled by `names.json`, `glossary.json`, `style.md`,
+   scene-sized batches and the `reviewed` status.
+9. **AI cost on large games.** Handled by `--estimate`, prompt caching, the response cache, batch APIs and
+   reusing identical lines.
+10. **AI refusals on mature content.** Lines are marked and listed instead of stopping the run.
+11. **AI API changes.** Models and parameters live in config, and provider code is kept in one project.
+
+## Build and distribution
+
+- Publish: `dotnet publish src/Vnt.Cli -c Release -r win-x64` with `SelfContained`, `PublishSingleFile`,
+  `PublishTrimmed` and `EnableCompressionInSingleFile` set in the project file. They only apply when a
+  runtime is given, so normal builds stay fast.
+- Output: `artifacts/publish/Vnt.Cli/release_win-x64/vnt.exe`, about 11 MB as of phase 0.
+- JSON code is generated at compile time (`JsonSerializerContext`), because reflection-based JSON is
+  disabled in trimmed builds.
+- A native (AOT) build can come later for a smaller, faster exe. It needs the Visual Studio C++ build tools.
+
+## Development setup
+
+```powershell
+winget install Microsoft.DotNet.SDK.10
+```
+
+Then, from the repository root: `dotnet build`, `dotnet test`, and
+`dotnet run --project src/Vnt.Cli -- --help`. Tests run on Microsoft.Testing.Platform (set in `global.json`).
+
+## References
+
+Documentation only. No code from these projects is linked into ours.
+
+| Project | Language | License | Used for |
+|---|---|---|---|
+| [KirikiriTools](https://github.com/arcusmaximus/KirikiriTools) | C# / C++ | MIT | Xp3Pack format, descrambler, `version.dll` (used as-is by `install`) |
+| [VNTranslationTools (VNTextPatch)](https://github.com/arcusmaximus/VNTranslationTools) | C# | MIT | `.ks` rules, `.scn` formatting codes, word wrap ideas |
+| [GARbro](https://github.com/morkt/GARbro) | C# | MIT | XP3 reading, encryption schemes |
+| [scn-tool](https://github.com/storycraft/scn-tool) | Rust | MIT | `.scn` scenario layout |
+| [emote-psb-rs](https://github.com/storycraft/emote-psb-rs) | Rust | MIT | PSB / MDF format |
+| [xp3-rs](https://github.com/storycraft/xp3-rs) | Rust | Apache-2.0 | XP3 format |
+| [FreeMote](https://github.com/UlyssesWu/FreeMote) | C# | CC BY-NC-SA 4.0 | Reading only to understand PSB. **Do not copy code.** |
