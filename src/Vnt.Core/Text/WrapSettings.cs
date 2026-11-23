@@ -42,6 +42,12 @@ public sealed record WrapSettings
     /// </summary>
     public int MinScale { get; init; } = 100;
 
+    /// <summary>
+    /// True once the width was checked in the game: <c>vnt config wrap-width</c> sets it. Null for settings that
+    /// were only detected, which <c>vnt translate</c> warns about, since the length budget depends on them.
+    /// </summary>
+    public bool? Calibrated { get; init; }
+
     /// <summary>Which kinds of lines are wrapped. Choices and names are usually short and left alone.</summary>
     public IReadOnlyList<TextKind> Kinds { get; init; } = [TextKind.Dialogue];
 

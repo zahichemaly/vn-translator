@@ -12,8 +12,16 @@ public sealed record OptionSpec(string Name, string Description, string? ValueNa
         (ShortName is { } shortName ? $"-{shortName}, " : "") + $"--{Name}" + (TakesValue ? $" <{ValueName}>" : "");
 }
 
-/// <summary>A required positional argument such as <c>&lt;game_dir&gt;</c>.</summary>
-public sealed record ArgumentSpec(string Name, string Description);
+/// <summary>A positional argument such as <c>&lt;game_dir&gt;</c>.</summary>
+/// <param name="Repeats">
+/// Optional and may be given any number of times. Only the last argument can repeat; its values are in
+/// <see cref="Invocation.RepeatedArguments"/>.
+/// </param>
+public sealed record ArgumentSpec(string Name, string Description, bool Repeats = false)
+{
+    /// <summary>How the argument is shown in help, e.g. <c>&lt;game_dir&gt;</c> or <c>[&lt;value&gt;...]</c>.</summary>
+    public string Usage => Repeats ? $"[<{Name}>...]" : $"<{Name}>";
+}
 
 /// <summary>Everything the parser and the help text need to know about one command.</summary>
 public sealed record CommandSpec(
@@ -25,5 +33,8 @@ public sealed record CommandSpec(
     string? Details = null)
 {
     /// <summary>The command and its arguments, e.g. <c>init &lt;game_dir&gt;</c>.</summary>
-    public string Signature => string.Concat(Arguments.Select(a => $" <{a.Name}>").Prepend(Name));
+    public string Signature => string.Concat(Arguments.Select(a => " " + a.Usage).Prepend(Name));
+
+    /// <summary>The arguments that must be given.</summary>
+    public int RequiredArgumentCount => Arguments.Count(a => !a.Repeats);
 }

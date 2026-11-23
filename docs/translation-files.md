@@ -39,7 +39,7 @@ The lines of `scenario/ch01.ks` are in `translation/scenario/ch01.ks.json`:
 | `speaker` | Who says the line, as the game shows it | No: translate names in `names.json` |
 | `source` | The Japanese | No |
 | `translation` | Your English | **Yes** |
-| `status` | `untranslated`, `reviewed` or `machine` | No: `import` sets it |
+| `status` | `untranslated`, `reviewed`, `machine` (written by AI), or `refused` and `failed` (AI couldn't) | No: `import` sets it |
 | `context` | Where the line is in the script | No |
 
 Lines appear in the order the game shows them.
@@ -55,6 +55,8 @@ Lines appear in the order the game shows them.
 - **Readings (ruby):** the Japanese may show a reading before a word, like `[よ]読む`. English doesn't need it;
   just translate the word.
 - **Leave it empty** to keep a line in Japanese. Untranslated lines stay exactly as they were in the game.
+- **AI translations** from [vnt translate](commands/translate.md) have the status `machine` and an `origin` that
+  names the model. Edit them like any other line; `import` then marks them `reviewed`.
 - **Quotes and backslashes:** they're JSON, so write `\"` for a double quote and `\\` for a backslash. Most
   editors with JSON support handle this for you.
 

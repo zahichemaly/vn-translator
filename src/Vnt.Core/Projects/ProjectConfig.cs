@@ -25,6 +25,12 @@ public sealed record ProjectConfig : IVersionedFile
     /// <summary>How translations are broken into lines at repack. Filled in from the game at init when possible.</summary>
     public WrapSettings? Wrap { get; init; }
 
+    /// <summary>The AI model that <c>vnt translate</c> uses; null until one is chosen with <c>vnt config model</c>.</summary>
+    public TranslationSettings? Translation { get; init; }
+
+    /// <summary>The game's VNDB entry, such as <c>v17</c>, chosen with <c>vnt context</c>.</summary>
+    public string? VndbId { get; init; }
+
     /// <summary>Per-game settings read by the engine.</summary>
     public JsonObject? Profile { get; init; }
 }

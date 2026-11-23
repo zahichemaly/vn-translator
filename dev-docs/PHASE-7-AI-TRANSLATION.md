@@ -1,7 +1,10 @@
 # Phase 7 — AI translation (plan)
 
-**Status:** planned, no code yet. This expands the "AI translation (planned)" section of [PLAN.md](PLAN.md)
-with what phases 1–6 built and what the two test games showed.
+**Status:** milestones 7.1–7.5 built (2026-11-23), tested offline against the APIs' documented answers; not yet
+run against the live services. The real-game trial (7.6) is next; see [Built in 7.1](#built-in-71) and
+[Built in 7.2–7.5](#built-in-7275). This expands the
+"AI translation (planned)" section of [PLAN.md](PLAN.md) with what phases 1–6 built and what the test games
+showed.
 
 ## Goal
 
@@ -82,7 +85,12 @@ Both are adult titles, so refusals will happen.
 | Model list | **Fetched from the providers**, never kept in vnt. Only a small, dated price table is built in, since the APIs don't report prices |
 | Where API keys are kept | **`%LOCALAPPDATA%\vnt\keys.json`**, encrypted for your Windows account (see [API keys](#api-keys)) |
 | Honorifics in the golden prompt template | **Kept** as in the Japanese (`Haru-san`, `Onee-chan`). Change it in `prompt.md` per project |
-| Local test setup | Open: you'll name the server and model later |
+| Local test setup | **LM Studio** (`http://localhost:1234/v1`); the model is chosen at milestone 7.4 |
+| How far to build first (2026-11-23) | **Milestone 7.1,** then a review of the design before any real provider is added |
+| Something missing at `vnt translate` (2026-11-23) | **Guide in a terminal, hint when scripted:** it asks for a missing model or key on the spot and continues; with redirected input it stops with the command to run |
+| Word wrap never checked in the game (2026-11-23) | **Warn and continue.** `vnt config wrap-width` records that the width was checked (`wrap.calibrated`) |
+| Speaker names VNDB doesn't cover (2026-11-23) | **A separate step:** `vnt context fetch` fills only VNDB's names; `vnt translate --names` translates the rest for review before any lines |
+| Glossary (2026-11-23) | **Hand-written** `glossary.json` for Phase 7; automatic term finding comes with the later terminology role |
 
 ## Own HTTP code
 
@@ -133,7 +141,7 @@ With a local model:
 
 ```
 Number: 3
-Server URL [http://localhost:11434/v1]: http://localhost:1234/v1
+Server URL [http://localhost:1234/v1]:
 Models on the server:
   1. …
 Number: 1
@@ -169,7 +177,7 @@ Saved: … at http://localhost:1234/v1
 - **A missing key:** vnt asks for it right there, without echo, and saves it the same way `vnt config api-key`
   does.
 - **Local model:**
-  - **Server:** vnt suggests Ollama's address for the URL.
+  - **Server:** vnt suggests LM Studio's address for the URL (`http://localhost:1234/v1`), the server used for testing.
   - **Model:** you pick it from the server's list.
   - **Context size and check:** vnt asks for the context size, then sends one short test request (the same as
     `--check`).
@@ -232,7 +240,7 @@ translation/*.json ─▶ BatchPlanner ─▶ provider ─▶ ResponseChecker �
 ```csharp
 public interface ITranslationProvider
 {
-    string Name { get; }                                   // "anthropic", "openai-compatible"
+    string Id { get; }                                     // "anthropic", "openai", "local"
     ProviderCapabilities Capabilities { get; }             // structured output, token counting, batches, …
     Task<IReadOnlyList<ModelInfo>> ListModelsAsync(CancellationToken ct);           // the provider's own list
     Task<BatchResult> TranslateAsync(TranslationRequest request, CancellationToken ct);
@@ -298,8 +306,8 @@ With a local model:
 
 ```json
 "translation": {
-  "provider": "openai-compatible",
-  "baseUrl": "http://localhost:11434/v1",
+  "provider": "local",
+  "baseUrl": "http://localhost:1234/v1",
   "model": "my-local-model",
   "modelInfo": { "contextTokens": 16384, "checked": "2026-11-23" },
   "structuredOutput": "auto",
@@ -632,6 +640,115 @@ instructions and output format, run by vnt in a fixed order, so runs stay resuma
   - **VNDB:** `vnt context` on both test games.
   - **Translation:** the first scenario translated with the chosen model, repacked and checked in the game.
   - **Comparison:** the 50-line model comparison, including a local model.
+
+## Built in 7.1
+
+Milestone 7.1 is done: the whole flow runs on a fake provider in the tests. Anthropic, OpenAI and Local are listed
+by `vnt config model`, but say "isn't supported by this version of vnt yet" until 7.3 and 7.4.
+
+**What works:**
+- **`vnt config model`:** interactive (provider, a missing key asked for without echo, the model list newest first
+  with "Show all", the context size for local models), or direct for scripts (`anthropic|openai <id>`,
+  `local <url> <model>`). The choice, its limits and its price go into `project.json`.
+- **`vnt config api-key`:** saves a key (asked for, or piped), lists keys masked to the last 4 characters, and
+  `--remove` deletes one. Keys are DPAPI-encrypted in `%LOCALAPPDATA%\vnt\keys.json`; environment variables win.
+- **The golden prompt:** `vnt export` (or `translate`) creates `prompt.md` from the built-in template, or from
+  `prompt-template.md` in the tool folder. HTML comments in it are notes for the user and are never sent.
+- **`vnt translate`:**
+  - fills empty lines a scene at a time, with the earlier lines as context
+  - checks every answer (each line once, not empty, placeholders, the format's rules, the length) and retries
+  - splits refused requests to find the triggering lines
+  - saves after every request, resumes, caches answers, and stops at `maxCost`
+  - `--names`, `--scripts`, `--limit`, `--model`, `--retranslate`, `--include-reviewed`, `--no-cache`,
+    `--show-prompt`
+- **Guided setup:** in a terminal, a missing model or key is asked for on the spot; in a script, vnt stops with the
+  command to run.
+- **Warnings:** word wrap never checked in the game (`wrap.calibrated`, set by `vnt config wrap-width`), no game
+  context files, and speaker names without a translation.
+
+**Where it differs from the plan above:**
+- **Provider IDs** are `anthropic`, `openai` and `local`, matching `vnt config model local <url> <model>`.
+- **`TranslationSettings` lives in `Vnt.Core`,** in `ProjectConfig`, so commands that update `project.json` (such
+  as `install`) never drop the `translation` section.
+- **The interactive model choice is in `Vnt.Cli`** (`TranslationCommands`), so `Vnt.Translation` has no console
+  code. `Vnt.Translation` provides the registry, key store, price table, prompt, planner, checks, cache and runner.
+- **Retries skip the cache:** a retry carries notes about the last answer, and is always sent, since an identical
+  retry would otherwise get the same broken answer back from the cache.
+- **Format rules in the prompt** come from a new `IScriptFormat.TranslationRules` (the `.scn` format's "no `[`"
+  rule; `.ks` escapes everything itself).
+- **The ideographic space** that indents many scripts' lines is written as itself in the prompt's JSON, not as
+  `\u3000`.
+
+**Not in 7.1:** `--estimate`, `--check`, `--batch` and `--batch-status` (with the providers, 7.3–7.5),
+`reuseIdenticalLines`, and `vnt context` (7.2). Answers from a reasoning model's thinking are stripped, but the
+sizes requested for thinking will be tuned per provider.
+
+## Built in 7.2–7.5
+
+**7.2, VNDB context:** `vnt context search [<title>]` and `vnt context fetch <id> [--replace]`.
+- Writes `context/story.md`, `context/characters.md` (VNDB's markup removed, spoilers marked) and
+  `context/vndb.json`, and remembers the ID in `project.json` (`vndbId`).
+- Fills empty speaker names from the characters: the whole Japanese name, the family or given name, or an alias
+  (a Japanese alias gets the given name). A speaker matching characters with different romanizations is left
+  empty. Existing names are never changed.
+- In a terminal, `vnt translate` offers the search when there's no context (the guided setup's last step).
+- **Not done:** the title from the engine (KiriKiri's `AppConfig.tjs`); the search uses the game folder's name.
+
+**7.3, Anthropic:** `AnthropicProvider`, API version `2026-10-21`.
+- **Model list:** `GET /v1/models` with paging. Keeps display name, context window, max output, and capabilities
+  (structured output, effort levels, batch).
+- **Requests:** the instructions as a cached system block, JSON-schema output (`output_config.format`) unless the
+  model can't, and `effort` from the options (`output_config.effort`). Other options are passed as they are, with
+  no sampling parameters.
+- **Refusals:** `fallbacks: "default"` with the `server-side-fallback-2026-07-01` beta. A model that rejects it is
+  asked without it from then on. `"fallbacks": false` in the options turns it off.
+- **Errors:** 429 with `retry-after`, 5xx and 529 are retried. A 429 without `retry-after` is reported as a spend
+  limit. 401 and 404 say what to do.
+- **`--estimate`:** counts the instructions and 5 sample requests with the free token counter, and scales them to
+  the rest. Output comes from measured runs (`cache/usage.json`), or a ratio of the Japanese, ×1.5 for models that
+  think.
+
+**7.4, OpenAI and local servers:** `OpenAICompatibleProvider` (Chat Completions).
+- **OpenAI:** `max_completion_tokens`, and `response_format` with a strict JSON schema. The model list hides
+  embedding, speech and image models.
+- **Local servers:** `max_tokens`, and LM Studio's address as the suggestion. A server that rejects the schema is
+  asked without it from then on. Thinking text is skipped when reading. A server that isn't running gets a clear
+  message, and timeouts are 30 minutes.
+- **`--check`:** two fixed lines; reports the time, the model and whether the format and placeholders held.
+
+**7.5, batch mode:** `--batch` submits all requests (Anthropic Message Batches; OpenAI's JSONL upload plus a batch
+job) and saves the job in `cache/batches.json`. Running it again collects once ended:
+- answers are checked like any others
+- lines with problems, refusals or no answer go through a normal round
+- batch answers are counted at half price
+- `--batch-status` only reports progress
+
+**Found while testing:** the third game's `.ks` scripts label nearly every message, so one request per label meant
+2,245 requests for 2,251 lines. A label now starts a new request only when the current one is half full: 79
+requests.
+
+**Found in the live test with LM Studio** (Qwen3.6 35B, thinking off): a line came back as `"True."}, {`. The
+model had to escape the quotation marks of 「確かに」 inside its JSON answer (`\"True.\"`), lost track, and wrote
+part of the format into the text, which is still valid JSON. The fix removes the cause rather than detecting it:
+- **vnt adds the quotation marks:** a line that is one 「…」 or 『…』 quotation is sent without the brackets and
+  marked `"quoted": true`, and vnt wraps the English in the project's quotes (`quotes`: `straight`, `curly`,
+  `off`). Quotes the model adds anyway aren't doubled.
+- **A worked example** in the answer format shows a quotation mark written correctly inside `text`, for quotes
+  within a line. The brief template now says quotes inside speech are single quotes.
+
+**Also found in that test:** in one 45-line request, the model split a two-sentence line into two entries, then
+numbered its entries 1–45 to match the request, so every line after the split got the previous line's English and
+the last two were lost. Every number was there and none was empty, so the answer passed the checks. Two changes:
+- **A rule:** each numbered line gets exactly one entry, whatever it holds; never split or join lines.
+- **An anchor:** each entry copies the first few characters of its line's Japanese as `"jp"`, before the English.
+  Writing it makes the model look at the line it's about to translate. `LineAnchor` compares it loosely (letters
+  and digits only, readings and placeholders left out, the first two letters must agree). An entry that doesn't
+  fit is asked again, and so is the entry before the first one that slipped, since that's usually the split line
+  holding only part of its text. A model that leaves `jp` out isn't failed for it. Cost: a few output tokens a
+  line.
+
+**Not yet tried live:** Anthropic, OpenAI and LM Studio were tested against recorded answers only. The live check
+needs a key or a running server: `vnt translate --check`.
 
 ## Milestones
 

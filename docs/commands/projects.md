@@ -1,7 +1,7 @@
 ---
 title: projects, use, open
 parent: Commands
-nav_order: 10
+nav_order: 12
 ---
 
 # vnt projects, vnt use, vnt open

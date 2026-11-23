@@ -16,13 +16,15 @@ vnt init "D:\Games\SomeVN"
 ```
 
 ```
+Project name [SomeVN]:
 Created project 'SomeVN' (KiriKiri) in C:\Tools\vnt\projects\SomeVN
 Word wrap: 764 px with fonts/font8_24.tft at 24 px (pitch -2), up to 3 lines (detected from the game; check it with 'vnt repack --wrap-test').
 It's now the active project. Next: vnt unpack
 ```
 
 - **A project** is a folder that holds everything for one game: the extracted text, your translations and the
-  patch. It's created in the `projects` folder next to `vnt.exe`.
+  patch. It's created in the `projects` folder next to `vnt.exe`, under the name you give (press Enter to keep
+  the game folder's name).
 - **The active project:** every later command works on it, so you don't type paths again.
 - **Word wrap** is set up from the game's own settings. You check it in the game later (step 8).
 
@@ -92,7 +94,8 @@ Open the JSON files in any text editor and fill in each `"translation"`:
 - **Don't break lines** to fit the window. vnt does that when it builds the patch.
 - **Speaker names** are translated once, in `names.json`.
 
-More: [Translation files](translation-files.md).
+More: [Translation files](translation-files.md). To have an AI model fill the lines first, see
+[translate](commands/translate.md).
 
 ## 6. Read the translations back
 

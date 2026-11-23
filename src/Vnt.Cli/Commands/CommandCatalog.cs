@@ -11,7 +11,7 @@ public delegate Task<int> CommandHandler(Invocation invocation, CommandContext c
 /// <summary>A command's description together with the code that runs it.</summary>
 public sealed record CommandDefinition(CommandSpec Spec, CommandHandler Handler);
 
-/// <summary>Every <c>vnt</c> command. Commands that aren't built yet report that they aren't implemented.</summary>
+/// <summary>Every <c>vnt</c> command.</summary>
 public static class CommandCatalog
 {
     public const string ProjectGroup = "Project commands";
@@ -43,12 +43,21 @@ public static class CommandCatalog
             (invocation, context, ct) => ProjectCommands.OpenAsync(services, invocation, context, ct)),
         new(new CommandSpec(
                 "config", "Change a setting", ProjectGroup,
-                [new("setting", "'game', 'workspace', 'wrap', 'wrap-width' or 'wrap-min-scale'"), new("value", "The new value")], [],
-                "game <path>           The active project's game folder, if the game moved.\n" +
-                "workspace <path>      Where projects are stored.\n" +
-                "wrap auto|off         Detect word-wrap settings from the game again, or turn word wrap off.\n" +
-                "wrap-width <n>        The message window's text width, as measured with 'vnt repack --wrap-test'.\n" +
-                "wrap-min-scale <n>    The smallest size, in percent, for lines too long for the window (100 never shrinks)."),
+                [
+                    new("setting", "'game', 'workspace', 'wrap', 'wrap-width', 'wrap-min-scale', 'model' or 'api-key'"),
+                    new("value", "The new value", Repeats: true),
+                ],
+                [new("remove", "With api-key: delete the provider's saved key")],
+                "game <path>                   The active project's game folder, if the game moved.\n" +
+                "workspace <path>              Where projects are stored.\n" +
+                "wrap auto|off                 Detect word-wrap settings from the game again, or turn word wrap off.\n" +
+                "wrap-width <n>                The message window's text width, as measured with 'vnt repack --wrap-test'.\n" +
+                "wrap-min-scale <n>            The smallest size, in percent, for lines too long for the window (100 never shrinks).\n" +
+                "model                         Choose the AI model for 'vnt translate': the provider, then a model from its list.\n" +
+                "model anthropic|openai <id>   Set the model directly, for scripts.\n" +
+                "model local <url> <model>     A model on a local OpenAI-compatible server, such as LM Studio.\n" +
+                "api-key [<provider>]          Save a provider's API key (vnt asks for it; it's never typed on the command line).\n" +
+                "                              Without a provider, show which keys are set. Add --remove to delete one."),
             (invocation, context, ct) => ProjectCommands.ConfigAsync(services, invocation, context, ct)),
 
         // Pipeline commands
@@ -65,13 +74,39 @@ public static class CommandCatalog
         new(new CommandSpec(
                 "export", "Write translation files for translators", PipelineGroup, [], []),
             (invocation, context, ct) => PipelineCommands.ExportAsync(services, invocation, context, ct)),
-        NotImplemented(new CommandSpec(
-            "translate", "Fill empty translations using an AI model", PipelineGroup, [],
-            [
-                new("estimate", "Show the expected cost without translating"),
-                new("batch", "Use the provider's cheaper asynchronous batch API"),
-                new("retranslate", "Also replace lines a human has reviewed"),
-            ])),
+        new(new CommandSpec(
+                "context", "Get the game's story and characters from VNDB, for the AI model", PipelineGroup,
+                [
+                    new("action", "'search' or 'fetch'"),
+                    new("value", "With search: a title (default: the game folder's name). With fetch: the VNDB ID, such as v17", Repeats: true),
+                ],
+                [new("replace", "With fetch: replace context files you already have")],
+                "search [<title>]   Lists matching VNDB entries; in a terminal, choose one to fetch.\n" +
+                "fetch <id>         Writes context/story.md and context/characters.md, and fills speaker names in names.json\n" +
+                "                   from the characters' romanized names. Only the title or ID is sent to VNDB."),
+            (invocation, context, ct) => ContextCommands.RunAsync(services, invocation, context, ct)),
+        new(new CommandSpec(
+                "translate", "Fill empty translations using an AI model", PipelineGroup, [],
+                [
+                    new("names", "Translate the speaker names still empty in names.json, to review before any lines"),
+                    new("scripts", "Only these scripts (comma-separated; * and ? allowed), for trials", "pattern"),
+                    new("limit", "At most this many lines, for trials and comparisons", "lines"),
+                    new("model", "Use another model of the same provider for this run", "id"),
+                    new("retranslate", "Also redo lines an earlier run translated"),
+                    new("include-reviewed", "With --retranslate: also replace lines a person wrote or reviewed"),
+                    new("no-cache", "Ask the model again instead of reusing saved answers"),
+                    new("show-prompt", "Print the instructions and the first request, and send nothing"),
+                    new("batch", "Use the provider's batch API: about half the price, results within 24 hours. Run it again to collect"),
+                    new("batch-status", "Show how far the submitted batch is, without collecting it"),
+                    new("estimate", "Show the expected tokens and cost (or time, for a local model), without translating"),
+                    new("check", "Send one short request to test the provider, the model and the answer format"),
+                ],
+                "Fills the empty lines of the translation files, a scene at a time, with the model chosen with\n" +
+                "'vnt config model'. Translated lines get status \"machine\" until a person edits them. Lines a person\n" +
+                "wrote are never replaced unless asked. Results are saved after every request, so running it again\n" +
+                "resumes. The instructions sent are prompt.md, context/story.md and context/characters.md, names.json\n" +
+                "and glossary.json, plus vnt's own rules."),
+            (invocation, context, ct) => TranslationCommands.TranslateAsync(services, invocation, context, ct)),
         new(new CommandSpec(
                 "import", "Read translation files back and check them", PipelineGroup, [], []),
             (invocation, context, ct) => PipelineCommands.ImportAsync(services, invocation, context, ct)),
@@ -98,11 +133,4 @@ public static class CommandCatalog
                 "uninstall", "Remove the patch and restore the backed-up files", PipelineGroup, [], []),
             (invocation, context, ct) => PipelineCommands.UninstallAsync(services, invocation, context, ct)),
     ];
-
-    private static CommandDefinition NotImplemented(CommandSpec spec) =>
-        new(spec, (_, context, _) =>
-        {
-            context.Error.WriteLine($"'vnt {spec.Name}' isn't implemented yet.");
-            return Task.FromResult(ExitCodes.Error);
-        });
 }

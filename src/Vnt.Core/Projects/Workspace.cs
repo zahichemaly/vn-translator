@@ -6,7 +6,15 @@ namespace Vnt.Core.Projects;
 /// <param name="ToolDirectory">The folder containing vnt.exe.</param>
 /// <param name="AppDataDirectory">The user's roaming app data folder, used when the tool folder isn't writable.</param>
 /// <param name="DocumentsDirectory">The user's Documents folder, for projects when the tool folder isn't writable.</param>
-public sealed record VntPaths(string ToolDirectory, string AppDataDirectory, string DocumentsDirectory);
+/// <param name="LocalAppDataDirectory">
+/// The user's local (non-roaming) app data folder, where API keys are kept. Defaults to <paramref name="AppDataDirectory"/>.
+/// </param>
+public sealed record VntPaths(
+    string ToolDirectory, string AppDataDirectory, string DocumentsDirectory, string? LocalAppDataDirectory = null)
+{
+    /// <summary>Where saved API keys are kept: <c>%LOCALAPPDATA%\vnt</c>.</summary>
+    public string KeysDirectory => Path.Combine(LocalAppDataDirectory ?? AppDataDirectory, "vnt");
+}
 
 /// <summary>vnt.settings.json: where projects are stored and which one is active.</summary>
 public sealed record AppSettings

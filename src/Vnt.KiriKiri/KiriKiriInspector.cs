@@ -24,7 +24,8 @@ internal static partial class KiriKiriInspector
     {
         var sections = new List<InspectionSection>();
         var findings = new List<string>();
-        sections.Add(InspectGameFolder(gameDirectory, findings));
+        (InspectionSection folder, string? engineVersion) = InspectGameFolder(gameDirectory, findings);
+        sections.Add(folder);
 
         var readers = new List<Xp3Reader>();
         try
@@ -115,17 +116,23 @@ internal static partial class KiriKiriInspector
         }
 
         findings.Add($"Our patch will be named {ownPatchFileName ?? engine.ChoosePatchFileName(gameDirectory)}.");
-        return new InspectionReport(sections, findings);
+        return new InspectionReport(sections, findings, engineVersion);
     }
 
-    private static InspectionSection InspectGameFolder(string gameDirectory, List<string> findings)
+    /// <summary>
+    /// The game folder's executables and plugins, and the engine as the first KiriKiri executable names it, such as
+    /// "KiriKiri Z (krkr.exe)"; null when no executable is recognized.
+    /// </summary>
+    private static (InspectionSection Section, string? Engine) InspectGameFolder(string gameDirectory, List<string> findings)
     {
         var rows = new List<InspectionRow>();
+        string? engine = null;
         foreach (string exe in Directory.EnumerateFiles(gameDirectory, "*.exe").Order(StringComparer.OrdinalIgnoreCase))
         {
             if (DetectCoreVersion(exe) is { } version)
             {
                 rows.Add(new InspectionRow("Executable", $"{Path.GetFileName(exe)} ({version})"));
+                engine ??= $"{version} ({Path.GetFileName(exe)})";
             }
         }
 
@@ -149,7 +156,7 @@ internal static partial class KiriKiriInspector
                 "if the game ignores our patch, KirikiriTools' version.dll can make it load.");
         }
 
-        return new InspectionSection("Game folder", rows);
+        return (new InspectionSection("Game folder", rows), engine);
     }
 
     private static string? DetectCoreVersion(string exe)

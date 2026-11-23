@@ -121,23 +121,25 @@ public sealed class ArgParser
             return new HelpRequest(null);
         }
 
-        if (positionals.Count < command.Arguments.Count)
+        int required = command.RequiredArgumentCount;
+        if (positionals.Count < required)
         {
             return new ParseError($"Missing <{command.Arguments[positionals.Count].Name}>.", command);
         }
 
-        if (positionals.Count > command.Arguments.Count)
+        bool repeats = command.Arguments.Count > required;
+        if (!repeats && positionals.Count > required)
         {
-            return new ParseError($"Unexpected argument '{positionals[command.Arguments.Count]}'.", command);
+            return new ParseError($"Unexpected argument '{positionals[required]}'.", command);
         }
 
         var arguments = new Dictionary<string, string>(StringComparer.Ordinal);
-        for (int i = 0; i < command.Arguments.Count; i++)
+        for (int i = 0; i < required; i++)
         {
             arguments[command.Arguments[i].Name] = positionals[i];
         }
 
-        return new Invocation(command, arguments, options);
+        return new Invocation(command, arguments, options) { RepeatedArguments = positionals.Skip(required).ToList() };
     }
 
     private ParseResult ParseHelpCommand(IReadOnlyList<string> args, int start)

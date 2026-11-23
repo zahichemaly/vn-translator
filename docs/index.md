@@ -19,7 +19,9 @@ own files are never modified: the patch is a separate file that `vnt install` ad
 - **Encrypted games:** supported with files extracted by another tool (see [Encrypted games](encrypted-games.md)).
 - **Word wrap:** English lines are broken to fit the game's message window, and lines too long for it are drawn
   smaller.
-- **Not yet:** menu and UI text in `.tjs` files, and AI translation (`vnt translate` is planned).
+- **AI translation:** `vnt translate` fills empty lines with Claude, GPT or a model on your own machine, guided by
+  a translation brief you edit and the game's story and characters from VNDB.
+- **Not yet:** menu and UI text in `.tjs` files.
 
 ## What you need
 

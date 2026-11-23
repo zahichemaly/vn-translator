@@ -31,6 +31,9 @@ SomeVN\
   project.json               the project's settings
   translation\               the files you translate, plus names.json
   glossary.json              optional: terms to translate the same way every time
+  prompt.md                  the translation brief for vnt translate
+  context\                    story.md and characters.md (from VNDB or by hand), and VNDB's answer
+  cache\                      saved AI answers, a waiting batch, and measured usage for estimates
   raw\                       the scripts extracted from the game, never changed
   store\                     vnt's own copy of every line and the imported translations
   build\                     the patched scripts and the patch archive
@@ -39,8 +42,11 @@ SomeVN\
   keys\                      encrypted games only: how to encrypt the patch
 ```
 
-- **Yours to edit:** `translation\` and `glossary.json` (see [Translation files](translation-files.md)), and the
-  `wrap` section of `project.json` (see [Word wrap](word-wrap.md#the-settings)).
+- **Yours to edit:** `translation\` and `glossary.json` (see [Translation files](translation-files.md)),
+  `prompt.md` and `context\` (see [translate](commands/translate.md#the-translation-brief-promptmd)), and the
+  `wrap` and `translation` sections of `project.json` (see [Word wrap](word-wrap.md#the-settings) and
+  [config](commands/config.md#settings-without-a-command)).
+- **API keys are never here:** they're kept in `%LOCALAPPDATA%\vnt`, so a project folder can be shared.
 - **Managed by vnt:** everything else. `raw\` and `store\` are rebuilt by `vnt unpack`, `build\` by
   `vnt repack`.
 - **Backups:** the whole project is one folder. Zip it to back it up or move it to another computer; if the game

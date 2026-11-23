@@ -280,6 +280,7 @@ public sealed class PipelineEndToEndTests
         CliResult inspect = await cli.RunOkAsync("inspect");
 
         AssertMentions(inspect.Out, "Game: ");
+        AssertMentions(inspect.Out, "Engine: Fake (recognized from the game's files; its version isn't shown in them)");
         AssertMentions(inspect.Out, "Archives (load order):");
         AssertMentions(inspect.Out, "  data.fakearc ");
         AssertMentions(inspect.Out, "Findings:");

@@ -17,8 +17,13 @@ public sealed class KsScriptFormatTests
     /// <summary>
     /// A scenario in the style of the third test game (dev-docs/TEST-GAME3.md), with the other KAG constructs vnt
     /// must handle: speakers, multi-line messages, inline tags, ruby, script and macro blocks, escapes, labels.
-    /// </summary>
-    private const string Scenario = """
+    /// <remarks>
+    /// Its line breaks are made "\n" explicitly: a raw string takes the source file's line endings, and Git may check
+    /// this file out with "\r\n" (core.autocrlf).
+    /// </remarks>
+    private static readonly string Scenario = ScenarioText.ReplaceLineEndings("\n");
+
+    private const string ScenarioText = """
         ;a comment
         *start|Title
         [cs]

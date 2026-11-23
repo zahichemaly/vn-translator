@@ -163,6 +163,5 @@ Write `dev-docs/TEST-GAMEn.md` with the same sections as `dev-docs/TEST-GAME2.md
 - not checked yet
 
 Then:
-- **README:** link the new file from its documentation list.
 - **PLAN.md:** add a status bullet for the game.
 - **Commit:** only when the user asks.

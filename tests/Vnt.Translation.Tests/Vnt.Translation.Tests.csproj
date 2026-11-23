@@ -1,0 +1,10 @@
+<Project Sdk="MSTest.Sdk">
+  <!-- MSTest is a development-only dependency; it never ships in vnt.exe. Version: global.json. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Vnt.Translation\Vnt.Translation.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

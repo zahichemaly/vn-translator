@@ -9,9 +9,15 @@ the site in [docs/](docs/index.md). Plan and decisions: [dev-docs/PLAN.md](dev-d
 - **`src/Vnt.Core`:** engine-agnostic: models, the unpack/export/import/repack/install pipeline, storage, word wrap
   (`Text/`).
 - **`src/Vnt.KiriKiri`:** XP3 archives (`Xp3/`), PSB and `.scn` scenarios (`Psb/`, `Scn/`), KAG text decoding, fonts.
-- **`src/Vnt.Cli`:** the `vnt` commands.
+- **`src/Vnt.Translation`:** AI translation (phase 7), with no engine or console code:
+  - `Providers/`: Anthropic, OpenAI and local servers, over our own HTTP code (`Http/JsonHttp.cs`)
+  - `Context/`: VNDB
+  - API keys, the price table, the golden prompt, batching, answer checks, the cache, batch jobs and the runner
+- **`src/Vnt.Cli`:** the `vnt` commands. The interactive model choice is in `Commands/TranslationCommands.cs`.
 - **`tests/`:** MSTest projects. `tests/Shared/` is compiled into each of them. Fakes are in
-  `tests/Vnt.Cli.Tests/Fakes`.
+  `tests/Vnt.Cli.Tests/Fakes`. The fake AI provider (`tests/Vnt.Translation.Tests/FakeTranslationProvider.cs`) is
+  compiled into the CLI tests too, with `FakeHttpHandler` and `VndbFixtures`. Tests never reach a real AI
+  service or VNDB: provider tests answer with recorded responses in the shapes the APIs document.
 - **`docs/`:** the user documentation, published as a public GitHub Pages site (Just the Docs theme,
   `docs/_config.yml`). Everything in it is published, so nothing internal goes here.
   - **Pages:** `index.md`, `getting-started.md`, `commands.md` with one page per command in `commands/`, and the
@@ -76,6 +82,11 @@ the site in [docs/](docs/index.md). Plan and decisions: [dev-docs/PLAN.md](dev-d
   `python -I -X utf8 …`, because the console is cp932 and Japanese otherwise fails to print.
 - **Test expectations:** counts in real-game tests come from independent probes. When a number disagrees,
   re-measure with a second method before changing either side.
+- **Raw strings in tests take the file's line endings:** Git checks files out with CRLF here (`core.autocrlf`),
+  so a multi-line raw string compared with "\n" text must be normalized (`ReplaceLineEndings("\n")`).
+- **Output lines end in "\r\n":** `WriteLine` on Windows. Assert on one output line at a time.
+- **API keys in manual runs:** `vnt config api-key` writes to the real `%LOCALAPPDATA%\vnt\keys.json`. Use an
+  environment variable (`ANTHROPIC_API_KEY`) for a throwaway test instead.
 
 ## Skills
 

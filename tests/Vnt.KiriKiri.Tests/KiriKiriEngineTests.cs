@@ -1,4 +1,5 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Vnt.Core.Engines;
 using Vnt.Testing;
 
 namespace Vnt.KiriKiri.Tests;
@@ -17,6 +18,22 @@ public sealed class KiriKiriEngineTests
         }
 
         return game;
+    }
+
+    [TestMethod]
+    public async Task Inspect_NamesTheEngineVersionFromTheExecutable()
+    {
+        using var temp = new TempDirectory();
+        string game = GameWith(temp, "data.xp3");
+        File.WriteAllBytes(Path.Combine(game, "krkr.exe"), System.Text.Encoding.Unicode.GetBytes("…TVP(KIRIKIRI) Z core…"));
+        using var other = new TempDirectory();
+        string noExe = other.CreateDirectory("game");
+
+        InspectionReport report = await _engine.InspectAsync(game, null, CancellationToken.None);
+        InspectionReport unknown = await _engine.InspectAsync(noExe, null, CancellationToken.None);
+
+        Assert.AreEqual("KiriKiri Z (krkr.exe)", report.Engine);
+        Assert.IsNull(unknown.Engine, "Without an executable, only the engine's name is known.");
     }
 
     [TestMethod]

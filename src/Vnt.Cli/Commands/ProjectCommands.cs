@@ -34,7 +34,12 @@ internal static class ProjectCommands
         IEngine engine = services.Engines.Detect(gameDirectory) ?? throw new VntException(
             $"No supported game engine found in {gameDirectory}. Supported engines: {services.Engines.DisplayNames}.");
 
-        string name = ProjectNames.FromUserInput(invocation.Option("name") ?? Path.GetFileName(gameDirectory));
+        string folderName = ProjectNames.FromUserInput(Path.GetFileName(gameDirectory));
+        string name = invocation.Option("name") is { } given
+            ? ProjectNames.FromUserInput(given)
+            : services.Input.IsInteractive
+                ? await AskProjectNameAsync(services, workspace, folderName, context, ct)
+                : folderName;
         if (await workspace.FindProjectAsync(name, ct) is not null)
         {
             throw new VntException($"A project named '{name}' already exists. Choose another name with --name <name>.");
@@ -46,6 +51,37 @@ internal static class ProjectCommands
         await SetUpWrapAsync(engine, project, context, ct);
         context.Out.WriteLine("It's now the active project. Next: vnt unpack");
         return ExitCodes.Success;
+    }
+
+    /// <summary>
+    /// Asks for the new project's name; Enter keeps the game folder's name. A name already in use is asked for
+    /// again. Characters a folder name can't have are replaced, and the user is told.
+    /// </summary>
+    private static async Task<string> AskProjectNameAsync(
+        CommandServices services, Workspace workspace, string folderName, CommandContext context, CancellationToken ct)
+    {
+        while (true)
+        {
+            context.Out.Write($"Project name [{folderName}]: ");
+            string? answer = services.Input.ReadLine()?.Trim();
+            if (answer is null)
+            {
+                return folderName; // No more input: keep the folder's name.
+            }
+
+            string name = answer.Length == 0 ? folderName : ProjectNames.FromUserInput(answer);
+            if (answer.Length > 0 && name != answer)
+            {
+                context.Out.WriteLine($"Using '{name}': a folder name can't contain some of those characters.");
+            }
+
+            if (await workspace.FindProjectAsync(name, ct) is null)
+            {
+                return name;
+            }
+
+            context.Out.WriteLine($"A project named '{name}' already exists. Choose another name.");
+        }
     }
 
     /// <summary>Saves word-wrap settings detected from the game, or says how to set them up by hand.</summary>
@@ -127,7 +163,33 @@ internal static class ProjectCommands
         CommandServices services, Invocation invocation, CommandContext context, CancellationToken ct)
     {
         string setting = invocation.Argument("setting").ToLowerInvariant();
-        string rawValue = invocation.Argument("value");
+        switch (setting)
+        {
+            case "model":
+                return await TranslationCommands.ConfigModelAsync(services, invocation, context, ct);
+            case "api-key":
+                return await TranslationCommands.ConfigApiKeyAsync(services, invocation, context, ct);
+            case not ("game" or "workspace" or "wrap" or "wrap-width" or "wrap-min-scale"):
+                context.Error.WriteLine(
+                    $"error: Unknown setting '{invocation.Argument("setting")}'. Use 'game', 'workspace', 'wrap', 'wrap-width', " +
+                    "'wrap-min-scale', 'model' or 'api-key'.");
+                context.Error.WriteLine("Run 'vnt help config' for usage.");
+                return ExitCodes.Usage;
+        }
+
+        IReadOnlyList<string> values = invocation.RepeatedArguments;
+        string? problem = invocation.HasOption("remove") ? "--remove only goes with 'vnt config api-key <provider>'."
+            : values.Count == 0 ? $"Missing <value> for '{setting}'."
+            : values.Count > 1 ? $"Unexpected argument '{values[1]}'."
+            : null;
+        if (problem is not null)
+        {
+            context.Error.WriteLine($"error: {problem}");
+            context.Error.WriteLine("Run 'vnt help config' for usage.");
+            return ExitCodes.Usage;
+        }
+
+        string rawValue = values[0];
         string value = setting is "game" or "workspace"
             ? Path.TrimEndingDirectorySeparator(Path.GetFullPath(rawValue))
             : rawValue;
@@ -169,7 +231,8 @@ internal static class ProjectCommands
                     throw new VntException("Word wrap is off. Turn it on first with 'vnt config wrap auto'.");
                 }
 
-                WrapSettings updated = wrap with { Width = width };
+                // A width set by hand was measured in the game, so the prompt's length budget can rely on it.
+                WrapSettings updated = wrap with { Width = width, Calibrated = true };
                 await project.UpdateAsync(c => c with { Wrap = updated }, ct);
                 context.Out.WriteLine($"Word wrap: {updated.Describe()}");
                 return ExitCodes.Success;
@@ -234,10 +297,7 @@ internal static class ProjectCommands
             }
 
             default:
-                context.Error.WriteLine(
-                    $"error: Unknown setting '{invocation.Argument("setting")}'. Use 'game', 'workspace', 'wrap', 'wrap-width' or 'wrap-min-scale'.");
-                context.Error.WriteLine("Run 'vnt help config' for usage.");
-                return ExitCodes.Usage;
+                throw new System.Diagnostics.UnreachableException(); // Unknown settings were turned away above.
         }
     }
 

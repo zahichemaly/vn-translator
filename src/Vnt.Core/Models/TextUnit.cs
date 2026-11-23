@@ -34,7 +34,8 @@ public enum TranslationStatus
 }
 
 /// <summary>Which AI provider and model wrote a translation, and when.</summary>
-public sealed record TranslationOrigin(string Provider, string Model, DateTimeOffset Date);
+/// <param name="PromptHash">A short hash of the instructions sent with it, so a change of <c>prompt.md</c> shows.</param>
+public sealed record TranslationOrigin(string Provider, string Model, DateTimeOffset Date, string? PromptHash = null);
 
 /// <summary>Where a line sits in its script. <see cref="Order"/> is its position among the script's lines.</summary>
 public sealed record TextContext(int Order, string? Label = null, int? Line = null);

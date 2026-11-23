@@ -84,6 +84,50 @@ public sealed class ProjectCommandTests
     }
 
     [TestMethod]
+    public async Task Init_InATerminal_AsksForTheName_AndEnterKeepsTheFolders()
+    {
+        using var cli = new TestCli();
+        cli.Input.IsInteractive = true;
+        cli.Input.Type("");
+
+        CliResult kept = await cli.RunOkAsync("init", FakeGame.Create(cli.Temp, "Some Game"));
+
+        AssertMentions(kept.Out, "Project name [Some Game]: Created project 'Some Game'");
+        Assert.IsTrue(Directory.Exists(cli.ProjectDirectory("Some Game")));
+    }
+
+    [TestMethod]
+    public async Task Init_InATerminal_TakesATypedName_AndAsksAgainWhenItsTaken()
+    {
+        using var cli = new TestCli();
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp, "First Game"), "--name", "Taken");
+        cli.Input.IsInteractive = true;
+        cli.Input.Type("Taken", "Second: Part 2");
+
+        CliResult result = await cli.RunOkAsync("init", FakeGame.Create(cli.Temp, "Second Game"));
+
+        AssertMentions(result.Out, "A project named 'Taken' already exists. Choose another name.");
+        AssertMentions(result.Out, "Using 'Second_ Part 2': a folder name can't contain some of those characters.");
+        AssertMentions(result.Out, "Created project 'Second_ Part 2'");
+        AssertMentions((await cli.RunOkAsync("projects")).Out, "* Second_ Part 2");
+    }
+
+    [TestMethod]
+    public async Task Init_WithNameOrInAScript_DoesntAsk()
+    {
+        using var cli = new TestCli();
+        cli.Input.IsInteractive = true;
+
+        CliResult named = await cli.RunOkAsync("init", FakeGame.Create(cli.Temp, "One"), "--name", "Chosen");
+        cli.Input.IsInteractive = false;
+        CliResult scripted = await cli.RunOkAsync("init", FakeGame.Create(cli.Temp, "Two"));
+
+        Assert.IsFalse(named.Out.Contains("Project name [", StringComparison.Ordinal));
+        Assert.IsFalse(scripted.Out.Contains("Project name [", StringComparison.Ordinal));
+        AssertMentions(scripted.Out, "Created project 'Two'");
+    }
+
+    [TestMethod]
     public async Task Projects_WithNone_SaysHowToStart()
     {
         using var cli = new TestCli();
@@ -184,6 +228,22 @@ public sealed class ProjectCommandTests
         CliResult result = await cli.RunAsync("config", "colour", "blue");
 
         Assert.AreEqual(ExitCodes.Usage, result.Code);
-        AssertMentions(result.Err, "Unknown setting 'colour'. Use 'game', 'workspace', 'wrap', 'wrap-width' or 'wrap-min-scale'.");
+        AssertMentions(result.Err, "Unknown setting 'colour'. Use 'game', 'workspace', 'wrap', 'wrap-width', 'wrap-min-scale', 'model' or 'api-key'.");
+    }
+
+    [TestMethod]
+    public async Task Config_ValuesMustFitTheSetting()
+    {
+        using var cli = new TestCli();
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp));
+
+        CliResult missing = await cli.RunAsync("config", "game");
+        CliResult extra = await cli.RunAsync("config", "wrap", "auto", "now");
+        CliResult remove = await cli.RunAsync("config", "wrap", "off", "--remove");
+
+        Assert.AreEqual(ExitCodes.Usage, missing.Code);
+        AssertMentions(missing.Err, "Missing <value> for 'game'.");
+        AssertMentions(extra.Err, "Unexpected argument 'now'.");
+        AssertMentions(remove.Err, "--remove only goes with 'vnt config api-key <provider>'.");
     }
 }

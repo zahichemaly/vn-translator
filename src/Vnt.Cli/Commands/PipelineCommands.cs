@@ -4,6 +4,7 @@ using Vnt.Core.Engines;
 using Vnt.Core.Pipeline;
 using Vnt.Core.Projects;
 using Vnt.Core.Text;
+using Vnt.Translation;
 
 namespace Vnt.Cli.Commands;
 
@@ -23,7 +24,8 @@ internal static class PipelineCommands
         }
 
         InspectionReport report = await engine.InspectAsync(gameDirectory, project.Config.PatchFileName, ct);
-        context.Out.WriteLine($"Game: {gameDirectory} ({engine.DisplayName})");
+        context.Out.WriteLine($"Game:   {gameDirectory}");
+        context.Out.WriteLine($"Engine: {report.Engine ?? $"{engine.DisplayName} (recognized from the game's files; its version isn't shown in them)"}");
         foreach (InspectionSection section in report.Sections.Where(s => s.Rows.Count > 0))
         {
             context.Out.WriteLine();
@@ -106,6 +108,12 @@ internal static class PipelineCommands
             context.Out.WriteLine(
                 $"{Count(result.NewlyRemovedCount, "translation")} no longer matched the game's text; " +
                 "they were kept under \"removed\" in their files.");
+        }
+
+        if (await GoldenPrompt.EnsureAsync(project.Root, services.Paths.ToolDirectory, ct))
+        {
+            context.Out.WriteLine(
+                $"Created {GoldenPrompt.FileName}, the translation brief for 'vnt translate'. Edit it to set the tone and how each character speaks.");
         }
 
         context.Out.WriteLine("Next: translate the files, then run vnt import");
@@ -284,7 +292,7 @@ internal static class PipelineCommands
         return ExitCodes.Success;
     }
 
-    private static async Task<Project> OpenProjectAsync(
+    internal static async Task<Project> OpenProjectAsync(
         CommandServices services, Invocation invocation, CommandContext context, CancellationToken ct)
     {
         Workspace workspace = await Workspace.LoadAsync(services.Paths, ct);
