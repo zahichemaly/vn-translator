@@ -70,6 +70,7 @@ The shipped program uses only the .NET standard library. MSTest is used for test
 
 ## Documentation
 
+- [docs/JOURNEY.md](docs/JOURNEY.md): translating a game from start to finish, step by step
 - [docs/PLAN.md](docs/PLAN.md): decisions, architecture, phases and risks
 - [docs/TEST-GAME.md](docs/TEST-GAME.md): the game used for testing and what was found in it
 - [docs/TEST-GAME2.md](docs/TEST-GAME2.md): a second test game, with encrypted archives

@@ -157,6 +157,9 @@ vnt install
 | `vnt config workspace <path>` | Changes where projects are stored |
 | `vnt config wrap auto\|off` | Detects word-wrap settings from the game again, or turns word wrap off |
 | `vnt config wrap-width <n>` | Sets the message window's text width measured with `vnt repack --wrap-test` |
+| `vnt config wrap-min-scale <n>` | The smallest size, in percent, that lines too long for the window may be drawn at (100 never shrinks) |
+| `vnt config model` *(phase 7)* | Chooses the translation model from a list, including a local OpenAI-compatible server |
+| `vnt config api-key <provider>` *(phase 7)* | Saves a provider's API key, entered without echo and stored encrypted for your Windows account |
 
 Any command also accepts `--project <name>` to run once on another project without switching.
 Every command starts by printing which project it is working on, so it's always clear what will change.
@@ -490,11 +493,14 @@ Built in phase 7. Only the parts listed under "Prepared now" are built earlier. 
     editable), characters and story (from VNDB or written by hand), translated names and glossary terms.
   - **Later roles:** a reader and a reviewer are planned after phase 7.
 - **Providers:**
-  - **Anthropic** (Claude) and **OpenAI** (GPT).
+  - **Anthropic** (Claude) and **OpenAI** (GPT), called with our own HTTP code (decided).
   - **Local models:** any OpenAI-compatible server on your machine (Ollama, LM Studio, llama.cpp, …), with
     allowances for small context windows, missing JSON-schema support and thinking text.
+- **Choosing a model:** there's no default.
+  - **The list:** `vnt config model` shows the Claude and GPT models with their prices, plus "Local model".
+  - **Local model:** asks for the server URL and lists the server's models.
 - **The golden prompt:**
-  - **Yours to edit:** tone, honorifics and character voices.
+  - **Yours to edit:** tone, honorifics (the template keeps them, as in `Haru-san`) and character voices.
   - **Added by vnt, not editable:** its rules (placeholders, length budget, output format), so edits can't
     break parsing.
 - **VNDB:** `vnt context` fetches the game's characters (Japanese and romanized names, gender, roles) and
@@ -503,9 +509,12 @@ Built in phase 7. Only the parts listed under "Prepared now" are built earlier. 
   - **Which lines:** only empty lines are filled, and they're marked `machine`.
   - **Cost:** results are saved per batch and cached, `--estimate` and `maxCost` limit spending, and refusals
     are marked and listed.
-  - **Keys:** API keys come from environment variables or `%APPDATA%\vnt\keys.json`, never from project files.
-- **Open decisions:** own HTTP code (recommended) or the official SDKs; the default model (after a comparison
-  run); the template's honorific policy.
+  - **Keys:**
+    - **Entering one:** `vnt config api-key <provider>` asks for the key without echoing it.
+    - **Storage:** it's saved in `%APPDATA%\vnt\keys.json`, encrypted for your Windows account.
+    - **Overrides:** environment variables (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`) win.
+    - **Never in project files.**
+- **Still open:** the local server and model to test with.
 
 ## Phases
 
