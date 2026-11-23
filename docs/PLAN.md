@@ -158,7 +158,7 @@ vnt install
 | `vnt config wrap auto\|off` | Detects word-wrap settings from the game again, or turns word wrap off |
 | `vnt config wrap-width <n>` | Sets the message window's text width measured with `vnt repack --wrap-test` |
 | `vnt config wrap-min-scale <n>` | The smallest size, in percent, that lines too long for the window may be drawn at (100 never shrinks) |
-| `vnt config model` *(phase 7)* | Chooses the translation model from a list, including a local OpenAI-compatible server |
+| `vnt config model` *(phase 7)* | Chooses the provider (Anthropic, OpenAI or a local OpenAI-compatible server), then a model from that provider's own list |
 | `vnt config api-key <provider>` *(phase 7)* | Saves a provider's API key, entered without echo and stored encrypted for your Windows account |
 
 Any command also accepts `--project <name>` to run once on another project without switching.
@@ -496,9 +496,11 @@ Built in phase 7. Only the parts listed under "Prepared now" are built earlier. 
   - **Anthropic** (Claude) and **OpenAI** (GPT), called with our own HTTP code (decided).
   - **Local models:** any OpenAI-compatible server on your machine (Ollama, LM Studio, llama.cpp, …), with
     allowances for small context windows, missing JSON-schema support and thinking text.
-- **Choosing a model:** there's no default.
-  - **The list:** `vnt config model` shows the Claude and GPT models with their prices, plus "Local model".
-  - **Local model:** asks for the server URL and lists the server's models.
+- **Choosing a model:** there's no default, and vnt keeps no model list.
+  - **The lists:** `vnt config model` asks for the provider, then shows that provider's own model list, fetched
+    with your key.
+  - **A local model:** the list comes from the server at the URL you give.
+  - **Prices:** only these are built in, as a small dated table, because the APIs don't report them.
 - **The golden prompt:**
   - **Yours to edit:** tone, honorifics (the template keeps them, as in `Haru-san`) and character voices.
   - **Added by vnt, not editable:** its rules (placeholders, length budget, output format), so edits can't
@@ -510,8 +512,9 @@ Built in phase 7. Only the parts listed under "Prepared now" are built earlier. 
   - **Cost:** results are saved per batch and cached, `--estimate` and `maxCost` limit spending, and refusals
     are marked and listed.
   - **Keys:**
-    - **Entering one:** `vnt config api-key <provider>` asks for the key without echoing it.
-    - **Storage:** it's saved in `%APPDATA%\vnt\keys.json`, encrypted for your Windows account.
+    - **Entering one:** `vnt config api-key <provider>`, or `vnt config model` when needed, asks for the key
+      without echoing it.
+    - **Storage:** it's saved in `%LOCALAPPDATA%\vnt\keys.json`, encrypted for your Windows account.
     - **Overrides:** environment variables (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`) win.
     - **Never in project files.**
 - **Still open:** the local server and model to test with.

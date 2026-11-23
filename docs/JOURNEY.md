@@ -10,8 +10,9 @@ not built yet. Everything else works today; until phase 7, translations are writ
 1. **Get `vnt.exe`.** It's a single file; nothing needs to be installed.
 2. **Get an Anthropic API key** from the Anthropic Console and add credit. API use is pay-as-you-go, separate
    from a Claude chat subscription.
-3. **Save the key:** `vnt config api-key anthropic` *(phase 7)*. vnt asks for it without showing it and stores
-   it encrypted for your Windows account.
+3. **Save the key:** `vnt config api-key anthropic` *(phase 7)*, or let step 6 ask for it.
+   - **Entry:** vnt asks for it without showing it.
+   - **Storage:** it's stored encrypted for your Windows account in `%LOCALAPPDATA%\vnt\keys.json`.
 
 ## Once per game
 
@@ -54,7 +55,10 @@ not built yet. Everything else works today; until phase 7, translations are writ
 
 ### 6. Pick the model *(phase 7)*
 
-`vnt config model`, then choose **1. Claude Opus 5.5**.
+1. Run `vnt config model` and choose **Anthropic**.
+2. If no key is saved yet, vnt asks for it.
+3. Choose **Claude Opus 5.5** from your account's model list, which vnt fetches from Anthropic with its context
+   size and price.
 
 ### 7. Give the AI context *(phase 7)*
 

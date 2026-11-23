@@ -40,7 +40,7 @@ translation against the Japanese) come later as separate steps; see [Later: more
 ### Done when
 
 1. **Each kind of provider works:** a test script is filled by a Claude model, a GPT model and a local model,
-   each chosen with `vnt config model`, and the cloud keys come from `vnt config api-key`.
+   each chosen with `vnt config model` from the provider's own model list, with the cloud keys saved encrypted.
 2. **Lines survive the checks:** every filled line keeps its placeholders and passes `vnt validate`'s errors.
 3. **Re-runs are safe:** a re-run skips finished lines, never overwrites reviewed ones, and an interrupted run
    resumes where it stopped.
@@ -78,7 +78,9 @@ Both are adult titles, so refusals will happen.
 | Question | Decision (2026-11-23) |
 |---|---|
 | HTTP code or official SDKs | **Our own HTTP code** (see below) |
-| Default model | **None.** You pick the model from a list in the CLI, which includes a local model (see [Choosing a model](#choosing-a-model)) |
+| Default model | **None.** You pick the provider, then a model from that provider's own list, which vnt fetches with your key. A local server is one of the providers (see [Choosing a model](#choosing-a-model)) |
+| Model list | **Fetched from the providers**, never kept in vnt. Only a small, dated price table is built in, since the APIs don't report prices |
+| Where API keys are kept | **`%LOCALAPPDATA%\vnt\keys.json`**, encrypted for your Windows account (see [API keys](#api-keys)) |
 | Honorifics in the golden prompt template | **Kept** as in the Japanese (`Haru-san`, `Onee-chan`). Change it in `prompt.md` per project |
 | Local test setup | Open: you'll name the server and model later |
 
@@ -104,50 +106,88 @@ The project rule so far: the shipped program uses only the .NET standard library
 
 ## Choosing a model
 
-There's no default model. The project has none until you pick one, and `vnt translate` asks for it first.
+There's no default model, and vnt keeps no list of models to maintain. The project has none until you pick one,
+and `vnt translate` asks for it first. You pick the provider, then a model from that provider's own list, which
+vnt fetches with your key.
 
 ```
 vnt config model
 
-Choose the translation model:
-  1. Claude Opus 5.5     claude-opus-5-5     $4 / $20 per million tokens (input / output)
-  2. Claude Fable 5.2    claude-fable-5-2    $8 / $40
-  3. Claude Sonnet 5.5   claude-sonnet-5-5   $2 / $10
-  4. Claude Haiku 5.5    claude-haiku-5-5    $0.10 / $0.50
-  5. GPT models          (from OpenAI's current list when 7.4 is built)
-  6. Another model ID    (Anthropic or OpenAI)
-  7. Local model         (an OpenAI-compatible server on this machine)
-Number: 7
+Choose the provider:
+  1. Anthropic (Claude)
+  2. OpenAI (GPT)
+  3. Local model (an OpenAI-compatible server on this machine)
+Number: 1
+No Anthropic API key yet. Paste it: ********
+Saved, encrypted for your Windows account.
+Models on your account (newest first):
+  1. Claude Fable 5.2    claude-fable-5-2    1M context   $8 / $40 per million tokens (input / output)
+  2. Claude Opus 5.5     claude-opus-5-5     1M context   $4 / $20
+  3. Claude Sonnet 5.5   claude-sonnet-5-5   1M context   $2 / $10
+  …
+Number: 2
+Saved: Claude Opus 5.5 (claude-opus-5-5).
+```
+
+With a local model:
+
+```
+Number: 3
 Server URL [http://localhost:11434/v1]: http://localhost:1234/v1
 Models on the server:
   1. …
-  2. …
 Number: 1
 Context size in tokens [8192]: 16384
 Checking the model… it answered in the expected format.
-Saved: local model … at http://localhost:1234/v1
+Saved: … at http://localhost:1234/v1
 ```
 
-- **The list:** built into vnt, with each model's ID and price. Prices change, so the saved settings keep the
-  price, and you can edit it in `project.json`. The model IDs and prices above are from Anthropic's current
-  list (cached 2026-11-03).
-- **Claude models:**
-  - **Opus 5.5:** strong quality at a moderate price. Thinking can't be turned off, and `effort` controls its
-    depth (default `medium`).
-  - **Fable 5.2:** the most capable, at twice the price. Thinking is always on.
-  - **Sonnet 5.5:** cheaper.
-  - **Haiku 5.5:** the cheapest, suited to drafts.
+**Where the lists come from:**
+
+| Provider | Request | What vnt gets |
+|---|---|---|
+| Anthropic | `GET /v1/models` | The models your account can use, newest first, with display name, context window, max output and capabilities (JSON-schema output, thinking, which `effort` levels exist) |
+| OpenAI | `GET /v1/models` | IDs and creation dates only. vnt hides models that can't translate (embeddings, speech, images, moderation) and offers "Show all" |
+| Local server | `GET /v1/models` | The models loaded on the server |
+
+- **What vnt saves with the choice** (in `project.json`):
+  - **The model:** its ID and display name.
+  - **Its limits:** context window and max output.
+  - **Its capabilities** (Claude).
+  - **Its price.**
+
+  `vnt translate` uses these without fetching the list again. Running `vnt config model` again refreshes them.
+- **Requests follow the model:**
+  - **Claude:** vnt sets JSON-schema output, thinking and `effort` from what the model reports, so a new Claude
+    model needs no vnt update.
+  - **OpenAI and local models:** vnt sends safe defaults. When a model rejects a parameter, vnt says which one.
+- **Prices:** the APIs don't report them.
+  - **Built in:** vnt ships a small, dated price table for known models and copies the price into the project
+    when you choose.
+  - **Unknown models:** they show "price unknown". `--estimate` then shows tokens only, unless you add the price
+    to `project.json`.
+- **A missing key:** vnt asks for it right there, without echo, and saves it the same way `vnt config api-key`
+  does.
 - **Local model:**
-  - **Server:** vnt asks for the server's URL, with Ollama's address as the suggestion.
-  - **Model:** it lists the server's models (the standard `/v1/models` request) for you to pick.
-  - **Context size:** it asks for the context size.
-  - **Check:** it sends one short test request (the same as `--check`).
-- **No API key yet:** for a cloud model without one, vnt says how to add it (see [API keys](#api-keys)).
+  - **Server:** vnt suggests Ollama's address for the URL.
+  - **Model:** you pick it from the server's list.
+  - **Context size and check:** vnt asks for the context size, then sends one short test request (the same as
+    `--check`).
+- **A retired model:** when the saved model no longer exists, `vnt translate` says so and asks you to choose
+  again.
+- **Offline, or no list:** you can type a model ID by hand.
 - **For scripts:**
-  - **A cloud model:** `vnt config model <id>` sets it directly.
+  - **A cloud model:** `vnt config model anthropic <id>` or `vnt config model openai <id>` sets it directly.
   - **A local model:** `vnt config model local <url> <model>`.
   - **Without a terminal:** `vnt translate` with no model stops with that hint instead of showing the list.
-- **For one run:** `vnt translate --model <id>` uses another model without changing the setting.
+- **For one run:** `vnt translate --model <id>` uses another model from the same provider, without changing the
+  setting.
+- **The Claude models today** (Anthropic's list, cached 2026-11-03):
+  - **Opus 5.5:** strong at a moderate price. Thinking is always on, and `effort` controls its depth (default
+    `medium`).
+  - **Fable 5.2:** the most capable, at twice the price.
+  - **Sonnet 5.5:** cheaper.
+  - **Haiku 5.5:** the cheapest, suited to drafts.
 - **Comparing before a long run:** translate the same 50 lines with a few models (`--limit 50 --model <id>`),
   read them side by side, then choose the model for the whole game.
 
@@ -165,6 +205,8 @@ src/Vnt.Translation/
   ResponseChecker.cs          IDs, placeholders, format and length checks; decides what to retry
   TranslationCache.cs         cache/: request hash → response, so re-runs don't pay twice
   CostEstimator.cs            token counts × prices; time for local models
+  ModelChooser.cs             vnt config model: provider, the provider's model list, key, saved model info
+  Prices.json                 the small, dated price table for known models, built into vnt.exe
   ITranslationProvider.cs
   Providers/
     AnthropicProvider.cs        Messages API, token counting, Message Batches
@@ -192,6 +234,7 @@ public interface ITranslationProvider
 {
     string Name { get; }                                   // "anthropic", "openai-compatible"
     ProviderCapabilities Capabilities { get; }             // structured output, token counting, batches, …
+    Task<IReadOnlyList<ModelInfo>> ListModelsAsync(CancellationToken ct);           // the provider's own list
     Task<BatchResult> TranslateAsync(TranslationRequest request, CancellationToken ct);
     Task<int?> CountTokensAsync(TranslationRequest request, CancellationToken ct);   // null: estimate instead
     Task<string> SubmitBatchAsync(IReadOnlyList<TranslationRequest> requests, CancellationToken ct);
@@ -206,7 +249,8 @@ public interface ITranslationProvider
 | | Anthropic | OpenAI | Local (OpenAI-compatible) |
 |---|---|---|---|
 | Examples | Claude models | GPT models | Ollama `http://localhost:11434/v1`, LM Studio `http://localhost:1234/v1`, llama.cpp server `http://localhost:8080/v1`, vLLM, koboldcpp |
-| API key | `ANTHROPIC_API_KEY` | `OPENAI_API_KEY` | None |
+| API key | Saved with `vnt config api-key`, or `ANTHROPIC_API_KEY` | Saved, or `OPENAI_API_KEY` | None |
+| Model list | `GET /v1/models`: limits and capabilities | `GET /v1/models`: IDs only, filtered | `GET /v1/models`: names only |
 | Structured output | JSON schema | JSON schema | Depends on the server: JSON schema when it supports it, otherwise JSON asked for in the prompt, read leniently, retried when broken |
 | Prompt caching | Explicit cache breakpoint | Automatic | Many servers reuse a repeated prompt start, so the fixed part stays identical |
 | Token counting | Free endpoint | Estimated | Estimated from character counts |
@@ -215,7 +259,8 @@ public interface ITranslationProvider
 | Cost | Per token | Per token | Free; `--estimate` shows the expected time |
 
 **Local servers need a few allowances:**
-- **Context size:** `contextTokens` in the settings (local models often have 8K–32K tokens). vnt sizes batches
+- **Context size:** `modelInfo.contextTokens`, entered when choosing the model (local models often have 8K–32K
+  tokens; Claude's comes from its model list). vnt sizes batches
   and context lines to fit. When the full names, characters and glossary don't fit, it keeps only the entries
   that appear in the batch.
 - **Thinking text:** models that think out loud (`<think>…</think>`) have it stripped before the answer is read.
@@ -232,13 +277,20 @@ A new `translation` section in `project.json`, written by `vnt config model` and
 "translation": {
   "provider": "anthropic",
   "model": "claude-opus-5-5",
+  "modelInfo": {
+    "displayName": "Claude Opus 5.5",
+    "contextTokens": 1000000,
+    "maxOutputTokens": 128000,
+    "capabilities": { "structuredOutput": true, "effort": true },
+    "checked": "2026-11-23"
+  },
+  "prices": { "input": 4.0, "output": 20.0, "source": "vnt price table, 2026-11-03" },
   "options": { "effort": "medium" },
   "batchLines": 60,
   "contextLines": 8,
   "concurrency": 4,
   "reuseIdenticalLines": true,
-  "maxCost": 20.0,
-  "prices": { "claude-opus-5-5": { "input": 4.0, "output": 20.0 } }
+  "maxCost": 20.0
 }
 ```
 
@@ -249,13 +301,18 @@ With a local model:
   "provider": "openai-compatible",
   "baseUrl": "http://localhost:11434/v1",
   "model": "my-local-model",
-  "contextTokens": 16384,
+  "modelInfo": { "contextTokens": 16384, "checked": "2026-11-23" },
   "structuredOutput": "auto",
   "concurrency": 1
 }
 ```
 
-- **`model`:** the name the server lists, for example from `ollama list`.
+- **`model`:** the ID from the provider's list; for a local server, the name it lists (for example in
+  `ollama list`).
+- **`modelInfo`:** what the model list reported when you chose it (`vnt config model` refreshes it). For a local
+  model, the context size you entered.
+- **`prices`:** per million tokens, copied from vnt's price table. Edit it when prices change, or add it for a
+  model vnt doesn't know.
 - **Options** are passed to the provider as they are. Parameters differ between providers and change over time.
 - **`structuredOutput`:**
   - `auto` (default) tries the JSON schema mode and falls back to JSON asked for in the prompt
@@ -279,20 +336,23 @@ Saved, encrypted for your Windows account.
 
 - **Entered without showing it:**
   - **No echo:** `vnt config api-key <provider>` (`anthropic` or `openai`) asks for the key and doesn't echo
-    it.
+    it. `vnt config model` asks the same way when the chosen provider has no key yet.
   - **Never as an argument:** that would leave it in PowerShell's saved history and visible to other programs
     while vnt runs.
   - **For scripts:** the key can be piped in instead (`Get-Content key.txt | vnt config api-key anthropic`).
 - **Stored encrypted:**
-  - **Where:** `%APPDATA%\vnt\keys.json`.
+  - **Where:** `%LOCALAPPDATA%\vnt\keys.json` (`C:\Users\<you>\AppData\Local\vnt\keys.json`). That's the local
+    part of your profile; the roaming part can follow your account to other PCs on a work network.
   - **How:** each key is encrypted with Windows' per-user data protection (DPAPI, called directly from
     `crypt32.dll`, no package). A copy of the file is useless on another Windows account or PC.
+  - **Contents:** one entry per provider, each an encrypted blob, for example
+    `{ "anthropic": "AQAAANCMnd8BFdER…" }`.
 - **Other commands:**
   - `vnt config api-key <provider> --remove` deletes a key.
   - `vnt config api-key` lists which providers have one, showing only the last 4 characters.
 - **Where vnt looks:**
   1. **Environment variables first,** for a temporary override or automation: `ANTHROPIC_API_KEY` and
-     `OPENAI_API_KEY`.
+     `OPENAI_API_KEY`. Windows keeps those unencrypted, in your user settings in the registry.
   2. **Then the saved key.**
   3. **Local servers that want a key:** `apiKeyEnv` in the settings names a variable for them.
 - **Never written anywhere else:** keys aren't in `project.json`, the tool folder, the cache or the output. A
@@ -468,7 +528,8 @@ servers don't.
 - **Claude:** token counts come from Anthropic's token-counting endpoint, which costs nothing.
 - **Offline or other providers:** a characters-per-token ratio.
 - **Output:** estimated as a ratio of input, refined with the actual ratio once some batches have run.
-- **Pricing:** uses the `prices` table, with batch prices at half.
+- **Pricing:** the model's saved `prices`, with batch prices at half. They're copied from vnt's price table when
+  you choose the model, or added by you. Without a price, the estimate shows tokens only.
 - **Local models:** no cost; the expected time comes from the measured speed of the first batch.
 
 **Rough order of magnitude for the whole first test game** (to be replaced by `--estimate`'s real numbers):
@@ -489,7 +550,7 @@ Thinking depth (`effort`) moves the output side the most.
 ## CLI
 
 ```
-vnt config model [<id> | local <url> <model>]
+vnt config model [anthropic <id> | openai <id> | local <url> <model>]
 vnt config api-key [<provider> [--remove]]
 vnt context search [<title>]
 vnt context fetch <vndb-id>
@@ -516,16 +577,20 @@ separates `machine` from `reviewed`.
 
 ## Review workflow
 
-1. `vnt config model` to choose the model, and `vnt config api-key <provider>` for a cloud model.
-2. `vnt context search`, then `vnt context fetch <id>`. Read `context/characters.md`, `context/story.md` and
+The whole journey, from `vnt init` to playing, is in [JOURNEY.md](JOURNEY.md). The translation part:
+
+1. Calibrate the word wrap in the game first (`vnt repack --wrap-test`): the prompt's length budget comes from
+   it.
+2. `vnt config model` to choose the provider and model. It asks for the API key if the provider has none yet.
+3. `vnt context search`, then `vnt context fetch <id>`. Read `context/characters.md`, `context/story.md` and
    the readings filled into `names.json`.
-3. `vnt translate --names` for the remaining names; review `names.json`.
-4. Edit `prompt.md` (tone, honorifics, character voices) and add glossary terms.
-5. `vnt translate --show-prompt` to read what will be sent.
-6. `vnt translate --scripts 1_01.ks.scn`. Read the result, adjust `prompt.md`, and retranslate if needed.
-7. `vnt translate --batch` (cloud) or `vnt translate` (local) for the rest.
-8. `vnt validate` → fix errors; read through. Edited lines become `reviewed` on import.
-9. `vnt import → repack → install`.
+4. `vnt translate --names` for the remaining names; review `names.json`.
+5. Edit `prompt.md` (tone, honorifics, character voices) and add glossary terms.
+6. `vnt translate --show-prompt` to read what will be sent, and `vnt translate --estimate` for the cost.
+7. `vnt translate --scripts 1_01.ks.scn`. Read the result, adjust `prompt.md`, and retranslate if needed.
+8. `vnt translate --batch` (cloud) or `vnt translate` (local) for the rest.
+9. `vnt validate` → fix errors; read through. Edited lines become `reviewed` on import.
+10. `vnt import → repack → install`.
 
 ## Later: more roles
 
@@ -551,7 +616,9 @@ instructions and output format, run by vnt in a fixed order, so runs stay resuma
   - answer checking, retries (format and length), refusal splitting
   - status and origin, never touching reviewed lines
   - resuming after an interruption, the cache, the cost cap
-  - choosing a model from the list (scripted input), including a local server's model list
+  - choosing a model (scripted input) from recorded model lists of all three providers: the OpenAI filter,
+    unknown prices, a missing key asked for on the spot, a retired model, typing an ID when there's no list
+  - Claude requests set up from the saved capabilities (JSON-schema output, `effort`)
   - API keys: hidden entry, piped entry, encryption round trip, environment variables winning, never written to
     project files or output
 - **Contract tests** against recorded JSON request/response fixtures:
@@ -570,10 +637,10 @@ instructions and output format, run by vnt in a fixed order, so runs stay resuma
 
 | # | Step | Done when |
 |---|---|---|
-| 7.1 | `Vnt.Translation` core: settings, `vnt config model` and `vnt config api-key`, planner, golden prompt and `PromptBuilder` (`--show-prompt`), checks, cache, runner, fake provider, `vnt translate` | The full flow runs on the fake provider, including choosing a model, retries, refusals and resuming |
+| 7.1 | `Vnt.Translation` core: settings, `vnt config model` (with the fake provider's model list), `vnt config api-key`, the price table, planner, golden prompt and `PromptBuilder` (`--show-prompt`), checks, cache, runner, fake provider, `vnt translate` | The full flow runs on the fake provider, including choosing a model, retries, refusals and resuming |
 | 7.2 | Game context: `vnt context search` / `fetch`, `story.md`, `characters.md`, readings in `names.json` | Both test games get correct character files and name readings |
-| 7.3 | Anthropic provider: messages, structured output, prompt caching, fallbacks, usage and cost, `--estimate` | 20 live lines translated; cache reads visible; estimate close to actual |
-| 7.4 | OpenAI-compatible provider: OpenAI's API and local servers (the server's model list, structured-output fallback, context sizing, thinking text, `--check`); the GPT entries in the model list | The same 20 lines through a GPT model and a local model |
+| 7.3 | Anthropic provider: the model list with capabilities, messages, structured output, prompt caching, fallbacks, usage and cost, `--estimate` | Opus 5.5 chosen from the live list; 20 live lines translated; cache reads visible; estimate close to actual |
+| 7.4 | OpenAI-compatible provider: OpenAI's API and local servers (model lists with the OpenAI filter, structured-output fallback, context sizing, thinking text, `--check`) | The same 20 lines through a GPT model and a local model, both chosen from their lists |
 | 7.5 | Batch mode for Anthropic and OpenAI | A batch run submits, survives closing vnt, and collects |
 | 7.6 | Real-game trial: model comparison (including a local model), `1_01.ks.scn` translated and shown in the game | The comparison shows how the models differ; the scenario reads well in the game |
 
@@ -600,11 +667,21 @@ instructions and output format, run by vnt in a fixed order, so runs stay resuma
 9. **Rate limits on long runs.** Concurrency limit, backoff, batch mode.
 10. **Sending the script to third parties.** Printed before the first request; local models keep it on the
     machine.
-11. **Leaked API keys.** Keys are entered without echo, stored encrypted for your Windows account, and never
-    written to project files, the cache or the output. A key saved on one PC has to be entered again on
-    another.
+11. **Leaked API keys.** Keys are entered without echo, stored encrypted for your Windows account in the local
+    (non-roaming) part of your profile, and never written to project files, the cache or the output. A key
+    saved on one PC has to be entered again on another.
+12. **Model lists and prices change.**
+    - **Lists:** they're fetched live; contract tests catch a changed format; typing an ID by hand still works.
+    - **The OpenAI filter:** it may hide a new model, so "Show all" stays available.
+    - **Prices:** the built-in prices are dated, shown with every estimate, and editable per project.
 
 ## Open questions
 
 1. **Local test setup:** which server and model to test with. You'll name them later.
-2. **GPT entries in the model list:** taken from OpenAI's current models when milestone 7.4 is built.
+2. **Guided setup:** should `vnt translate` walk you through what's missing (model, key, VNDB context), or only
+   stop with a hint?
+3. **Uncalibrated word wrap:** should vnt warn when translating with wrap settings that were detected but never
+   checked in the game? The prompt's length budget depends on them.
+4. **Remaining names:** should `vnt context fetch` also translate the speaker names VNDB didn't cover, or keep
+   that a separate step so VNDB's names are reviewed first?
+5. **Glossary:** is a hand-written `glossary.json` acceptable for Phase 7, until the later terminology role?
