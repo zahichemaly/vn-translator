@@ -28,8 +28,20 @@ public interface IEngine
     /// </summary>
     IReadOnlyList<string> FindArchives(string gameDirectory, string? ownPatchFileName);
 
-    /// <summary>A file name for our patch archive that the game loads after all its own archives, e.g. <c>patch2.xp3</c>.</summary>
+    /// <summary>
+    /// A file name for our patch archive: one the game loads after all its own archives, e.g. <c>patch2.xp3</c>, or, for
+    /// engines whose patch replaces an archive (<see cref="Patch"/>), the archive it replaces, e.g. <c>BR_T.WAR</c>.
+    /// </summary>
     string ChoosePatchFileName(string gameDirectory);
+
+    /// <summary>How the engine's patches reach the game.</summary>
+    PatchKind Patch => PatchKind.NewArchive;
+
+    /// <summary>
+    /// Why a patch installed in this folder wouldn't reach the game, such as a game that reads its files from another
+    /// install; null when it would. <c>init</c> warns with it and <c>install</c> refuses.
+    /// </summary>
+    string? CheckGameFolder(string gameDirectory) => null;
 
     /// <summary>Archive entries with the same key replace each other; the entry from the later archive wins.</summary>
     string GetOverrideKey(string entryPath);
@@ -71,6 +83,24 @@ public interface IEngine
     /// </summary>
     Task<PatchEncryptionResult?> LearnPatchEncryptionAsync(
         string gameDirectory, string? ownPatchFileName, string extractedFolder, string projectDirectory, CancellationToken cancellationToken);
+}
+
+/// <summary>How an engine's patch reaches the game.</summary>
+public enum PatchKind
+{
+    /// <summary>
+    /// A new archive the game loads after its own, such as KiriKiri's <c>patch2.xp3</c>. A game file that happens to
+    /// have its name is backed up in the project's backup folder.
+    /// </summary>
+    NewArchive,
+
+    /// <summary>
+    /// A copy of one of the game's archives with the translated scripts swapped in, such as Shiina Rio's
+    /// <c>BR_T.WAR</c>. It's built from the original. Installing renames the original to <c>NAME.BAK</c> in the
+    /// game folder, or keeps a <c>.BAK</c> already there, and moves the patch in; uninstalling renames it back.
+    /// While installed, the engine reads the original from the <c>.BAK</c>.
+    /// </summary>
+    ReplacesArchive,
 }
 
 /// <summary>What <see cref="IEngine.LearnPatchEncryptionAsync"/> found.</summary>

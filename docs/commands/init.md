@@ -56,6 +56,9 @@ It's now the active project. Next: vnt unpack
   with "A project named 'SomeVN' already exists"; choose another name with `--name`.
 - **"No supported game engine found":** the folder isn't a KiriKiri game, or it's the wrong folder. Point it at
   the folder that holds `data.xp3` or other `.xp3` files.
+- **"warning: The game reads its files from …":** a Shiina Rio game reads the folder its registry entry names,
+  which isn't the one you gave. This happens with a copied or moved game. Run `vnt config game "<that folder>"`
+  so the patch goes where the game looks.
 - **"Word wrap: not detected":** common for encrypted games. It's detected again when you run
   `vnt unpack --from-folder`, or you can set it up by hand (see [Word wrap](../word-wrap.md)).
 - **The game moved?** Use `vnt config game <path>` instead of creating a new project.

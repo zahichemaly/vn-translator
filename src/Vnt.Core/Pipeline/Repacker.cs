@@ -201,7 +201,10 @@ public sealed class Repacker
         }
 
         string patchPath = Path.Combine(project.BuildDirectory, patchFileName);
-        ArchiveBuildResult built = await archive.BuildAsync(patchPath, packFiles, project.Root, cancellationToken);
+        string? original = engine.Patch == PatchKind.ReplacesArchive
+            ? Installer.FindOriginal(project.Config.GameDirectory, patchFileName)
+            : null;
+        ArchiveBuildResult built = await archive.BuildAsync(patchPath, packFiles, original, project.Root, cancellationToken);
         return new RepackResult(patchPath, packFiles.Count, lineCount, names.Count, testInfo, built.Encryption, shrunk, smallestScale);
     }
 

@@ -1,6 +1,6 @@
 # Phase 8 — Shiina Rio engine (plan)
 
-**Status:** 8.0, 8.1 and 8.2 done (2026-11-24); 8.3 is next. The findings this plan rests on are in
+**Status:** 8.0–8.3 done (2026-11-24); 8.4, the in-game trial, is next. The findings this plan rests on are in
 [TEST-GAME5.md](TEST-GAME5.md).
 - **8.0:** six rounds of checks in the game settled the design. Four small confirmations are open (see
   [8.0](#80-checks-in-the-game-before-code)).
@@ -13,6 +13,13 @@
     advice.
   - **Round trip:** every script comes back byte for byte, and takes a translation for every message.
   - **Tests:** 41 pass, the real-game ones included.
+- **8.3:** patches.
+  - **`repack`** builds `BR_T.WAR` from the original with the translated scripts swapped in. The independent
+    Python probe reads it: all other 91 files are byte-identical, and only the translated lines differ.
+  - **`install`** renames the original to `.BAK` (or keeps one), moves the patch in, and refuses a folder the
+    game doesn't read. **`uninstall`** puts the original back.
+  - **Tests:** all 389 pass, every real-game test included.
+  - **Deferred:** several patch archives (to 8.5) and the "archive changed since unpack" warning.
 
 The phase has two parts:
 - **Part 1, the story** (8.0–8.4): the `.TXT` scripts, from checks in the game to translated lines in it.
@@ -181,8 +188,8 @@ YH1 waits: the test game's only YH1 entry (`MOVTBL.BIN`) is encrypted, so nothin
     `InstPath` the game uses instead of its own folder (TEST-GAME5.md).
   - **At `inspect`** (8.1): vnt reads that key (`Microsoft.Win32.Registry`, part of .NET on Windows). When
     `InstPath` names another folder, it says so and how to switch: `vnt config game "<InstPath>"`.
-  - **At `init` and `install`** (8.3): `init` says the same; `install` refuses to install where the game won't
-    look.
+  - **At `init` and `install`** (8.3, built): `init` warns the same way; `install` refuses to install where the
+    game won't look.
 
 ### Reading WARC archives
 
@@ -300,23 +307,28 @@ Built in 8.2 (`Txt/RioTxtParser.cs`, `Txt/RioTxtScriptFormat.cs`).
 
 ### Changes in `Vnt.Core`
 
-Replacing a game archive is new; KiriKiri patches are always new files.
+Replacing a game archive is new; KiriKiri patches are always new files. Built in 8.3:
 
-- **IEngine:** a `PatchReplacesArchive` property (false for KiriKiri). For Shiina Rio, the patch is every
-  archive that holds a patched script, found by reading the indexes: `BR_T.WAR` in part 1, and `BR_S.WAR` too
-  once part 2 patches `SRC_MAIN.SCN`.
-- **More than one patch file:** `repack` builds one archive per replaced archive, and `install` records them all
-  (`InstallRecord` already holds a list). Built in 8.3, so part 2 adds no core work.
+- **`IEngine.Patch`:** `PatchKind.NewArchive` (the default, KiriKiri) or `PatchKind.ReplacesArchive` (Shiina
+  Rio). For Shiina Rio, `ChoosePatchFileName` names the archive that holds the scripts (`BR_T.WAR`).
+- **`IEngine.CheckGameFolder`:** says why a patch installed in this folder wouldn't reach the game (default:
+  nothing). `init` prints it as a warning and `install` refuses with it. Shiina Rio uses it for the registry's
+  install folder.
 - **Reading the original while our patch is installed:**
-  - **The problem:** `FindArchives` leaves our patch out by name, which would leave out `BR_T.WAR` itself, and
-    once installed, the game folder holds our archive, not the original.
-  - **The fix:** `unpack`, `inspect` and `repack` read `BR_T.WAR.BAK` when it exists in the game folder,
-    since it holds the original (see [Installing](#installing-original-renamed-to-bak)). One helper in the core
-    does this for all three.
-- **Building on the original:** `IArchiveFormat.BuildAsync` takes the original archive to copy from (null for XP3).
-- **A game update or another tool may replace `BR_T.WAR`:** `unpack` records the original archive's size and
-  time; `repack` and `install` warn when the archive in the game folder (or its `.BAK`) no longer matches.
-- **Installing:** a new install mode, chosen by the engine, described below. KiriKiri keeps its current one.
+  - **The problem:** once installed, the game folder holds our archive, not the original.
+  - **The fix:** the engine's `FindArchives` lists `BR_T.WAR.BAK` instead of `BR_T.WAR` when it exists, so
+    `unpack` and `inspect` read the original. `repack` finds it with `Installer.FindOriginal`.
+- **Building on the original:** `IArchiveFormat.BuildAsync` takes the original archive to copy from (null for
+  XP3).
+- **Installing:** the `.BAK` install mode below. KiriKiri keeps its current one.
+
+Left for later:
+
+- **More than one patch file:** only part 2 needs it (`BR_S.WAR` for `SRC_MAIN.SCN`), so it comes with 8.5.
+  `repack` then builds one archive per replaced archive, and `install` records them all (`InstallRecord`
+  already holds a list).
+- **A game update or another tool may replace `BR_T.WAR`:** `unpack` could record the original archive's size
+  and time, and `repack` and `install` warn when it no longer matches. Not built yet.
 
 ### Installing: original renamed to `.BAK`
 
@@ -399,7 +411,7 @@ next to it, renamed. There's no backup folder. For each patch file, `BR_T.WAR` f
 | 8.0 | **Checks in the game** with probe-built archives (S1–S6) | The answers are in TEST-GAME5.md and this plan is updated |
 | 8.1 | **Reading** *(done 2026-11-24)*: `Vnt.ShiinaRio` with detection, `RIO.INI`, the registry, the WARC reader (index cipher, YPK) and `inspect` | `vnt init` and `vnt inspect` describe the test game; every index reads in the real-game tests |
 | 8.2 | **Scripts** *(done 2026-11-24)*: the `.TXT` format, and `--from-folder` checks against the index | 32,709 messages in 88 scripts from the extracted files; every script round-trips |
-| 8.3 | **Writing:** the WARC writer and archive-replacing patches in the core | A rebuilt `BR_T.WAR` keeps untouched entries identical; install, unpack-while-installed and uninstall work on the fake engine |
+| 8.3 | **Writing** *(done 2026-11-24)*: the WARC writer and archive-replacing patches in the core | A rebuilt `BR_T.WAR` keeps untouched entries identical; install, unpack-while-installed and uninstall work on the fake engine |
 | 8.4 | **In the game:** translated lines and names, wrap calibration, validate rules, docs | Items 1–5 of [Done when](#done-when) |
 | | **Part 2: the choices** | |
 | 8.5 | **Choices** in `SRC_MAIN.SCN`, with `BR_S.WAR` as a second replaced archive | Item 6 of [Done when](#done-when): translated choices show in the game |

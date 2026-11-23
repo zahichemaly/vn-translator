@@ -30,6 +30,7 @@ public sealed class WarcReader : IArchiveReader
         }
 
         Version = version;
+        Magic = header[..8].ToArray();
         if (version != WarcFormat.SupportedVersion)
         {
             throw new VntException(
@@ -59,6 +60,9 @@ public sealed class WarcReader : IArchiveReader
 
     /// <summary>100 + 10 × the minor version: 170 for WARC 1.7.</summary>
     public int Version { get; }
+
+    /// <summary>The first 8 bytes of the file, <c>WARC 1.7</c>.</summary>
+    internal byte[] Magic { get; }
 
     public uint IndexOffset { get; }
 
@@ -95,6 +99,25 @@ public sealed class WarcReader : IArchiveReader
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return false;
+        }
+    }
+
+    /// <summary>Copies everything between the header and the index: every entry as stored, leftovers included.</summary>
+    internal async Task CopyDataBlockAsync(Stream destination, CancellationToken cancellationToken)
+    {
+        _stream.Position = WarcFormat.HeaderSize;
+        long remaining = IndexOffset - WarcFormat.HeaderSize;
+        var buffer = new byte[BufferSize];
+        while (remaining > 0)
+        {
+            int read = await _stream.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, remaining)), cancellationToken);
+            if (read == 0)
+            {
+                throw new VntException($"{_name} ended early, so the archive is damaged.");
+            }
+
+            await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+            remaining -= read;
         }
     }
 
@@ -150,12 +173,20 @@ public sealed class WarcReader : IArchiveReader
     public void Dispose() => _stream.Dispose();
 }
 
-/// <summary>The WARC format for the pipeline. Building archives comes with the patch milestone.</summary>
+/// <summary>The WARC format for the pipeline: a patch is a copy of the original archive (see <see cref="WarcWriter"/>).</summary>
 public sealed class WarcArchiveFormat : IArchiveFormat
 {
     public IArchiveReader Open(string archivePath) => WarcReader.Open(archivePath);
 
-    public Task<ArchiveBuildResult> BuildAsync(
-        string outputPath, IReadOnlyList<PackFile> files, string projectDirectory, CancellationToken cancellationToken) =>
-        throw new VntException("Building Shiina Rio patches isn't implemented yet.");
+    public async Task<ArchiveBuildResult> BuildAsync(
+        string outputPath, IReadOnlyList<PackFile> files, string? originalArchive, string projectDirectory, CancellationToken cancellationToken)
+    {
+        if (originalArchive is null)
+        {
+            throw new VntException("A Shiina Rio patch is built from the game's original archive, and none was given.");
+        }
+
+        await WarcWriter.WriteAsync(originalArchive, outputPath, files, cancellationToken);
+        return new ArchiveBuildResult();
+    }
 }

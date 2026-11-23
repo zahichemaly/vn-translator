@@ -158,7 +158,7 @@ public sealed class Xp3ArchiveFormat : IArchiveFormat
 
     /// <summary>Encrypts the patch when the project has learned the game's key (<see cref="Xp3PatchKey"/>).</summary>
     public async Task<ArchiveBuildResult> BuildAsync(
-        string outputPath, IReadOnlyList<PackFile> files, string projectDirectory, CancellationToken cancellationToken)
+        string outputPath, IReadOnlyList<PackFile> files, string? originalArchive, string projectDirectory, CancellationToken cancellationToken)
     {
         Xp3PatchKey? key = Xp3PatchKey.Load(projectDirectory);
         await Xp3Writer.WriteAsync(outputPath, files, key, cancellationToken);

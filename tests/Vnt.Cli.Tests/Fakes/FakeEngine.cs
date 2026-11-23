@@ -27,14 +27,34 @@ internal sealed class FakeEngine : IEngine
 
     public double Detect(string gameDirectory) => File.Exists(Path.Combine(gameDirectory, MarkerFile)) ? 1 : 0;
 
+    /// <summary>
+    /// When set, the patch replaces data.fakearc, like Shiina Rio's: it's built from the original, installed after
+    /// renaming the original to data.fakearc.BAK, and the .BAK is read instead while it's there.
+    /// </summary>
+    public bool ReplacesArchive { get; init; }
+
+    public PatchKind Patch => ReplacesArchive ? PatchKind.ReplacesArchive : PatchKind.NewArchive;
+
+    /// <summary>What CheckGameFolder returns.</summary>
+    public string? GameFolderProblem { get; set; }
+
+    public string? CheckGameFolder(string gameDirectory) => GameFolderProblem;
+
     public IReadOnlyList<string> FindArchives(string gameDirectory, string? ownPatchFileName) =>
         Directory.EnumerateFiles(gameDirectory, "*" + Extension)
-            .Where(p => !string.Equals(Path.GetFileName(p), ownPatchFileName, StringComparison.OrdinalIgnoreCase))
+            .Where(p => Path.GetExtension(p) == Extension)
+            .Where(p => ReplacesArchive || !string.Equals(Path.GetFileName(p), ownPatchFileName, StringComparison.OrdinalIgnoreCase))
             .OrderBy(p => PatchNumber(Path.GetFileNameWithoutExtension(p)))
+            .Select(p => ReplacesArchive && File.Exists(p + ".BAK") ? p + ".BAK" : p)
             .ToList();
 
     public string ChoosePatchFileName(string gameDirectory)
     {
+        if (ReplacesArchive)
+        {
+            return "data" + Extension;
+        }
+
         int highest = Directory.EnumerateFiles(gameDirectory, "*" + Extension)
             .Select(p => PatchNumber(Path.GetFileNameWithoutExtension(p)))
             .DefaultIfEmpty(0)
@@ -111,12 +131,24 @@ internal sealed class FakeArchiveFormat : IArchiveFormat
     /// <summary>A file in the project's folder named <see cref="KeyFile"/> stands in for a learned patch key.</summary>
     public const string KeyFile = "fake-patch.key";
 
+    /// <summary>With an original, the patch is a copy of it with the files swapped in.</summary>
     public Task<ArchiveBuildResult> BuildAsync(
-        string outputPath, IReadOnlyList<PackFile> files, string projectDirectory, CancellationToken cancellationToken)
+        string outputPath, IReadOnlyList<PackFile> files, string? originalArchive, string projectDirectory, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
         File.Delete(outputPath);
         using ZipArchive zip = ZipFile.Open(outputPath, ZipArchiveMode.Create);
+        if (originalArchive is not null)
+        {
+            using ZipArchive original = ZipFile.OpenRead(originalArchive);
+            foreach (ZipArchiveEntry entry in original.Entries.Where(e => files.All(f => f.EntryPath != e.FullName)))
+            {
+                using Stream source = entry.Open();
+                using Stream target = zip.CreateEntry(entry.FullName).Open();
+                source.CopyTo(target);
+            }
+        }
+
         foreach (PackFile file in files)
         {
             zip.CreateEntryFromFile(file.SourcePath, file.EntryPath);

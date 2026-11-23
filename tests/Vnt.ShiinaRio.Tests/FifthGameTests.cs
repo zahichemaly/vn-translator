@@ -90,6 +90,43 @@ public sealed class FifthGameTests
     }
 
     [TestMethod]
+    public async Task RebuiltScriptArchive_KeepsEveryOtherEntry_AndReadsBackTheNewScripts()
+    {
+        string game = GameOrSkip();
+        Dictionary<string, byte[]> scripts = ScriptsOrSkip(game);
+        using var temp = new Vnt.Testing.TempDirectory();
+        string changed = temp.Combine("OP001.TXT");
+        File.WriteAllBytes(changed, [.. scripts["OP001.TXT"], .. "\r\n;vnt"u8]);
+        string same = temp.Combine("AR001.TXT");
+        File.WriteAllBytes(same, scripts["AR001.TXT"]);
+        string originalPath = Vnt.Core.Pipeline.Installer.FindOriginal(game, "BR_T.WAR");
+        string patch = temp.Combine("BR_T.WAR");
+
+        await new WarcArchiveFormat().BuildAsync(
+            patch, [new PackFile("OP001.TXT", changed), new PackFile("AR001.TXT", same)], originalPath, temp.Root, CancellationToken.None);
+
+        using WarcReader original = WarcReader.Open(originalPath);
+        using WarcReader rebuilt = WarcReader.Open(patch);
+        Assert.AreEqual(103, rebuilt.Index.Rows.Count);
+        var replaced = new Dictionary<string, string> { ["OP001.TXT"] = changed, ["AR001.TXT"] = same };
+        for (int i = 0; i < original.Index.Rows.Count; i++)
+        {
+            WarcRow row = original.Index.Rows[i];
+            if (!row.IsLeftover && replaced.TryGetValue(row.Name, out string? source))
+            {
+                using var output = new MemoryStream();
+                await rebuilt.ExtractAsync(rebuilt.WarcEntries.Single(e => e.Path == row.Name), output, CancellationToken.None);
+                CollectionAssert.AreEqual(File.ReadAllBytes(source), output.ToArray(), row.Name);
+                Assert.AreEqual(0x3u, rebuilt.Index.Rows[i].Flags);
+            }
+            else
+            {
+                await WarcTests.AssertSameEntryAsync(original, rebuilt, i);
+            }
+        }
+    }
+
+    [TestMethod]
     public void EveryIndex_Reads_WithTheProbesCounts()
     {
         string game = GameOrSkip();

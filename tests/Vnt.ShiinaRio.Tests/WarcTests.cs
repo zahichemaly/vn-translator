@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Vnt.Core;
+using Vnt.Core.Engines;
 using Vnt.ShiinaRio.Warc;
 using Vnt.Testing;
 
@@ -194,6 +195,75 @@ public sealed class WarcTests
         StringAssert.Contains(Assert.ThrowsExactly<VntException>(() => WarcReader.Open(damaged)).Message, "index can't be read");
         Assert.IsFalse(WarcReader.IsWarc(notWarc));
         Assert.IsTrue(WarcReader.IsWarc(older));
+    }
+
+    [TestMethod]
+    public async Task Writer_ReplacesTheGivenFiles_AndKeepsEverythingElseAsItWas()
+    {
+        using var temp = new TempDirectory();
+        string original = temp.Combine("G_T.WAR");
+        byte[] leftover = RioText.ShiftJis.GetBytes("OP001.TXT");
+        leftover[0] = 0xC9;
+        new WarcTestBuilder()
+            .AddYpk("OP001.TXT", RioText.ShiftJis.GetBytes("【名前】\r\n「古い」\r\n"), masked: true)
+            .AddRaw(leftover, "older"u8.ToArray(), 5, 0x80000003)
+            .Add("OP002.TXT", new byte[40], 40, 0x80000003)
+            .AddStored("OP003.TXT", "x"u8.ToArray())
+            .Write(original);
+        string replacement = temp.Combine("OP001.TXT");
+        byte[] newText = RioText.ShiftJis.GetBytes("【Name】\r\n\"New.\"\r\n");
+        File.WriteAllBytes(replacement, newText);
+        string patch = temp.Combine("build", "G_T.WAR");
+
+        await new WarcArchiveFormat().BuildAsync(patch, [new PackFile("op001.txt", replacement)], original, temp.Root, CancellationToken.None);
+
+        using WarcReader before = WarcReader.Open(original);
+        using WarcReader after = WarcReader.Open(patch);
+        CollectionAssert.AreEqual(before.Index.Header, after.Index.Header);
+        Assert.AreEqual(before.Index.Layout, after.Index.Layout);
+        Assert.AreEqual(4, after.Index.Rows.Count, "Leftover rows stay.");
+        for (int i = 1; i < 4; i++)
+        {
+            await AssertSameEntryAsync(before, after, i);
+        }
+
+        WarcRow row = after.Index.Rows[0];
+        Assert.AreEqual(0x3u, row.Flags, "Stored with zlib, not encrypted.");
+        Assert.AreEqual(before.Index.Rows[0].FileTime, row.FileTime);
+        CollectionAssert.AreEqual(newText, await ExtractAsync(after, "OP001.TXT"));
+    }
+
+    [TestMethod]
+    public async Task Writer_WithNoFiles_KeepsEveryEntry_AndRefusesFilesTheArchiveLacks()
+    {
+        using var temp = new TempDirectory();
+        string original = temp.Combine("G_T.WAR");
+        new WarcTestBuilder().AddStored("A.TXT", [1, 2]).Add("B.TXT", new byte[40], 40, 0x80000003).Write(original);
+        string copy = temp.Combine("copy.war");
+        string extra = temp.WriteFile("NEW.TXT", "new");
+
+        await new WarcArchiveFormat().BuildAsync(copy, [], original, temp.Root, CancellationToken.None);
+
+        using (WarcReader before = WarcReader.Open(original))
+        using (WarcReader after = WarcReader.Open(copy))
+        {
+            await AssertSameEntryAsync(before, after, 0);
+            await AssertSameEntryAsync(before, after, 1);
+        }
+
+        VntException error = await Assert.ThrowsExactlyAsync<VntException>(() =>
+            new WarcArchiveFormat().BuildAsync(temp.Combine("x.war"), [new PackFile("NEW.TXT", extra)], original, temp.Root, CancellationToken.None));
+        StringAssert.Contains(error.Message, "NEW.TXT isn't in G_T.WAR");
+    }
+
+    /// <summary>Row <paramref name="i"/> is the same in both, and so are its stored bytes.</summary>
+    internal static async Task AssertSameEntryAsync(WarcReader before, WarcReader after, int i)
+    {
+        WarcRow a = before.Index.Rows[i];
+        WarcRow b = after.Index.Rows[i];
+        CollectionAssert.AreEqual(a.RawName, b.RawName, a.Name);
+        Assert.AreEqual((a.Offset, a.StoredSize, a.UnpackedSize, a.FileTime, a.Flags), (b.Offset, b.StoredSize, b.UnpackedSize, b.FileTime, b.Flags), a.Name);
+        CollectionAssert.AreEqual(await before.ReadStoredAsync(a, CancellationToken.None), await after.ReadStoredAsync(b, CancellationToken.None), a.Name);
     }
 
     private static async Task<byte[]> ExtractAsync(WarcReader reader, string name)

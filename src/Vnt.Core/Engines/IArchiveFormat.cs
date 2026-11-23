@@ -8,12 +8,16 @@ public interface IArchiveFormat
     /// <summary>
     /// Builds an archive containing <paramref name="files"/>. Replaces <paramref name="outputPath"/> if it exists.
     /// </summary>
+    /// <param name="originalArchive">
+    /// For engines whose patch replaces an archive (<see cref="PatchKind.ReplacesArchive"/>): the game's original,
+    /// whose other files the patch keeps. Null for patches that are new archives.
+    /// </param>
     /// <param name="projectDirectory">
     /// The project folder, where <see cref="IEngine.LearnPatchEncryptionAsync"/> keeps what's needed to encrypt the
     /// archive for games that decrypt every archive they load.
     /// </param>
     Task<ArchiveBuildResult> BuildAsync(
-        string outputPath, IReadOnlyList<PackFile> files, string projectDirectory, CancellationToken cancellationToken);
+        string outputPath, IReadOnlyList<PackFile> files, string? originalArchive, string projectDirectory, CancellationToken cancellationToken);
 }
 
 /// <param name="Encryption">How the archive was encrypted to match the game, or null when it wasn't.</param>

@@ -141,6 +141,23 @@ public sealed class ShiinaRioEngineTests
         Assert.IsTrue(report.Findings.Any(f => f.Contains($"vnt config game \"{installed}\"", StringComparison.Ordinal)));
     }
 
+    [TestMethod]
+    public void CheckGameFolder_NamesTheRegisteredInstall_WhenItIsElsewhere()
+    {
+        using var temp = new TempDirectory();
+        string game = temp.CreateDirectory("copy");
+        WriteIni(game, Ini);
+        string installed = temp.CreateDirectory("installed");
+
+        string? elsewhere = Engine(new RegisteredInstall(@"software\Maker\GAME", installed, null)).CheckGameFolder(game);
+        string? here = Engine(new RegisteredInstall(@"software\Maker\GAME", game + Path.DirectorySeparatorChar, null)).CheckGameFolder(game);
+
+        StringAssert.Contains(elsewhere, $"vnt config game \"{installed}\"");
+        Assert.IsNull(here);
+        Assert.IsNull(Engine().CheckGameFolder(game), "No registry entry: nothing to say.");
+        Assert.AreEqual(PatchKind.ReplacesArchive, Engine().Patch);
+    }
+
     private static string Row(InspectionReport report, string section, string label) =>
         report.Sections.Single(s => s.Title == section).Rows.Single(r => r.Label == label).Value;
 }

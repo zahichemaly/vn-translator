@@ -1,5 +1,6 @@
 using Vnt.Core;
 using Vnt.Core.Engines;
+using Vnt.Core.Pipeline;
 using Vnt.Core.Text;
 using Vnt.ShiinaRio.Txt;
 using Vnt.ShiinaRio.Warc;
@@ -8,15 +9,16 @@ namespace Vnt.ShiinaRio;
 
 /// <summary>
 /// Shiina Rio (椎名里緒): detection from RIO.INI, WARC archives, the inspect report and the story's Shift-JIS
-/// <c>.TXT</c> scripts (<see cref="RioTxtScriptFormat"/>). Building patches comes in a later milestone
-/// (dev-docs/PHASE-8-SHIINA-RIO.md).
+/// <c>.TXT</c> scripts (<see cref="RioTxtScriptFormat"/>). The patch is a copy of the archive that holds the scripts,
+/// with the translated ones swapped in (<see cref="WarcWriter"/>), installed with the original renamed to
+/// <c>.BAK</c> (dev-docs/PHASE-8-SHIINA-RIO.md).
 /// </summary>
 public sealed class ShiinaRioEngine : IEngine
 {
     private const string ArchiveExtension = ".war";
 
     /// <summary>Installing renames the game's archive to this name plus <c>.BAK</c>; it holds the original.</summary>
-    public const string BackupSuffix = ".BAK";
+    public const string BackupSuffix = Installer.BakSuffix;
 
     private readonly Func<string?, RegisteredInstall?> _registry;
 
@@ -38,6 +40,26 @@ public sealed class ShiinaRioEngine : IEngine
     public IArchiveFormat? Archive { get; } = new WarcArchiveFormat();
 
     public IReadOnlyList<IScriptFormat> ScriptFormats { get; } = [new RioTxtScriptFormat()];
+
+    /// <summary>The patch replaces the archive that holds the scripts; the original is kept as <c>.BAK</c>.</summary>
+    public PatchKind Patch => PatchKind.ReplacesArchive;
+
+    /// <summary>
+    /// The game reads its archives from the install its registry key names (<c>InstPath</c>), not from the folder it
+    /// starts from, so a copied or moved game keeps reading the original install.
+    /// </summary>
+    public string? CheckGameFolder(string gameDirectory)
+    {
+        RioIni? ini = RioIni.Load(gameDirectory);
+        if (_registry(ini?.RegistryKey) is not { InstallPath: { } installPath } install || !install.PointsElsewhere(gameDirectory))
+        {
+            return null;
+        }
+
+        return $"The game reads its files from {installPath}, the folder its registry entry names, not from " +
+               $"{gameDirectory}, so a patch installed here won't show. Run 'vnt config game \"{installPath}\"' to " +
+               "work on that folder.";
+    }
 
     /// <summary>Certain with a RIO.INI that names the engine; nearly so with WARC archives alone.</summary>
     public double Detect(string gameDirectory)

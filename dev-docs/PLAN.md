@@ -113,7 +113,13 @@ other engines can be added later without changing the core.
   - **8.2, scripts (done 2026-11-24):** the `.TXT` format. `vnt unpack --from-folder` checks the extracted
     scripts against the archive index and finds 32,709 messages in 80 scripts, with 145 speaker names; every
     script round-trips byte for byte.
-  - **Next:** 8.3, writing WARC archives and installing with `.BAK`.
+  - **8.3, patches (done 2026-11-24):**
+    - **`repack`** builds `BR_T.WAR` from the original with the translated scripts swapped in, stored
+      unencrypted.
+    - **`install`** renames the original to `BR_T.WAR.BAK` (keeping one already there), moves the patch in, and
+      refuses a folder the game doesn't read.
+    - **`uninstall`** puts the original back.
+  - **Next:** 8.4, translated lines and names in the game, with word wrap.
 - **Also open:** phase 3's remaining UI text (`.tjs`).
 
 ## Decisions
@@ -222,7 +228,7 @@ Every command starts by printing which project it is working on, so it's always 
 | `vnt status` | Translation progress per file (translated, reviewed, machine), totals and names |
 | `vnt validate` | Errors: placeholders that don't match, text the game would misread. Warnings: rows that don't fit the window, unused glossary terms. Exits with 1 on errors |
 | `vnt repack` | Puts translations into the scripts and builds `build/patchN.xp3` |
-| `vnt install` / `vnt uninstall` | Copies the patch (and `version.dll` if needed) into the game folder with a backup, or removes it |
+| `vnt install` / `vnt uninstall` | Copies the patch (and `version.dll` if needed) into the game folder with a backup, or removes it. Shiina Rio: renames the game's archive to `NAME.BAK` and moves the patch in; `uninstall` renames it back |
 
 ## Architecture
 
@@ -290,7 +296,9 @@ public interface IEngine
     IReadOnlyList<IScriptFormat> ScriptFormats { get; }
     double Detect(string gameDirectory);            // confidence 0..1
     IReadOnlyList<string> FindArchives(string gameDirectory, string? ownPatchFileName);  // load order
-    string ChoosePatchFileName(string gameDirectory);   // e.g. patch2.xp3
+    string ChoosePatchFileName(string gameDirectory);   // e.g. patch2.xp3, or BR_T.WAR for a replacing patch
+    PatchKind Patch { get; }                        // NewArchive (KiriKiri) or ReplacesArchive (Shiina Rio)
+    string? CheckGameFolder(string gameDirectory);  // why a patch here wouldn't reach the game, or null
     string GetOverrideKey(string entryPath);        // entries with the same key replace each other
     bool IsReplaceable(string archivePath, string entryPath);  // KiriKiri: data.xp3 root files can't be
     string GetPatchEntryPath(string scriptPath);    // KiriKiri: file name only (patches are read flat)
@@ -300,7 +308,8 @@ public interface IEngine
 public interface IArchiveFormat
 {
     IArchiveReader Open(string archivePath);        // Entries + ExtractAsync(entry, stream)
-    Task BuildAsync(string outputPath, IReadOnlyList<PackFile> files, CancellationToken ct);
+    Task BuildAsync(string outputPath, IReadOnlyList<PackFile> files,
+                    string? originalArchive, string projectDirectory, CancellationToken ct);  // original: replacing patches
 }
 
 public interface IScriptFormat

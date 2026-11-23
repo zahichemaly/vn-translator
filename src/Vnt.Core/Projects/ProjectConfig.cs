@@ -39,6 +39,10 @@ public sealed record InstallRecord(DateTimeOffset InstalledAt, IReadOnlyList<Ins
 
 /// <summary>
 /// A file installed into the game folder. <see cref="BackupFileName"/> is set when a game file of the same name
-/// was there first; it is kept in the project's <c>backup/</c> folder and put back by <c>vnt uninstall</c>.
+/// was there first; <c>vnt uninstall</c> puts it back.
 /// </summary>
-public sealed record InstalledFile(string FileName, string? BackupFileName);
+/// <param name="BackupInGameFolder">
+/// The backup is <see cref="BackupFileName"/> (<c>NAME.BAK</c>) in the game folder, as for patches that replace an
+/// archive; otherwise it's in the project's <c>backup/</c> folder.
+/// </param>
+public sealed record InstalledFile(string FileName, string? BackupFileName, bool BackupInGameFolder = false);
