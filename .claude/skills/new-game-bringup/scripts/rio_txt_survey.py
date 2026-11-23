@@ -80,3 +80,53 @@ for c, n in codes.most_common(40):
     print(f"  {n:6} {c!r}: {code_example[c]!r}")
 print("lines starting with ASCII:", {k: (v, other_example[k]) for k, v in other_starts.items()})
 print("speakers:", len(speakers), speakers.most_common(25))
+
+
+# Messages as vnt reads them: a run of message lines with nothing between them is one message; a speaker line
+# (starting with 【 and holding 】) names the speaker of the next message. Counted independently of vnt's code.
+def kind(line):
+    s = line.strip()
+    if not s:
+        return "blank"
+    if s[0] == ";":
+        return "comment"
+    if s[0] == "$":
+        return "command"
+    if s[0] == "【" and "】" in s:
+        return "speaker"
+    return "message"
+
+
+messages = with_speaker = scripts_with_text = rubies = 0
+between = collections.Counter()  # what comes between a speaker line and its message
+names = set()
+for name in sorted(os.listdir(folder)):
+    if not name.upper().endswith(".TXT"):
+        continue
+    lines = open(os.path.join(folder, name), "rb").read().decode("cp932", "replace").splitlines()
+    previous = None
+    pending = None  # the speaker waiting for its message, and what came in between
+    found = 0
+    for line in lines:
+        k = kind(line)
+        if k == "message":
+            rubies += line.count("_t!")
+            if previous != "message":
+                messages += 1
+                found += 1
+                if pending is not None:
+                    with_speaker += 1
+                    between[pending[1] or "nothing"] += 1
+                    names.add(pending[0])
+                    pending = None
+        elif k == "speaker":
+            s = line.strip()
+            pending = (s[1 : s.index("】")], "")
+        elif pending is not None and k != "blank" or pending is not None and k == "blank":
+            pending = (pending[0], (pending[1] + " " + k).strip())
+        previous = k
+    scripts_with_text += 1 if found else 0
+
+print(f"messages: {messages} in {scripts_with_text} scripts with text; {with_speaker} with a speaker "
+      f"({len(names)} names); {rubies} ruby codes")
+print("between a speaker line and its message:", dict(between.most_common(8)))

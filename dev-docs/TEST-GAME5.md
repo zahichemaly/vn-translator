@@ -87,9 +87,19 @@ the game files on 2026-11-23; the game folder wasn't modified. They are the basi
   | Comment | 7,306 | `;` or `;;` |
   | Blank | 55,320 | |
 
+- **Messages:** the 33,119 message lines form 32,709 messages, since a run of lines is one message. 80 of the
+  88 scripts have text, and 20,682 messages have a speaker, whose line always comes right before them.
 - **Speakers:** 145 names. `【？？？】` is used 295 times.
 - **Inline code:** only ruby, 462 times: `_t!250,2,2,りさ/里紗` draws `りさ` over `里紗`. 44 messages start
   with it.
+  - **The two numbers** are the reading's and the base's lengths in characters.
+  - **Four codes break the rule:** two state a reading one character short (`_t!250,5,4,クリーニング/…`,
+    `_t!250,7,3,シルバーバレット/…`), and two have an empty reading (`_t!250,4,1,/ブレード刀`). vnt reads the
+    reading up to the `/`.
+  - **One ruby sits inside another's base:** `_t!250,2,2,モン/_t!250,5,2,デュナミス/異能`.
+- **Extracted copies** for the real-game tests are in `games/vn-game5/data` (88 `.TXT` files). They were decrypted
+  from the original `BR_T.WAR` by the research probe. Each file's zlib checksum confirms its contents, and its
+  size matches the index, so GARbro gives the same bytes.
 - **Message length:** up to 89 characters, median 24.
 - **Messages in a row:** 410 messages follow another message line directly; the rest are separated by blank lines
   or commands. Whether two such lines are one message or two is still to be checked in the game.

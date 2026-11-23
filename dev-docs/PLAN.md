@@ -98,7 +98,7 @@ other engines can be added later without changing the core.
   probes of a fifth test game ([TEST-GAME5.md](TEST-GAME5.md)).
   - **Archives:** WARC. Every index reads with the engine's built-in key; entry contents need per-game keys, so
     they come from GARbro through `--from-folder` until native decryption (8.6, after the phase).
-  - **Part 1, the story:** Shift-JIS `.TXT` scripts, 33,119 lines in 88 files.
+  - **Part 1, the story:** Shift-JIS `.TXT` scripts, 32,709 messages in 88 files.
   - **Part 2, the choices:** strings in the compiled `SRC_MAIN.SCN`.
   - **The patch:** a rebuilt copy of the script archive with the translated scripts stored unencrypted, which
     `install` moves into the game folder after renaming the original to `BR_T.WAR.BAK`.
@@ -110,7 +110,10 @@ other engines can be added later without changing the core.
   - **8.1, reading (done 2026-11-24):** the new `Vnt.ShiinaRio` project. `vnt init` recognizes the game, and
     `vnt inspect` reads all ten WARC indexes and reports the scripts, the encrypted files and the folder the
     registry names.
-  - **Next:** 8.2, the `.TXT` script format, with scripts from GARbro through `--from-folder`.
+  - **8.2, scripts (done 2026-11-24):** the `.TXT` format. `vnt unpack --from-folder` checks the extracted
+    scripts against the archive index and finds 32,709 messages in 80 scripts, with 145 speaker names; every
+    script round-trips byte for byte.
+  - **Next:** 8.3, writing WARC archives and installing with `.BAK`.
 - **Also open:** phase 3's remaining UI text (`.tjs`).
 
 ## Decisions

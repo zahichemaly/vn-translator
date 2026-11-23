@@ -1,12 +1,18 @@
 # Phase 8 — Shiina Rio engine (plan)
 
-**Status:** 8.0 and 8.1 done (2026-11-24); 8.2 is next. The findings this plan rests on are in
+**Status:** 8.0, 8.1 and 8.2 done (2026-11-24); 8.3 is next. The findings this plan rests on are in
 [TEST-GAME5.md](TEST-GAME5.md).
 - **8.0:** six rounds of checks in the game settled the design. Four small confirmations are open (see
   [8.0](#80-checks-in-the-game-before-code)).
 - **8.1:** `vnt init` recognizes the test game, and `vnt inspect` reads all ten archive indexes. It reports the
   scripts, the encrypted files and the registry's install folder. The cipher matches the Python probe's
   answers, and 28 tests pass, the real-game ones included.
+- **8.2:** the `.TXT` script format.
+  - **Unpack:** `vnt unpack --from-folder` checks the extracted scripts against the archive index and finds
+    32,709 messages in 80 of the 88 scripts, with 145 speaker names. Without a folder, it stops with the GARbro
+    advice.
+  - **Round trip:** every script comes back byte for byte, and takes a translation for every message.
+  - **Tests:** 41 pass, the real-game ones included.
 
 The phase has two parts:
 - **Part 1, the story** (8.0–8.4): the `.TXT` scripts, from checks in the game to translated lines in it.
@@ -23,7 +29,7 @@ The same commands that translate KiriKiri games work on Shiina Rio (椎名里緒
 1. **Detection:** `vnt init` recognizes the game as Shiina Rio, and `vnt inspect` reports its archives, the WARC
    and engine versions, which entries are encrypted, and where the scripts are.
 2. **Unpacking:** `vnt unpack --from-folder` takes the scripts extracted by GARbro, checks them against the
-   archive index, and finds 88 scripts, 33,119 lines and 145 speaker names.
+   archive index, and finds 32,709 messages (33,119 lines) in 88 scripts, with 145 speaker names.
 3. **Round trip:** putting back untranslated text gives every script byte for byte, and rebuilding the archive
    with no translations gives identical entries.
 4. **In the game:** translated lines and speaker names show in English, wrapped without split words, and
@@ -217,24 +223,37 @@ YH1 waits: the test game's only YH1 entry (`MOVTBL.BIN`) is encrypted, so nothin
 
 ### The `.TXT` script format
 
-- **Which files:** `.TXT` entries in WARC archives whose lines look like a script: speaker, command or comment
-  lines. Engine tables and readme-like files give no text.
+Built in 8.2 (`Txt/RioTxtParser.cs`, `Txt/RioTxtScriptFormat.cs`).
+
+- **Which files:** every `.TXT`. Files with no message lines, such as the 8 tiny route files (`OP001A.TXT`, …),
+  give no text and get no translation file.
+- **Reading by bytes:** lines are split on their bytes (`\n` is never a Shift-JIS trail byte), so untouched lines
+  are written back exactly. A line .NET's code page 932 can't decode is read leniently, since only translated
+  lines are re-encoded.
 - **Lines:**
   - `;…` comment, `$NAME,…` command: kept as they are
   - `【名前】` or `【名前】,args`: the speaker of the next message
   - anything else that isn't blank: a message
 - **Messages:** a run of message lines with nothing between them is one message, each line a row (round 1); 410
-  messages in the game have more than one line. Translators see the rows joined by line breaks.
-- **IDs:** `OP001.TXT#0042`, numbering the file's messages in order. There are no labels to anchor them (one
-  `$LABEL` in the whole game). Context keeps the line number.
+  messages in the game have more than one line. Translators see the rows joined by line breaks, without the
+  full-width spaces some rows start with.
+- **Speakers:** a speaker line names the speaker of the next message. In the test game it always comes right
+  before it.
+- **IDs:** `OP001.TXT#0`, numbering the file's messages from 0. There are no labels to anchor them (one `$LABEL`
+  in the whole game). Context keeps the order and the line number.
 - **What translators see:**
   - **Ruby:** `_t!250,2,2,りさ/里紗` becomes `[りさ]里紗`, as in `.scn` and `.ks`, and is left out of English.
-  - **Other `_x` codes** (none in this game): `{…}` placeholders.
+    - **The reading runs to the `/`:** four lines in the game state the wrong reading length, or have none
+      (`_t!250,5,4,クリーニング/通常分解`, `_t!250,4,1,/ブレード刀`).
+    - **Ruby inside ruby:** it occurs once (`[モン][デュナミス]異能`).
+  - **`_r`** shows as a line break, so a script vnt patched reads back as it was translated.
+  - **Other `_x` codes** (none in this game) stay as they are.
   - **Literal braces** are doubled, as elsewhere.
 - **Speakers:** `names.json` translates the name inside `【】`; anything after the bracket is kept.
   - **Length limit: 31 bytes.** 31-byte names worked and a 34-byte one crashed the game (rounds 1 and 4). The
-    game's own names are at most 18 bytes. `validate` reports longer English names as errors, and `repack`
-    refuses them.
+    game's own names are at most 18 bytes. `repack` refuses longer English names, and names with characters
+    the game can't show (`RioTxtScriptFormat.CheckName`). `validate` doesn't check `names.json` yet; that needs a
+    core hook for names and comes with 8.4.
 - **Writing:**
   - **Untranslated scripts** stay byte for byte.
   - **Patched scripts** are written in Shift-JIS with CRLF, by position: only the message and speaker lines
@@ -243,7 +262,7 @@ YH1 waits: the test game's only YH1 entry (`MOVTBL.BIN`) is encrypted, so nothin
     lines.
   - **Typographic punctuation:** `“”` and `‘’` become ASCII quotes, `…` becomes `...` and `—` becomes `--`.
     Shift-JIS has these characters only in full width, which looks wrong between half-width letters.
-- **Checks** (`CheckTranslation`, which `validate` and `import` already run):
+- **Checks** (`CheckTranslation`, which `validate` and `translate` run; `repack` refuses the same characters):
   - **Encoding:** characters Shift-JIS can't hold (`é`, emoji, …) are errors.
   - **Characters translations can't contain** (rounds 1–4):
     - **`{` and `}`:** they crash the game. Placeholders in translator text are `{…}`, so this is only about
@@ -354,7 +373,7 @@ next to it, renamed. There's no backup folder. For each patch file, `BR_T.WAR` f
   - **Indexes:** every archive's index reads: `BR_T.WAR` has 103 rows for 92 files; `BR_V1.WAR` has 6,617 rows.
   - **Rebuild:** rebuilding `BR_T.WAR` with no changes gives identical entries and an index that decrypts to the
     same rows.
-  - **Scripts:** the extracted files match the index, and 88 scripts give 33,119 lines and 145 speaker names.
+  - **Scripts:** the extracted files match the index, and 88 scripts give 32,709 messages and 145 speaker names.
     These counts come from the probe survey; if a number disagrees, measure again another way first.
   - **Round trip:** every script comes back byte for byte.
 
@@ -379,7 +398,7 @@ next to it, renamed. There's no backup folder. For each patch file, `BR_T.WAR` f
 | | **Part 1: the story** | |
 | 8.0 | **Checks in the game** with probe-built archives (S1–S6) | The answers are in TEST-GAME5.md and this plan is updated |
 | 8.1 | **Reading** *(done 2026-11-24)*: `Vnt.ShiinaRio` with detection, `RIO.INI`, the registry, the WARC reader (index cipher, YPK) and `inspect` | `vnt init` and `vnt inspect` describe the test game; every index reads in the real-game tests |
-| 8.2 | **Scripts:** the `.TXT` format, and `--from-folder` checks against the index | 88 scripts and 33,119 lines from GARbro's files; every script round-trips |
+| 8.2 | **Scripts** *(done 2026-11-24)*: the `.TXT` format, and `--from-folder` checks against the index | 32,709 messages in 88 scripts from the extracted files; every script round-trips |
 | 8.3 | **Writing:** the WARC writer and archive-replacing patches in the core | A rebuilt `BR_T.WAR` keeps untouched entries identical; install, unpack-while-installed and uninstall work on the fake engine |
 | 8.4 | **In the game:** translated lines and names, wrap calibration, validate rules, docs | Items 1–5 of [Done when](#done-when) |
 | | **Part 2: the choices** | |

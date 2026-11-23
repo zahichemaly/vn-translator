@@ -25,6 +25,70 @@ public sealed class FifthGameTests
         return game;
     }
 
+    private static readonly GameProfile Profile = new(new System.Text.Json.Nodes.JsonObject());
+
+    /// <summary>The story scripts extracted from BR_T.WAR (88 .TXT files) in the game's data folder.</summary>
+    private static Dictionary<string, byte[]> ScriptsOrSkip(string game)
+    {
+        string data = Path.Combine(game, "data");
+        if (!Directory.Exists(data))
+        {
+            Assert.Inconclusive($"Extract BR_T.WAR's scripts (with GARbro) into {data} to run this test.");
+        }
+
+        return Directory.EnumerateFiles(data, "*.TXT").ToDictionary(p => Path.GetFileName(p), File.ReadAllBytes);
+    }
+
+    [TestMethod]
+    public void Scripts_GiveTheProbesCounts()
+    {
+        Dictionary<string, byte[]> scripts = ScriptsOrSkip(GameOrSkip());
+        var format = new Txt.RioTxtScriptFormat();
+
+        List<IReadOnlyList<Vnt.Core.Models.TextUnit>> units = scripts.Select(s => format.Extract(s.Key, s.Value, Profile)).ToList();
+
+        Assert.AreEqual(88, scripts.Count);
+        Assert.AreEqual(80, units.Count(u => u.Count > 0), "The route files (OP001A.TXT, …) hold only blank lines or a few.");
+        Assert.AreEqual(32709, units.Sum(u => u.Count));
+        Assert.AreEqual(20682, units.Sum(u => u.Count(t => t.Speaker is not null)));
+        Assert.AreEqual(145, units.SelectMany(u => u).Select(t => t.Speaker).OfType<string>().Distinct().Count());
+        Assert.AreEqual(0, units.SelectMany(u => u).Count(t => t.Source.Contains("_t!", StringComparison.Ordinal)), "Every ruby is shown as [よみ]字.");
+    }
+
+    [TestMethod]
+    public void EveryScript_RoundTrips_AndTakesATranslationForEveryMessage()
+    {
+        Dictionary<string, byte[]> scripts = ScriptsOrSkip(GameOrSkip());
+        var format = new Txt.RioTxtScriptFormat();
+        foreach ((string path, byte[] data) in scripts)
+        {
+            IReadOnlyList<Vnt.Core.Models.TextUnit> units = format.Extract(path, data, Profile);
+            CollectionAssert.AreEqual(data, format.Inject(path, data, new PatchContent(new Dictionary<string, string>(), PatchContent.NoNames), Profile), path);
+
+            var translations = units.ToDictionary(u => u.Id, u => $"Line {u.Id}\nsecond row");
+            var names = units.Select(u => u.Speaker).OfType<string>().Distinct().ToDictionary(n => n, n => $"Name {n.Length}");
+            byte[] patched = format.Inject(path, data, new PatchContent(translations, names), Profile);
+            IReadOnlyList<Vnt.Core.Models.TextUnit> again = format.Extract(path, patched, Profile);
+
+            CollectionAssert.AreEqual(units.Select(u => u.Id).ToArray(), again.Select(u => u.Id).ToArray(), path);
+            Assert.IsTrue(again.All(u => u.Source == $"Line {u.Id}\nsecond row"), path);
+            Assert.IsTrue(again.Zip(units).All(p => p.First.Speaker == (p.Second.Speaker is { } n ? names[n] : null)), path);
+        }
+    }
+
+    [TestMethod]
+    public async Task ExtractedScripts_MatchTheIndex()
+    {
+        string game = GameOrSkip();
+        ScriptsOrSkip(game);
+
+        PatchEncryptionResult? result = await new ShiinaRioEngine().LearnPatchEncryptionAsync(
+            game, null, Path.Combine(game, "data"), game, CancellationToken.None);
+
+        Assert.IsTrue(result!.Ready, result.Message);
+        StringAssert.StartsWith(result.Message, "The 88 extracted scripts match the game's archive index");
+    }
+
     [TestMethod]
     public void EveryIndex_Reads_WithTheProbesCounts()
     {

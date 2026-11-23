@@ -1,0 +1,238 @@
+using System.Globalization;
+using System.Text;
+using Vnt.Core;
+using Vnt.Core.Engines;
+using Vnt.Core.Models;
+
+namespace Vnt.ShiinaRio.Txt;
+
+/// <summary>
+/// Shiina Rio story scripts (<c>*.TXT</c>): <c>【name】</c> speaker lines, message lines, <c>$COMMAND</c> lines and
+/// <c>;</c> comments, in Shift-JIS. See <see cref="RioTxtParser"/> for how messages are found.
+/// <para>
+/// Line IDs number the script's messages: <c>OP001.TXT#0</c> is the first. The scripts have no labels to anchor
+/// them.
+/// </para>
+/// <para>
+/// A translated message is written as one line, its rows joined with the engine's line-break code <c>_r</c>, in
+/// place of the original's lines; everything else stays byte for byte. The engine can't show some characters, and
+/// crashes on braces, so <see cref="CheckTranslation"/> reports them and <see cref="Inject"/> refuses them
+/// (dev-docs/TEST-GAME5.md).
+/// </para>
+/// </summary>
+public sealed class RioTxtScriptFormat : IScriptFormat
+{
+    /// <summary>Longer names crashed the test game (31 bytes worked, 34 didn't).</summary>
+    public const int MaxNameBytes = 31;
+
+    private const string LineBreak = "_r";
+
+    /// <summary>Characters the engine drops, misreads or crashes on, with why.</summary>
+    private static readonly (char Character, string Reason)[] Forbidden =
+    [
+        ('{', "the game crashes on braces"),
+        ('}', "the game crashes on braces"),
+        ('$', "the game reads '$' as a code and loses the rest of the line"),
+        ('_', "'_' starts the game's codes"),
+        ('|', "the game doesn't draw '|' correctly"),
+        ('\\', "the game draws '\\' as '¥'"),
+        ('*', "the game drops '*'"),
+        ('+', "the game drops '+'"),
+        ('@', "the game drops '@'"),
+        ('~', "the game drops '~'"),
+    ];
+
+    public string Id => "rio-txt";
+
+    public bool CanHandle(string path) => path.EndsWith(".txt", StringComparison.OrdinalIgnoreCase);
+
+    public IReadOnlyList<TextUnit> Extract(string path, byte[] data, GameProfile profile)
+    {
+        (_, IReadOnlyList<RioMessage> messages) = RioTxtParser.Parse(data);
+        return messages
+            .Select(m => new TextUnit
+            {
+                Id = UnitId(path, m),
+                Kind = TextKind.Dialogue,
+                Speaker = m.Speaker?.Name,
+                Source = m.Source,
+                Context = new TextContext(m.Index + 1, Line: m.FirstLine + 1),
+            })
+            .ToList();
+    }
+
+    public byte[] Inject(string path, byte[] data, PatchContent content, GameProfile profile)
+    {
+        (IReadOnlyList<RioLine> lines, IReadOnlyList<RioMessage> messages) = RioTxtParser.Parse(data);
+        var replacements = new Dictionary<int, (int LastLine, byte[] Bytes)>();
+        foreach (RioMessage message in messages)
+        {
+            string id = UnitId(path, message);
+            if (content.Translations.TryGetValue(id, out string? translation) && translation != message.Source)
+            {
+                replacements[message.FirstLine] = (message.LastLine, Encode(ToGameText(translation, id), id));
+            }
+
+            if (message.Speaker is { } speaker && !replacements.ContainsKey(speaker.Line)
+                && content.Names.TryGetValue(speaker.Name, out string? english) && english != speaker.Name)
+            {
+                replacements[speaker.Line] = (speaker.Line, RenameSpeaker(lines[speaker.Line].Text, english, speaker.Name));
+            }
+        }
+
+        if (replacements.Count == 0)
+        {
+            return data;
+        }
+
+        using var output = new MemoryStream(data.Length + 256);
+        for (int i = 0; i < lines.Count; i++)
+        {
+            RioLine line = lines[i];
+            if (replacements.TryGetValue(i, out var replacement))
+            {
+                output.Write(replacement.Bytes);
+                line = lines[replacement.LastLine];
+                i = replacement.LastLine;
+            }
+            else
+            {
+                output.Write(data, line.Start, line.Length);
+            }
+
+            output.Write(data, line.Start + line.Length, line.End - line.Start - line.Length); // the line break
+        }
+
+        return output.ToArray();
+    }
+
+    public IReadOnlyList<string> CheckTranslation(string translation)
+    {
+        var problems = new List<string>();
+        foreach ((char character, string reason) in Forbidden)
+        {
+            if (translation.Contains(character, StringComparison.Ordinal) && !problems.Contains(reason))
+            {
+                problems.Add(reason);
+            }
+        }
+
+        string game = ReplaceTypography(translation);
+        var missing = game.Where(c => c is not ('\n' or '\r') && !CanEncode(c)).Distinct().ToList();
+        if (missing.Count > 0)
+        {
+            problems.Add(
+                $"{string.Join(" ", missing.Select(c => $"'{c}'"))} can't be written in Shift-JIS, the only encoding the " +
+                "game reads");
+        }
+
+        string start = translation.TrimStart();
+        if (start.StartsWith(';') || start.StartsWith('【'))
+        {
+            problems.Add($"a line can't start with '{start[0]}': the game reads it as a {(start[0] == ';' ? "comment" : "speaker name")}");
+        }
+
+        return problems;
+    }
+
+    public IReadOnlyList<string> TranslationRules { get; } =
+    [
+        "Never use these characters, which the game drops, misreads or crashes on: { } $ _ | \\ * + @ ~",
+        "Use plain English letters and punctuation only: no accented letters or emoji.",
+        "Don't start a line with ';' or '【'.",
+    ];
+
+    /// <summary>Checks a translated speaker name for the game: its length and its characters.</summary>
+    public static IReadOnlyList<string> CheckName(string name)
+    {
+        var problems = new List<string>();
+        if (!name.All(CanEncode))
+        {
+            problems.Add("it has characters Shift-JIS can't hold");
+        }
+        else if (RioText.ShiftJis.GetByteCount(name) > MaxNameBytes)
+        {
+            problems.Add($"it's longer than {MaxNameBytes} bytes, which crashes the game");
+        }
+
+        if (name.IndexOfAny(['【', '】']) >= 0 || name.Any(c => Forbidden.Any(f => f.Character == c)))
+        {
+            problems.Add("it has characters the game can't show in a name");
+        }
+
+        return problems;
+    }
+
+    private static string UnitId(string path, RioMessage message) =>
+        $"{path}#{message.Index.ToString(CultureInfo.InvariantCulture)}";
+
+    /// <summary>
+    /// A translation as the game reads it: typographic punctuation in ASCII, rows joined with <c>_r</c>. Characters
+    /// the game can't take make <c>repack</c> stop, naming the line.
+    /// </summary>
+    internal static string ToGameText(string translation, string id)
+    {
+        string text = ReplaceTypography(translation.Replace("\r", "", StringComparison.Ordinal)).Trim();
+        foreach ((char character, string reason) in Forbidden)
+        {
+            if (text.Contains(character, StringComparison.Ordinal))
+            {
+                throw new VntException($"The translation of {id} has '{character}': {reason}. Run 'vnt validate' to list such lines.");
+            }
+        }
+
+        if (text.StartsWith(';') || text.StartsWith('【'))
+        {
+            throw new VntException($"The translation of {id} starts with '{text[0]}', which the game would misread.");
+        }
+
+        return string.Join(LineBreak, text.Split('\n').Select(row => row.Trim()));
+    }
+
+    /// <summary>
+    /// Shift-JIS has curly quotes, the ellipsis and the dash only in full width, which looks wrong between
+    /// half-width letters, so they become ASCII.
+    /// </summary>
+    internal static string ReplaceTypography(string text) => text
+        .Replace('“', '"').Replace('”', '"')
+        .Replace('‘', '\'').Replace('’', '\'')
+        .Replace("…", "...", StringComparison.Ordinal)
+        .Replace("—", "--", StringComparison.Ordinal);
+
+    private static byte[] Encode(string text, string id)
+    {
+        try
+        {
+            return RioText.ShiftJis.GetBytes(text);
+        }
+        catch (EncoderFallbackException ex)
+        {
+            throw new VntException($"The translation of {id} has characters Shift-JIS can't hold. Run 'vnt validate' to list them.", ex);
+        }
+    }
+
+    private static byte[] RenameSpeaker(string line, string english, string name)
+    {
+        if (CheckName(english) is { Count: > 0 } problems)
+        {
+            throw new VntException($"The speaker name '{english}' (for {name}) can't be used: {string.Join("; ", problems)}.");
+        }
+
+        int open = line.IndexOf('【', StringComparison.Ordinal);
+        int close = line.IndexOf('】', open + 1);
+        return RioText.ShiftJis.GetBytes(string.Concat(line.AsSpan(0, open + 1), english, line.AsSpan(close)));
+    }
+
+    private static bool CanEncode(char c)
+    {
+        try
+        {
+            RioText.ShiftJis.GetByteCount([c]);
+            return !char.IsSurrogate(c);
+        }
+        catch (EncoderFallbackException)
+        {
+            return false;
+        }
+    }
+}

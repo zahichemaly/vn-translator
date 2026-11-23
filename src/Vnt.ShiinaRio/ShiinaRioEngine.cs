@@ -1,13 +1,15 @@
 using Vnt.Core;
 using Vnt.Core.Engines;
 using Vnt.Core.Text;
+using Vnt.ShiinaRio.Txt;
 using Vnt.ShiinaRio.Warc;
 
 namespace Vnt.ShiinaRio;
 
 /// <summary>
-/// Shiina Rio (椎名里緒): detection from RIO.INI, WARC archives and the inspect report. The story is in Shift-JIS
-/// <c>.TXT</c> scripts; reading them, and building patches, come in later milestones (dev-docs/PHASE-8-SHIINA-RIO.md).
+/// Shiina Rio (椎名里緒): detection from RIO.INI, WARC archives, the inspect report and the story's Shift-JIS
+/// <c>.TXT</c> scripts (<see cref="RioTxtScriptFormat"/>). Building patches comes in a later milestone
+/// (dev-docs/PHASE-8-SHIINA-RIO.md).
 /// </summary>
 public sealed class ShiinaRioEngine : IEngine
 {
@@ -35,7 +37,7 @@ public sealed class ShiinaRioEngine : IEngine
 
     public IArchiveFormat? Archive { get; } = new WarcArchiveFormat();
 
-    public IReadOnlyList<IScriptFormat> ScriptFormats { get; } = [];
+    public IReadOnlyList<IScriptFormat> ScriptFormats { get; } = [new RioTxtScriptFormat()];
 
     /// <summary>Certain with a RIO.INI that names the engine; nearly so with WARC archives alone.</summary>
     public double Detect(string gameDirectory)
@@ -116,9 +118,13 @@ public sealed class ShiinaRioEngine : IEngine
 
     public IFontMetrics? LoadFont(string fileName, byte[] data) => null;
 
+    /// <summary>
+    /// Nothing to learn: patches store their scripts unencrypted. Checks the extracted scripts against the archive
+    /// index instead (see <see cref="ExtractedFiles"/>).
+    /// </summary>
     public Task<PatchEncryptionResult?> LearnPatchEncryptionAsync(
         string gameDirectory, string? ownPatchFileName, string extractedFolder, string projectDirectory, CancellationToken cancellationToken) =>
-        Task.FromResult<PatchEncryptionResult?>(null);
+        Task.FromResult(ExtractedFiles.Check(this, gameDirectory, extractedFolder));
 
     /// <summary>The archive's own name, without the <c>.BAK</c> our install adds.</summary>
     public static string ArchiveName(string path)

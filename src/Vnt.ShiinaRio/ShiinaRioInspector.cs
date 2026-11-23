@@ -63,7 +63,6 @@ internal static class ShiinaRioInspector
                 "'vnt unpack --from-folder'.");
         }
 
-        findings.Add("Reading Shiina Rio scripts isn't implemented yet, so 'vnt unpack' finds no text.");
         string? engineName = ini is { IsShiinaRio: true, Version: { } version } ? $"Shiina Rio {version} (from RIO.INI)" : null;
         return new InspectionReport(sections, findings, engineName);
     }
