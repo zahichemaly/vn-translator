@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Shiina Rio engine: RIO.INI, WARC archives (index cipher, YPK), detection and inspect. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Vnt.Core\Vnt.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Vnt.ShiinaRio.Tests" />
+  </ItemGroup>
+</Project>

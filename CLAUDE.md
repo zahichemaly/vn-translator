@@ -9,6 +9,8 @@ the site in [docs/](docs/index.md). Plan and decisions: [dev-docs/PLAN.md](dev-d
 - **`src/Vnt.Core`:** engine-agnostic: models, the unpack/export/import/repack/install pipeline, storage, word wrap
   (`Text/`).
 - **`src/Vnt.KiriKiri`:** XP3 archives (`Xp3/`), PSB and `.scn` scenarios (`Psb/`, `Scn/`), KAG text decoding, fonts.
+- **`src/Vnt.ShiinaRio`:** Shiina Rio (phase 8): `RIO.INI`, the registry's install folder, WARC archives (`Warc/`),
+  inspect. Plan: [dev-docs/PHASE-8-SHIINA-RIO.md](dev-docs/PHASE-8-SHIINA-RIO.md).
 - **`src/Vnt.Translation`:** AI translation (phase 7), with no engine or console code:
   - `Providers/`: Anthropic, OpenAI and local servers, over our own HTTP code (`Http/JsonHttp.cs`)
   - `Context/`: VNDB
@@ -62,7 +64,7 @@ the site in [docs/](docs/index.md). Plan and decisions: [dev-docs/PLAN.md](dev-d
 - **Real-game tests:** set the game folders first, from the repo root. The tests are skipped otherwise:
 
   ```powershell
-  $env:VNT_TEST_GAME = "$PWD\games\vn-game1"; $env:VNT_TEST_GAME2 = "$PWD\games\vn-game2"; $env:VNT_TEST_GAME3 = "$PWD\games\vn-game3"
+  $env:VNT_TEST_GAME = "$PWD\games\vn-game1"; $env:VNT_TEST_GAME2 = "$PWD\games\vn-game2"; $env:VNT_TEST_GAME3 = "$PWD\games\vn-game3"; $env:VNT_TEST_GAME5 = "$PWD\games\vn-game5"
   ```
 
   The second game's tests read the extracted files in `vn-game2\data`, checked against `data.xp3`'s index.
@@ -73,6 +75,8 @@ the site in [docs/](docs/index.md). Plan and decisions: [dev-docs/PLAN.md](dev-d
   - **After in-game checks:** run `vnt uninstall`. An installed test patch changes the patch name the tests
     expect, and they fail.
   - **Close the game first:** a running game locks `patch.xp3`.
+  - **Shiina Rio games read the registered install:** the fifth game, started from `games/vn-game5`, still reads
+    the folder its registry key names (`InstPath`). In-game checks go into that folder.
 - **Line endings:** the working copy mixes CRLF and LF files.
   - **The Edit tool:** keeps each file's line endings.
   - **Scripts that rewrite files:** keep the file's line endings too (read the bytes, replace, write them back).

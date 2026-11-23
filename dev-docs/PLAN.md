@@ -107,7 +107,10 @@ other engines can be added later without changing the core.
     - **Layout:** rows of 48 columns broken with `_r`, at most 3 rows per message.
     - **Limits:** speaker names up to 31 bytes; no `{ } $ | _ \ * + @ ~` in translations.
     - **Where the game looks:** it reads the install named in the registry, not its own folder.
-  - **Next:** milestone 8.1, reading WARC archives in vnt.
+  - **8.1, reading (done 2026-11-24):** the new `Vnt.ShiinaRio` project. `vnt init` recognizes the game, and
+    `vnt inspect` reads all ten WARC indexes and reports the scripts, the encrypted files and the folder the
+    registry names.
+  - **Next:** 8.2, the `.TXT` script format, with scripts from GARbro through `--from-folder`.
 - **Also open:** phase 3's remaining UI text (`.tjs`).
 
 ## Decisions
@@ -247,7 +250,7 @@ vn-translator/
       Psb/                       PsbReader, PsbWriter, PsbValue, PsbNameTree, PsbDocument (MDF)
       Scn/                       ScnScriptFormat, ScnText (placeholders)
       Profiles/                  default.json (embedded in the exe)
-    Vnt.ShiinaRio/               phase 8 (planned): WARC archives, .TXT scripts (see PHASE-8-SHIINA-RIO.md)
+    Vnt.ShiinaRio/               phase 8: RIO.INI, WARC archives, inspect; .TXT scripts next (PHASE-8-SHIINA-RIO.md)
     Vnt.Translation/             phase 7; knows nothing about game engines or the console
       Providers.cs               ITranslationProvider, the provider registry
       ApiKeyStore.cs             API keys, DPAPI-encrypted in %LOCALAPPDATA%\vnt\keys.json

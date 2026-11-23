@@ -1,8 +1,12 @@
 # Phase 8 — Shiina Rio engine (plan)
 
-**Status:** planned (2026-11-23); no vnt code yet. The findings this plan rests on are in
-[TEST-GAME5.md](TEST-GAME5.md). Milestone 8.0, four rounds of checks in the game, ran on 2026-11-24 and settled
-the design. Four small confirmations are open (see [8.0](#80-checks-in-the-game-before-code)); 8.1 is next.
+**Status:** 8.0 and 8.1 done (2026-11-24); 8.2 is next. The findings this plan rests on are in
+[TEST-GAME5.md](TEST-GAME5.md).
+- **8.0:** six rounds of checks in the game settled the design. Four small confirmations are open (see
+  [8.0](#80-checks-in-the-game-before-code)).
+- **8.1:** `vnt init` recognizes the test game, and `vnt inspect` reads all ten archive indexes. It reports the
+  scripts, the encrypted files and the registry's install folder. The cipher matches the Python probe's
+  answers, and 28 tests pass, the real-game ones included.
 
 The phase has two parts:
 - **Part 1, the story** (8.0–8.4): the `.TXT` scripts, from checks in the game to translated lines in it.
@@ -136,22 +140,26 @@ install, one look in the game and one restore. The user runs the game; the resul
 
 ```
 Vnt.ShiinaRio/
-  ShiinaRioEngine.cs        detection, archives, patch naming, wiring
-  ShiinaRioInspector.cs     the vnt inspect report
-  RioIni.cs                 RIO.INI: engine version ([椎名里緒 v2.48] → 2480), Arc=, window size
-  ShiinaRioWrapDefaults.cs  starting word-wrap settings: fixed columns, MS Gothic
+  ShiinaRioEngine.cs        detection, archives (the .BAK when present), patch naming, wiring     (8.1)
+  ShiinaRioInspector.cs     the vnt inspect report                                               (8.1)
+  RioIni.cs                 RIO.INI: engine version ([椎名里緒 v2.48] → 2480), Reg=, Arc=, window  (8.1)
+  RegisteredInstall.cs      the registry key RIO.INI names: InstPath, DataPath                   (8.1)
+  RioText.cs                Shift-JIS                                                            (8.1)
+  ShiinaRioWrapDefaults.cs  starting word-wrap settings: 48 columns, 3 rows                      (8.4)
   Warc/
-    WarcReader.cs           header, index, entries; extraction of unencrypted entries
-    WarcWriter.cs           copies the original's entries, adds new ones, writes the index
-    WarcKeyCipher.cs        the cipher keyed by the built-in string (the index; entries in 8.6)
-    WarcIndex.cs            index rows (name, offset, sizes, file time, flags) and the index layout
-    Ypk.cs                  zlib with the KMKM mask (reading and writing)
-    Yh1.cs                  Huffman (reading; MOVTBL.BIN uses it)
+    WarcFormat.cs           constants, index rows, entries, compression tags                     (8.1)
+    WarcKeyCipher.cs        the cipher keyed by the built-in string (the index; entries in 8.6)  (8.1)
+    WarcIndex.cs            the index: layouts, decrypting and encrypting, rows                  (8.1)
+    WarcReader.cs           header, index, entries; extraction of unencrypted entries            (8.1)
+    Ypk.cs                  zlib with the KMKM mask, reading and writing                         (8.1)
+    WarcWriter.cs           copies the original's data block, appends new entries, new index     (8.3)
+    Yh1.cs                  Huffman, when a readable YH1 entry turns up                          (later)
   Txt/
-    RioTxtParser.cs         lines: comments, commands, speakers, messages
-    RioTxtScriptFormat.cs   Extract / Inject / CheckTranslation
-    RioText.cs              ruby and escaping
+    RioTxtParser.cs         lines: comments, commands, speakers, messages                        (8.2)
+    RioTxtScriptFormat.cs   Extract / Inject / CheckTranslation                                  (8.2)
 ```
+
+YH1 waits: the test game's only YH1 entry (`MOVTBL.BIN`) is encrypted, so nothing could test a reader.
 
 `CommandServices.CreateDefault()` adds `new ShiinaRioEngine()` to the engine list, and the solution gets a
 `tests/Vnt.ShiinaRio.Tests` project.
@@ -165,9 +173,10 @@ Vnt.ShiinaRio/
 - **The folder the game really reads:**
   - **The setting:** `RIO.INI`'s `Reg=` names a registry key (under `HKEY_CURRENT_USER\Software`) whose
     `InstPath` the game uses instead of its own folder (TEST-GAME5.md).
-  - **At `init` and `inspect`:** vnt reads that key (`Microsoft.Win32.Registry`, part of .NET on Windows). When
-    `InstPath` names another folder, it says so and offers that folder as the game folder.
-  - **At `install`:** vnt refuses to install where the game won't look.
+  - **At `inspect`** (8.1): vnt reads that key (`Microsoft.Win32.Registry`, part of .NET on Windows). When
+    `InstPath` names another folder, it says so and how to switch: `vnt config game "<InstPath>"`.
+  - **At `init` and `install`** (8.3): `init` says the same; `install` refuses to install where the game won't
+    look.
 
 ### Reading WARC archives
 
@@ -369,7 +378,7 @@ next to it, renamed. There's no backup folder. For each patch file, `BR_T.WAR` f
 |---|---|---|
 | | **Part 1: the story** | |
 | 8.0 | **Checks in the game** with probe-built archives (S1–S6) | The answers are in TEST-GAME5.md and this plan is updated |
-| 8.1 | **Reading:** `Vnt.ShiinaRio` with detection, `RIO.INI`, the WARC reader (index cipher, YPK, YH1) and `inspect` | `vnt init` and `vnt inspect` describe the test game; every index reads in the real-game tests |
+| 8.1 | **Reading** *(done 2026-11-24)*: `Vnt.ShiinaRio` with detection, `RIO.INI`, the registry, the WARC reader (index cipher, YPK) and `inspect` | `vnt init` and `vnt inspect` describe the test game; every index reads in the real-game tests |
 | 8.2 | **Scripts:** the `.TXT` format, and `--from-folder` checks against the index | 88 scripts and 33,119 lines from GARbro's files; every script round-trips |
 | 8.3 | **Writing:** the WARC writer and archive-replacing patches in the core | A rebuilt `BR_T.WAR` keeps untouched entries identical; install, unpack-while-installed and uninstall work on the fake engine |
 | 8.4 | **In the game:** translated lines and names, wrap calibration, validate rules, docs | Items 1–5 of [Done when](#done-when) |
