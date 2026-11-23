@@ -1,8 +1,10 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Vnt.Cli.Tests.Fakes;
 using Vnt.KiriKiri;
+using Vnt.KiriKiri.Ks;
 using Vnt.KiriKiri.Psb;
 using Vnt.KiriKiri.Scn;
+using Vnt.KiriKiri.Text;
 using Vnt.KiriKiri.Xp3;
 
 namespace Vnt.Cli.Tests;
@@ -29,12 +31,13 @@ public sealed class RealGamePipelineTests
         string project = cli.ProjectDirectory("Test Game");
 
         CliResult unpack = await cli.RunOkAsync("unpack");
-        StringAssert.Contains(unpack.Out, "Found 50,373 lines in 108 scripts.");
+        // 50,373 scenario lines in 108 .scn files, plus 131 lines of help and config pages in 2 .ks scripts.
+        StringAssert.Contains(unpack.Out, "Found 50,504 lines in 110 scripts.");
         Assert.AreEqual("", unpack.Err, "No warnings for a normal unpack.");
 
         await cli.RunOkAsync("export");
         FakeGame.Translate(Path.Combine(project, "translation", "1_01.ks.scn.json"), new() { ["1_01.ks.scn#s2.t0"] = "This is," });
-        StringAssert.Contains((await cli.RunOkAsync("import")).Out, "1 of 50,373 lines translated");
+        StringAssert.Contains((await cli.RunOkAsync("import")).Out, "1 of 50,504 lines translated");
 
         CliResult repack = await cli.RunOkAsync("repack");
         StringAssert.Contains(repack.Out, "Patched 1 script with 1 translated line.");
@@ -69,7 +72,8 @@ public sealed class RealGamePipelineTests
         string project = cli.ProjectDirectory("Second Game");
 
         CliResult unpack = await cli.RunOkAsync("unpack", "--from-folder", Path.Combine(game, "data"));
-        StringAssert.Contains(unpack.Out, "Found 17,417 lines in 69 scripts.");
+        // 17,417 scenario lines in 69 .scn files, plus 167 lines in 6 .ks scripts (help, config and test scenes).
+        StringAssert.Contains(unpack.Out, "Found 17,584 lines in 75 scripts.");
         StringAssert.Contains(unpack.Out, "Word wrap: 700 px with fonts/SourceHanSansJP-Bold.otf at 26 px");
         StringAssert.Contains(unpack.Out, "'vnt repack' will encrypt the patch to match, using the key of sysscn/SourceHanSansJP-Heavy.otf");
 
@@ -77,7 +81,7 @@ public sealed class RealGamePipelineTests
         const string id = "scn/s101.txt.scn#s0.t6";
         const string english = "By the laws of the human side, nearly every crime there is had been committed by their hands.";
         FakeGame.Translate(Path.Combine(project, "translation", "scn", "s101.txt.scn.json"), new() { [id] = english });
-        StringAssert.Contains((await cli.RunOkAsync("import")).Out, "1 of 17,417 lines translated");
+        StringAssert.Contains((await cli.RunOkAsync("import")).Out, "1 of 17,584 lines translated");
         CliResult repack = await cli.RunOkAsync("repack");
         StringAssert.Contains(repack.Out, "Patched 1 script with 1 translated line.");
         StringAssert.Contains(repack.Out, "(encrypted to match the game's archives, with the key of sysscn/SourceHanSansJP-Heavy.otf)");
@@ -117,6 +121,52 @@ public sealed class RealGamePipelineTests
         StringAssert.Contains(((PsbString)text[2]).Value, @"\n", "Line breaks written as the file's own escape.");
         Assert.AreEqual(english, ((PsbString)text[7]).Value, "Speech text.");
         Assert.AreEqual(english, ((PsbString)text[8]).Value, "Search text.");
+        CollectionAssert.AreEquivalent(gameArchives, Directory.GetFiles(game, "*.xp3"), "Nothing is installed by this test.");
+    }
+
+    /// <summary>
+    /// The third test game (docs/TEST-GAME3.md) keeps its story in KAG .ks scripts. Runs only when VNT_TEST_GAME3
+    /// points to the game.
+    /// </summary>
+    [TestMethod]
+    public async Task ThirdGame_KsScripts_TranslatedLineEndsUpInThePatch()
+    {
+        string? game = Environment.GetEnvironmentVariable("VNT_TEST_GAME3");
+        if (string.IsNullOrEmpty(game))
+        {
+            Assert.Inconclusive("Set VNT_TEST_GAME3 to the third test game's folder to run this test.");
+            return;
+        }
+
+        string[] gameArchives = Directory.GetFiles(game, "*.xp3");
+        using var cli = new TestCli(new KiriKiriEngine());
+        await cli.RunOkAsync("init", game, "--name", "Third Game");
+        string project = cli.ProjectDirectory("Third Game");
+
+        CliResult unpack = await cli.RunOkAsync("unpack");
+        StringAssert.Contains(unpack.Out, "Found 24,538 lines in 97 scripts.");
+        Assert.AreEqual("", unpack.Err, "No warnings for a normal unpack.");
+
+        await cli.RunOkAsync("export");
+        const string id = "scenario/scenario02-3.ks#label002730.0";
+        const string english =
+            "The moment the signal to start came, Futaba froze completely, unable to think of a single line to say on the stage.";
+        FakeGame.Translate(Path.Combine(project, "translation", "scenario", "scenario02-3.ks.json"), new() { [id] = english });
+        StringAssert.Contains((await cli.RunOkAsync("import")).Out, "1 of 24,538 lines translated");
+        StringAssert.Contains((await cli.RunOkAsync("repack")).Out, "Patched 1 script with 1 translated line.");
+
+        using Xp3Reader patch = Xp3Reader.Open(Directory.GetFiles(Path.Combine(project, "build"), "*.xp3").Single());
+        Xp3Entry entry = patch.Xp3Entries.Single();
+        Assert.AreEqual("scenario02-3.ks", entry.Path, "Stored at the patch root, where the game looks.");
+        using var buffer = new MemoryStream();
+        await patch.ExtractAsync(entry, buffer, CancellationToken.None);
+        byte[] data = buffer.ToArray();
+        CollectionAssert.AreEqual(new byte[] { 0xFF, 0xFE }, data[..2], "UTF-16 with a byte order mark.");
+
+        string wrapped = new KsScriptFormat().Extract(entry.Path, data, new(new())).Single(u => u.Id.EndsWith("#label002730.0", StringComparison.Ordinal)).Source;
+        Assert.AreEqual(english, wrapped.Replace('\n', ' '), "Wrapped at spaces only.");
+        Assert.IsTrue(wrapped.Contains('\n', StringComparison.Ordinal), "Too long for one row of the detected width.");
+        StringAssert.Contains(KiriKiriText.Decode(data).Text, "[r]", "Line breaks written as [r].");
         CollectionAssert.AreEquivalent(gameArchives, Directory.GetFiles(game, "*.xp3"), "Nothing is installed by this test.");
     }
 }

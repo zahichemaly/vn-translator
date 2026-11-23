@@ -13,6 +13,8 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
 - **`tests/`:** MSTest projects. `tests/Shared/` is compiled into each of them. Fakes are in
   `tests/Vnt.Cli.Tests/Fakes`.
 - **`docs/`:** the plan, the Phase 7 plan, and one `TEST-GAMEn.md` per test game.
+- **`games/`:** a place to keep test games locally, one folder per game. Git ignores everything in it except
+  `.gitkeep`: game files are gigabytes and copyrighted, and are never committed.
 
 ## Rules
 
@@ -42,10 +44,10 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
 - **Published exe:** `artifacts/publish/Vnt.Cli/release_win-x64/vnt.exe`.
 - **Manual runs:** copy the exe into a scratch folder. Its projects go to `projects/` next to it, and
   `vnt.settings.json` remembers the active project.
-- **Real-game tests:** set the game folders first. They're skipped otherwise:
+- **Real-game tests:** set the game folders first, from the repo root. The tests are skipped otherwise:
 
   ```powershell
-  $env:VNT_TEST_GAME = "C:\Users\ZC-PC\Documents\Repos\vn-game"; $env:VNT_TEST_GAME2 = "C:\Users\ZC-PC\Documents\Repos\vn-game2"
+  $env:VNT_TEST_GAME = "$PWD\games\vn-game1"; $env:VNT_TEST_GAME2 = "$PWD\games\vn-game2"; $env:VNT_TEST_GAME3 = "$PWD\games\vn-game3"
   ```
 
   The second game's tests read the extracted files in `vn-game2\data`, checked against `data.xp3`'s index.

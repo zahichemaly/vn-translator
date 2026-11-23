@@ -1,13 +1,13 @@
 # Second test game
 
-A second KiriKiri game, used to check that `vnt` works beyond the first test game ([TEST-GAME.md](TEST-GAME.md)).
+A second KiriKiri game, used to check that `vnt` works beyond the first test game ([TEST-GAME1.md](TEST-GAME1.md)).
 Findings come from an inspection of the game files on 2026-11-23; the game's own files weren't modified. The
 in-game test patch described below is installed by `vnt install` and removed by `vnt uninstall`.
 
 | | |
 |---|---|
 | Title | 死に逝く君、館に芽吹く憎悪 (Bug System, 2016) |
-| Location | `C:\Users\ZC-PC\Documents\Repos\vn-game2` (outside this repo; game files are never committed) |
+| Location | `games/vn-game2` in this repo (git ignores it; game files are never committed) |
 | Engine | KiriKiri 2 (`bug02_yakata.exe`) with KAGEX |
 | Script system | Compiled `.txt.scn` scenarios (PSB) for the story, `.ks` / `.tjs` for the system and UI |
 | Rating | Adult title |

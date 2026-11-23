@@ -6,6 +6,10 @@ obj/
 # Test results
 TestResults/
 
+# Test games: kept here locally for testing, never committed (they're gigabytes and copyrighted)
+games/*
+!games/.gitkeep
+
 # IDE files
 .vs/
 .vscode/

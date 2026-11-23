@@ -174,6 +174,21 @@ public sealed class PipelineEndToEndTests
     }
 
     [TestMethod]
+    public async Task Unpack_WithNoReadableScripts_SaysSo()
+    {
+        // The third test game looked like this before .ks support: no error, no text, no hint.
+        using var cli = new TestCli();
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp));
+        cli.Temp.WriteFile("extracted/scenario/ch09.ks", "*start\n「こんにちは」[p]\n");
+
+        CliResult unpack = await cli.RunOkAsync("unpack", "--from-folder", cli.Temp.Combine("extracted"));
+
+        AssertMentions(unpack.Out, "Found 0 lines in 0 scripts.");
+        AssertMentions(unpack.Err, "warning: None of the game's files is a script vnt can read");
+        AssertMentions(unpack.Err, "Run 'vnt inspect'");
+    }
+
+    [TestMethod]
     public async Task UnpackFromFolder_UsesOneFilePerName()
     {
         // Folders left by other tools can hold copies of the same script; the game finds files by name.

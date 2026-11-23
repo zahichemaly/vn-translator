@@ -56,6 +56,13 @@ public sealed class Unpacker
 
             (int scripts, int units, int kept) = await ReadScriptsAsync(
                 engine, project, files, rawStaging, storeStaging, warnings, cancellationToken);
+            if (units == 0)
+            {
+                warnings.Add(files.Count == 0
+                    ? "None of the game's files is a script vnt can read, so there's no text to translate. " +
+                      "Run 'vnt inspect' to see which script types the game uses."
+                    : $"The {files.Count:N0} scripts hold no text vnt recognizes. Run 'vnt inspect' to see which script types the game uses.");
+            }
 
             FileSystem.ReplaceDirectory(rawStaging, project.RawDirectory);
             FileSystem.ReplaceDirectory(storeStaging, project.StoreDirectory);

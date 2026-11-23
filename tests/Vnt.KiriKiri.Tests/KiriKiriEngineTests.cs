@@ -100,7 +100,7 @@ public sealed class KiriKiriEngineTests
         Assert.AreEqual(_engine.GetOverrideKey("scn/1_01.ks.scn"), _engine.GetOverrideKey("1_01.KS.scn"));
     }
 
-    /// <summary>Runs against the real test game when VNT_TEST_GAME points to it (see docs/TEST-GAME.md).</summary>
+    /// <summary>Runs against the real test game when VNT_TEST_GAME points to it (see docs/TEST-GAME1.md).</summary>
     [TestMethod]
     public void RealTestGame_IsDetectedAndGetsPatch2()
     {

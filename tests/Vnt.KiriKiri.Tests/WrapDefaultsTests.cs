@@ -76,7 +76,7 @@ public sealed class WrapDefaultsTests
         Assert.IsTrue(File.Exists(temp.Combine("project", "fonts", "SourceHanSansJP-Bold.otf")));
     }
 
-    /// <summary>Runs against the real test game when VNT_TEST_GAME points to it (see docs/TEST-GAME.md).</summary>
+    /// <summary>Runs against the real test game when VNT_TEST_GAME points to it (see docs/TEST-GAME1.md).</summary>
     [TestMethod]
     public async Task RealGame_GetsItsMessageWindowAndFont()
     {

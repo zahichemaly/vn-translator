@@ -12,7 +12,8 @@ in a real game:
 - everything is repacked into a patch the game loads (for encrypted games, encrypted to match, so no extra DLL
   is needed)
 
-`.ks` scripts and AI translation come next. See [docs/PLAN.md](docs/PLAN.md) for the full plan.
+Story text in KAG `.ks` scripts is read too. AI translation comes next. See [docs/PLAN.md](docs/PLAN.md) for the
+full plan.
 
 ## Using vnt
 
@@ -76,6 +77,7 @@ For AI coding agents:
 
 - [docs/JOURNEY.md](docs/JOURNEY.md): translating a game from start to finish, step by step
 - [docs/PLAN.md](docs/PLAN.md): decisions, architecture, phases and risks
-- [docs/TEST-GAME.md](docs/TEST-GAME.md): the game used for testing and what was found in it
+- [docs/TEST-GAME1.md](docs/TEST-GAME1.md): the game used for testing and what was found in it
 - [docs/TEST-GAME2.md](docs/TEST-GAME2.md): a second test game, with encrypted archives
+- [docs/TEST-GAME3.md](docs/TEST-GAME3.md): a third test game, whose story is in `.ks` scripts
 - [docs/PHASE-7-AI-TRANSLATION.md](docs/PHASE-7-AI-TRANSLATION.md): the plan for AI translation

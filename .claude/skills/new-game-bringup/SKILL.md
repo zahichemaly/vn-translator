@@ -1,15 +1,17 @@
 ---
 name: new-game-bringup
-description: Bring up vnt on a visual novel it hasn't been tested with, step by step - inspect, unpack, survey the scripts, round-trip checks, a few translated lines, in-game tests, and a docs/TEST-GAMEn.md write-up. Use when the user asks to test vnt on another game, or when a game gives no text, wrong text, broken codes or a patch the game rejects.
+description: Bring up vnt on a visual novel it hasn't been tested with, step by step - inspect, unpack, survey the .scn or .ks scripts, round-trip checks, a few translated lines, in-game tests, and a docs/TEST-GAMEn.md write-up. Use when the user asks to test vnt on another game, or when a game gives no text, wrong text, broken codes or a patch the game rejects.
 ---
 
 # Bringing up vnt on a new game
 
-The procedure that found seven problems in the second test game (docs/TEST-GAME2.md). Work through it in order;
-each step lists what went wrong before, so look there first.
+The procedure that found seven problems in the second test game (docs/TEST-GAME2.md) and five in the third
+(docs/TEST-GAME3.md). Work through it in order; each step lists what went wrong before, so look there first.
 
 **Ground rules:**
-- **The game folder is read-only,** except for `vnt install`. Never copy game files into the repo.
+- **The game folder is read-only,** except for `vnt install`.
+- **Game files never go into git:** keep them in the repo's `games/` folder, which git ignores, or outside the
+  repo.
 - **Probes are read-only too:** inspect with vnt and the probe scripts, don't modify the game.
 - **Archives that fail their checksums:** switch to the `encrypted-games` skill for steps 2–3, then come back.
 
@@ -30,8 +32,10 @@ each step lists what went wrong before, so look there first.
 
 - `vnt unpack`, or `vnt unpack --from-folder <extracted files>` for encrypted games.
 - **Compare the counts** with anything independent: VNDB, a readme, an earlier patch, or the survey in step 3.
-- **0 lines found:** check which files the script formats accept (`CanHandle`).
+- **0 lines found:** `unpack` warns about it. Check which files the script formats accept (`CanHandle`) and what
+  `vnt inspect` lists.
   - **Before:** `.scn` was limited to `*.ks.scn`, and the second game's scenarios are `*.txt.scn`.
+  - **Before:** `.ks` wasn't read at all, and the third game's story is in `.ks` scripts.
 - **Duplicate-name warning from `--from-folder`:** the folder has copies made by other tools. Use a folder with
   only the game's own files, or check the kept copy is the original.
 
@@ -52,6 +56,21 @@ For each finding, check the matching vnt behaviour.
 | speech/search copies | Translated lines must update them; untranslated lines must keep them | They stayed Japanese |
 | ruby readings | Stay as plain text; `CheckTranslation` flags `[` in English | |
 | speakers | Become `names.json`; display names win over internal names | |
+
+For `.ks` (KAG) scripts:
+
+```
+python -I .claude/skills/new-game-bringup/scripts/ks_survey.py "<project>\raw"
+```
+
+| Survey line | What to check | What happened before |
+|---|---|---|
+| tags ending text lines | The page end (`[p]`, or the game's own macro such as `[ps]`) ends a message without configuration | The third game ends every page with `[ps]` |
+| tags after text on a line | Each must be in `KagParser.InlineTags`, or it splits the message | `[r]` (line break), `[l]` (placeholder), `[ruby]` |
+| tags before text on a line | Name tags give speakers; their attribute is what `names.json` translates | `[name fn="双葉"]`; ruby on a message's first character |
+| macros used around text | Read their definitions: does the name macro print the attribute, does the page macro contain `[p]`? | `name` prints `%fn` with `[ch text=…]`; `ps` contains `[p]` |
+| literal `[` or `《` in text | Ruby shows as `[よみ]字`; check `《…》` isn't misread | The third game uses `《…》` as title brackets |
+| (vnt's line count is too high) | Tag lines read as text: a stray quote in a tag | `charac="…"" leftc=…` in 40 tags; KAG only quotes at a value's start |
 
 **Read the game's own scripts** when they're readable (`raw/`, or the extracted folder). They settle questions
 the survey can't:
@@ -104,6 +123,8 @@ Ask the user before each launch, and say exactly what to look at.
 
 1. **Does the game load our patch?**
    - **Build it:** `vnt repack --wrap-test`, then `vnt install`.
+   - **Which script:** the test goes into the first story script (one with speakers). Check the script name it
+     prints is one a new game reaches; otherwise pass `--script <path>`.
    - **What to do:** start a new game.
    - **A crash or "invalid psb file":** the game decrypts our patch too; see `encrypted-games`.
 2. **Width:**

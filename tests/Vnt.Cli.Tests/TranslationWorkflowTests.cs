@@ -230,6 +230,24 @@ public sealed class TranslationWorkflowTests
     }
 
     [TestMethod]
+    public async Task WrapTest_UsesTheFirstStoryScript_OrTheOneAskedFor()
+    {
+        // Games also have menu and demo scripts, which may sort first but aren't shown when a new game starts.
+        var engine = new FakeEngine { SuggestedWrap = new WrapSettings { Mode = WrapMode.Fixed, Width = 40 } };
+        using var cli = new TestCli(engine);
+        string game = FakeGame.Create(cli.Temp);
+        FakeGame.WriteArchive(Path.Combine(game, "patch2.fakearc"), new() { ["a/menu.fakescript"] = "設定\n音量\n画面\n" });
+        await cli.RunOkAsync("init", game);
+        await cli.RunOkAsync("unpack");
+
+        AssertMentions((await cli.RunOkAsync("repack", "--wrap-test")).Out, $"the first lines of {Ch01} are replaced");
+        AssertMentions(
+            (await cli.RunOkAsync("repack", "--wrap-test", "--script", "a/menu.fakescript")).Out,
+            "the first lines of a/menu.fakescript are replaced");
+        AssertMentions((await cli.RunAsync("repack", "--wrap-test", "--script", "missing.fakescript")).Err, "No script named 'missing.fakescript'");
+    }
+
+    [TestMethod]
     public async Task WrapTest_KeepsTheSampleInTheWindow_AndShowsAShrunkLine()
     {
         var engine = new FakeEngine { SuggestedWrap = new WrapSettings { Mode = WrapMode.Fixed, Width = 40, MaxLines = 2, MinScale = 80 } };

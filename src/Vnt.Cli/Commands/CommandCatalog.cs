@@ -86,7 +86,10 @@ public static class CommandCatalog
             (invocation, context, ct) => PipelineCommands.ValidateAsync(services, invocation, context, ct)),
         new(new CommandSpec(
                 "repack", "Put translations into the scripts and build the patch archive", PipelineGroup, [],
-                [new("wrap-test", "Build a calibration patch to check the word-wrap width in the game")]),
+                [
+                    new("wrap-test", "Build a calibration patch to check the word-wrap width in the game"),
+                    new("script", "With --wrap-test: the script to put the test in (default: the first story script)", "path"),
+                ]),
             (invocation, context, ct) => PipelineCommands.RepackAsync(services, invocation, context, ct)),
         new(new CommandSpec(
                 "install", "Copy the patch into the game folder, backing up replaced files", PipelineGroup, [], []),

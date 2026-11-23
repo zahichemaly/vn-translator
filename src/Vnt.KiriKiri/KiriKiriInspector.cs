@@ -244,12 +244,12 @@ internal static partial class KiriKiriInspector
         if (scenarios > 0)
         {
             findings.Add(
-                $"Found {Count(scenarios, "compiled .scn scenario")}: the story text is most likely in these " +
-                $"(supported in phase 5), with {Count(scripts, ".ks script")} for the system and menus (phase 3).");
+                $"Found {Count(scenarios, "compiled .scn scenario")}: the story text is most likely in these, " +
+                $"with {Count(scripts, ".ks script")} for the system and menus.");
         }
         else if (scripts > 0)
         {
-            findings.Add($"Found {Count(scripts, ".ks script")}: the story text is in these (supported in phase 3).");
+            findings.Add($"Found {Count(scripts, ".ks script")}: the story text is in these.");
         }
         else
         {

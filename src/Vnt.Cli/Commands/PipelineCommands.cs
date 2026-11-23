@@ -201,7 +201,7 @@ internal static class PipelineCommands
     {
         Project project = await OpenProjectAsync(services, invocation, context, ct);
         RepackResult result = await new Repacker(services.Engines)
-            .RunAsync(project, new RepackOptions(WrapTest: invocation.HasOption("wrap-test")), ct);
+            .RunAsync(project, new RepackOptions(WrapTest: invocation.HasOption("wrap-test"), WrapTestScript: invocation.Option("script")), ct);
 
         if (result.WrapTest is { } test)
         {

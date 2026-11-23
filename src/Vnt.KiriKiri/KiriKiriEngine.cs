@@ -1,6 +1,7 @@
 using System.Globalization;
 using Vnt.Core.Engines;
 using Vnt.Core.Text;
+using Vnt.KiriKiri.Ks;
 using Vnt.KiriKiri.Scn;
 using Vnt.KiriKiri.Text;
 using Vnt.KiriKiri.Xp3;
@@ -21,7 +22,7 @@ public sealed class KiriKiriEngine : IEngine
 
     public IArchiveFormat? Archive { get; } = new Xp3ArchiveFormat();
 
-    public IReadOnlyList<IScriptFormat> ScriptFormats { get; } = [new ScnScriptFormat()];
+    public IReadOnlyList<IScriptFormat> ScriptFormats { get; } = [new ScnScriptFormat(), new KsScriptFormat()];
 
     public double Detect(string gameDirectory)
     {
@@ -66,14 +67,14 @@ public sealed class KiriKiriEngine : IEngine
 
     /// <summary>
     /// KiriKiri finds most files by name through its search paths, so a patch replaces a file by its name
-    /// alone. The test game's official patch relies on this (see docs/TEST-GAME.md); confirmed in phase 2.
+    /// alone. The test game's official patch relies on this (see docs/TEST-GAME1.md); confirmed in phase 2.
     /// </summary>
     public string GetOverrideKey(string entryPath) => Path.GetFileName(entryPath).ToLowerInvariant();
 
     /// <summary>
     /// Files at the root of data.xp3 sit in the folder the game starts from, so it finds them before searching
     /// patch archives and no patch can replace them. The test game showed this: a patched AppConfig.tjs was
-    /// ignored while a patched system/Utils.tjs worked (docs/TEST-GAME.md).
+    /// ignored while a patched system/Utils.tjs worked (docs/TEST-GAME1.md).
     /// </summary>
     public bool IsReplaceable(string archivePath, string entryPath) =>
         !(IsMainArchive(archivePath) && !entryPath.Contains('/', StringComparison.Ordinal));

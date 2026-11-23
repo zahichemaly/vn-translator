@@ -6,8 +6,9 @@ using Vnt.Core.Text;
 
 namespace Vnt.Core.Pipeline;
 
-/// <param name="WrapTest">Build a calibration patch instead: a ruler and a wrapped sample replace the first lines of the first script.</param>
-public sealed record RepackOptions(bool WrapTest = false);
+/// <param name="WrapTest">Build a calibration patch instead: a ruler and a wrapped sample replace the first lines of a script.</param>
+/// <param name="WrapTestScript">The script for the wrap test; by default the first story script (one with speakers).</param>
+public sealed record RepackOptions(bool WrapTest = false, string? WrapTestScript = null);
 
 /// <param name="PatchPath">The built patch archive in the project's <c>build/</c> folder.</param>
 /// <param name="ScriptCount">Scripts put into the patch.</param>
@@ -99,11 +100,7 @@ public sealed class Repacker
 
         if (options.WrapTest)
         {
-            (StoreFile store, string script) = stores.FirstOrDefault(s => s.Store.Units.Count(u => u.Kind == TextKind.Dialogue) >= 3);
-            if (store is null)
-            {
-                throw new VntException("No script has three dialogue lines to use for the word-wrap test. Run 'vnt unpack' first.");
-            }
+            (StoreFile store, string script) = ChooseWrapTestScript(stores, options.WrapTestScript);
 
             List<TextUnit> lines = store.Units.Where(u => u.Kind == TextKind.Dialogue).Take(4).ToList();
             IScriptFormat? format = engine.ScriptFormats.FirstOrDefault(f => f.Id == store.Format);
@@ -206,6 +203,43 @@ public sealed class Repacker
         string patchPath = Path.Combine(project.BuildDirectory, patchFileName);
         ArchiveBuildResult built = await archive.BuildAsync(patchPath, packFiles, project.Root, cancellationToken);
         return new RepackResult(patchPath, packFiles.Count, lineCount, names.Count, testInfo, built.Encryption, shrunk, smallestScale);
+    }
+
+    /// <summary>
+    /// The script whose first lines the wrap test replaces: the one asked for, or else the first story script, one
+    /// with speakers and at least three lines. Games also have menu, help and demo scripts the player may never see
+    /// when starting a new game.
+    /// </summary>
+    private static (StoreFile Store, string Script) ChooseWrapTestScript(
+        List<(StoreFile Store, string Script)> stores, string? wanted)
+    {
+        static bool HasThreeLines(StoreFile store) => store.Units.Count(u => u.Kind == TextKind.Dialogue) >= 3;
+
+        if (wanted is not null)
+        {
+            string normalized = SafePaths.Normalize(wanted) ?? wanted;
+            (StoreFile Store, string Script) match = stores.FirstOrDefault(s =>
+                string.Equals(s.Script, normalized, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(Path.GetFileName(s.Script), normalized, StringComparison.OrdinalIgnoreCase));
+            if (match.Store is null)
+            {
+                throw new VntException($"No script named '{wanted}' was unpacked. 'vnt status' lists the scripts.");
+            }
+
+            return HasThreeLines(match.Store)
+                ? match
+                : throw new VntException($"{match.Script} has fewer than three dialogue lines, which the word-wrap test needs.");
+        }
+
+        (StoreFile Store, string Script) chosen = stores.FirstOrDefault(s => HasThreeLines(s.Store) && s.Store.Units.Any(u => u.Speaker is not null));
+        if (chosen.Store is null)
+        {
+            chosen = stores.FirstOrDefault(s => HasThreeLines(s.Store));
+        }
+
+        return chosen.Store is not null
+            ? chosen
+            : throw new VntException("No script has three dialogue lines to use for the word-wrap test. Run 'vnt unpack' first.");
     }
 
     /// <summary>Whether lines may be drawn smaller: the settings allow it and the script format can change the size.</summary>
