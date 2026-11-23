@@ -37,7 +37,8 @@ public sealed record WrapSettings
     /// <summary>
     /// The smallest text size, in percent, that a line too long for the window may be drawn at to fit in
     /// <see cref="MaxLines"/>. 100 (the default) never shrinks. It needs a script format that can change the text
-    /// size, such as KiriKiri's <c>%90;</c>, and a font drawn at any size (not a pre-rendered one).
+    /// size, such as <c>%90;</c> in KiriKiri's .scn or <c>[font size=…]</c> in .ks, and a font drawn at any size (not a
+    /// pre-rendered one).
     /// </summary>
     public int MinScale { get; init; } = 100;
 

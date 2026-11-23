@@ -93,7 +93,7 @@ public sealed class ScnScriptFormat : IScriptFormat
     /// <c>%90;</c> draws the rest of the message at 90% of the normal size, and <c>%;</c> goes back to the normal
     /// size so the next message isn't affected (KAGEX's <c>TextTagConverter.tjs</c>).
     /// </summary>
-    public string? ScaleText(string translation, int percent) => $"{{%{percent};}}{translation}{{%;}}";
+    public string? ScaleText(string translation, int percent, double fontSize) => $"{{%{percent};}}{translation}{{%;}}";
 
     /// <summary>
     /// A translatable string in the value tree (<paramref name="Raw"/> as stored), how to replace it, and how to

@@ -106,7 +106,8 @@ in-game test patch described below is installed by `vnt install` and removed by 
   - `message0` at `left=300`, 1,500 px wide
   - margins 69 px (left) and 280 px (right), so a 1,151 px text area
   - the name plate in a separate layer, at font size 37
-- **Calibration:** pending (see "In-game test").
+- **Calibrated settings:** proportional, 1,151 px, `C:\Windows\Fonts\meiryo.ttc` at 35 px, pitch −1, 3 rows,
+  `minScale` 80 (see "In-game test"). `vnt init` doesn't detect these yet; they're set by hand in `project.json`.
 
 ## What vnt needed to change
 
@@ -132,6 +133,14 @@ in-game test patch described below is installed by `vnt install` and removed by 
    - **Problem:** `unpack` deleted the old `raw/` folder before moving the new one in. A failed move (here, an
      access-denied error from a sandboxed shell) lost it.
    - **Fix:** the old folder is now set aside and put back on failure, and moves are retried briefly.
+6. **Shrinking long lines in `.ks`:**
+   - **Problem:** the window holds 3 rows and draws a 4th over the save/load bar, and `.ks` had no way to draw a
+     line smaller.
+   - **Fix:** `[font size=N]` before the line and `[font size=default]` after it. The game's
+     `MessageLayer.setFont` changes only the size for these, while `[resetfont]` would also reset the face and
+     colour. KAG sizes are whole pixels, so the size is rounded down (90% of 35 px is 31).
+   - **Safe here:** story messages never contain font tags of their own; the 21 `[font]` tags are in system and
+     menu scripts.
 
 **What the first two games now gain:** their `.ks` files are read as well.
 - **First game:** 131 lines of config and FAQ help pages, now 50,504 lines in 110 scripts.
@@ -146,20 +155,27 @@ in-game test patch described below is installed by `vnt install` and removed by 
 | `vnt inspect` | Not encrypted; 135 `.ks` scripts hold the story; our patch will be `patch.xp3` |
 | `vnt unpack` | 135 files, **24,538 lines in 97 scripts** |
 | `vnt repack --wrap-test` | The ruler, sample and closing line replace the first three messages of `scenario/scenario01-1.ks`. Only those messages change; tags and labels stay |
+| `vnt repack --wrap-test` (Meiryo) | 1,151 px with Meiryo at 35 px, pitch −1, 4 rows; one digit is 20.74 px |
+| `vnt repack --wrap-test` (3 rows, `minScale` 80) | Ruler, 3-row sample, a line drawn at 90% with `[font size=31]`, closing line |
 
 ## In-game test
 
-The word-wrap test patch is installed as `patch.xp3`.
+Each word-wrap test patch was installed as `patch.xp3`, then removed with `vnt uninstall`.
 
 1. **Start a new game: the ruler showed.** The game reads `.ks` scripts from our patch:
    - written as UTF-16, though its own are Shift-JIS
    - stored flat
    - with no `version.dll`
-2. **Calibrate (pending):**
-   - **Width:** count the ruler's digits on its first row and set them with `vnt config wrap-width <n>` (in
-     columns).
-   - **Rows:** check how many rows the window holds.
-3. **Clean up:** `vnt uninstall`, with the game closed.
+2. **Calibrated,** with the project switched to proportional mode and Meiryo:
+   - **Width:** the ruler showed **55 digits** on its first row. 55 × 20.74 = 1,141 px fits and 56 × 20.74 =
+     1,161 px doesn't, so the 1,151 px text area from `macro.ks` is right and stays.
+   - **Sample:** words weren't split, and rows 1–3 ended close to the right edge without running past it.
+   - **Rows:** the 4th row overlapped the Q.SAVE / Q.LOAD bar, so `maxLines` is now 3. Like the second game, the
+     game draws extra rows over the buttons instead of starting a new page.
+   - **Shrinking, confirmed:** lines over 3 rows are now drawn smaller with `[font size=31]` …
+     `[font size=default]` (`minScale` 80). In a second test patch, the third line was drawn at 90% (31 px) and
+     fit in 3 rows, clear of the bar, and the line after it was back at full size.
+3. **Cleaned up:** `vnt uninstall`, with the game closed.
 
 ## Round-trip targets
 
@@ -180,7 +196,7 @@ it isn't encrypted.
 
 ## Not checked yet
 
-- The real message window: width and rows (see "In-game test").
+- Real translated text in the game.
 - How long English names fit the name plate.
 - Whether the game shows choices anywhere, and how.
 - UI text in the 33 `.tjs` files (the rest of phase 3).

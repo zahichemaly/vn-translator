@@ -32,6 +32,9 @@ public sealed class TextFitter
     /// <summary>The measurer at the normal text size.</summary>
     public ITextMeasurer Measurer { get; }
 
+    /// <summary>The normal text size in pixels.</summary>
+    public double FontSize => _settings.FontSize;
+
     /// <summary>The smallest size lines may shrink to, or 100 when shrinking is off.</summary>
     public int MinScale => Math.Clamp(_settings.MinScale, SmallestScale, 100);
 

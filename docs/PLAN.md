@@ -78,7 +78,11 @@ other engines can be added later without changing the core.
     - the wrap test picks the first story script (`--script` chooses one)
     - `unpack`'s folder swap can no longer lose the old folder
   - **Confirmed in the game:** it reads `.ks` scripts from our patch, written as UTF-16.
-  - **Still open:** word-wrap calibration for the game, and UI text in `.tjs` files.
+  - **Calibrated:** 55 ruler digits per row confirm the 1,151 px text area, measured with Meiryo; the window
+    holds 3 rows, and a 4th overlaps the save/load bar.
+  - **Shrinking in `.ks`:** lines over 3 rows are drawn smaller with `[font size=N]` … `[font size=default]`.
+    Confirmed in the game: a line drawn at 90% fit in 3 rows.
+  - **Still open:** UI text in `.tjs` files.
 - **Next:** phase 3's remaining UI text (`.tjs`), or phase 7 (AI translation) to start
   translating the story. Phase 7 is planned in detail in
   [PHASE-7-AI-TRANSLATION.md](PHASE-7-AI-TRANSLATION.md).
@@ -491,7 +495,9 @@ Built in phase 6 and calibrated in the test game.
   - **Why:** games may not start a new page when a message needs more rows than the window shows. The second
     test game draws the extra rows over its buttons.
   - **Shrinking:** `repack` draws such lines smaller, at the largest size from 95% down to `minScale` (5% steps)
-    at which they fit. The script format writes the size code; for `.scn` that's `%90;…%;`.
+    at which they fit. The script format writes the size code:
+    - **`.scn`:** `%90;…%;`
+    - **`.ks`:** `[font size=31]…[font size=default]`, in pixels, rounded down (here 90% of 35 px)
   - **Defaults:** detection sets `minScale` to 80 for fonts drawn at any size, and to 100 (never shrink) for
     pre-rendered `.tft` fonts, whose sizes are fixed. `vnt config wrap-min-scale <n>` changes it.
 - **Overflow warnings:** `vnt validate` reports translations that need more rows than `maxLines` even at

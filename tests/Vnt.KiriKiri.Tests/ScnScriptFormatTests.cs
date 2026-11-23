@@ -238,7 +238,7 @@ public sealed class ScnScriptFormatTests
         const string path = "s101.txt.scn";
         byte[] original = EscapedScenario();
         IReadOnlyList<TextUnit> units = _format.Extract(path, original, Profile);
-        string scaled = _format.ScaleText("A long line,\nshrunk.", 90)!;
+        string scaled = _format.ScaleText("A long line,\nshrunk.", 90, 24)!;
 
         byte[] patched = _format.Inject(path, original, Lines(new() { [units[0].Id] = scaled }), Profile);
 

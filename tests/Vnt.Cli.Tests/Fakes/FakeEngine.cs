@@ -187,7 +187,7 @@ internal sealed class FakeScriptFormat : IScriptFormat
         translation.StartsWith('#') ? ["starts with '#', which makes the line a comment"] : [];
 
     /// <summary>A size marker like <c>{size 90%}</c> in front of the line.</summary>
-    public string? ScaleText(string translation, int percent) => $"{{size {percent}%}}{translation}";
+    public string? ScaleText(string translation, int percent, double fontSize) => $"{{size {percent}%}}{translation}";
 
     private static List<(int Index, TextUnit Unit)> Parse(string path, byte[] data)
     {

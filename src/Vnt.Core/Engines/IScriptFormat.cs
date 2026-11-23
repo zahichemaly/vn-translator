@@ -28,7 +28,9 @@ public interface IScriptFormat
     /// as <c>{placeholders}</c>, or null when the format can't change the size. Used to fit lines too long for the
     /// message window (see <see cref="Text.WrapSettings.MinScale"/>).
     /// </summary>
-    string? ScaleText(string translation, int percent) => null;
+    /// <param name="fontSize">The normal text size in pixels (<see cref="Text.WrapSettings.FontSize"/>), for formats
+    /// that set sizes in pixels rather than in percent.</param>
+    string? ScaleText(string translation, int percent, double fontSize) => null;
 }
 
 /// <summary>What to put into a script.</summary>

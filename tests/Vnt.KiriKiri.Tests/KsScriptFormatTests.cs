@@ -135,6 +135,34 @@ public sealed class KsScriptFormatTests
     }
 
     [TestMethod]
+    public void ScaledText_SetsTheFontSizeAndPutsItBack()
+    {
+        Assert.AreEqual("{[font size=31]}A line{[font size=default]}", _format.ScaleText("A line", 90, 35), "31.5 px rounds down.");
+        Assert.AreEqual("{[font size=28]}A line{[font size=default]}", _format.ScaleText("A line", 80, 35));
+        Assert.AreEqual("{[font size=22]}A line{[font size=default]}", _format.ScaleText("A line", 95, 24));
+
+        byte[] original = ShiftJis(Scenario);
+        var translations = new Dictionary<string, string>
+        {
+            [Path + "#start.0"] = _format.ScaleText("A long line,\nshrunk.", 90, 35)!,
+            [Path + "#label2.1"] = _format.ScaleText("*sigh* Myself", 90, 35)!,
+        };
+
+        byte[] patched = _format.Inject(Path, original, new PatchContent(translations, PatchContent.NoNames), Profile);
+
+        string expected = Scenario
+            .Replace("「待って」", "[font size=31]A long line,[r]shrunk.[font size=default]", StringComparison.Ordinal)
+            .Replace("[ruby text=丶]自分", "[font size=31]*sigh* Myself[font size=default]", StringComparison.Ordinal);
+        Assert.AreEqual(expected, Decode(patched), "A '*' after the size tag no longer starts the line, so it needs no [ch].");
+
+        IReadOnlyList<TextUnit> after = _format.Extract(Path, patched, Profile);
+        Assert.AreEqual(
+            "{[font size=31]}A long line,\nshrunk.", after[0].Source,
+            "The size tags are inline, so the message stays whole; like any tag after the last text, the closing one stays outside it.");
+        Assert.AreEqual("双葉", after[0].Speaker);
+    }
+
+    [TestMethod]
     public void AStrayQuoteInATag_DoesNotHideItsEnd()
     {
         // From the third test game: a doubled quote after an attribute value. KAG only treats a quote as quoting

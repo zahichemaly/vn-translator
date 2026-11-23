@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Vnt.Core.Engines;
 using Vnt.Core.Models;
@@ -77,6 +78,17 @@ public sealed class KsScriptFormat : IScriptFormat
     /// <c>[よみ]字</c> isn't written back; an English translation simply leaves it out.
     /// </summary>
     public IReadOnlyList<string> CheckTranslation(string translation) => [];
+
+    /// <summary>
+    /// <c>[font size=31]</c> draws the rest of the message at that size in pixels, and <c>[font size=default]</c>
+    /// goes back to the normal size. Unlike <c>[resetfont]</c>, it leaves the face, colour and bold alone
+    /// (KAG's <c>MessageLayer.setFont</c>). The size is rounded down, so the line is never wider than measured.
+    /// </summary>
+    public string? ScaleText(string translation, int percent, double fontSize)
+    {
+        int size = Math.Max(1, (int)Math.Floor(fontSize * percent / 100 + 1e-9));
+        return $"{{[font size={size.ToString(CultureInfo.InvariantCulture)}]}}{translation}{{[font size=default]}}";
+    }
 
     private static string UnitId(string path, KagMessage message) =>
         message.Label is null ? $"{path}#{message.Index}" : $"{path}#{message.Label}.{message.Index}";
