@@ -83,15 +83,17 @@ other engines can be added later without changing the core.
   - **Shrinking in `.ks`:** lines over 3 rows are drawn smaller with `[font size=N]` … `[font size=default]`.
     Confirmed in the game: a line drawn at 90% fit in 3 rows.
   - **Still open:** UI text in `.tjs` files.
-- **Phase 7 (AI translation): milestone 7.1 done** (2026-11-23), planned in
+- **Phase 7 (AI translation): milestones 7.1–7.5 done** (2026-11-23), planned in
   [PHASE-7-AI-TRANSLATION.md](PHASE-7-AI-TRANSLATION.md).
   - **Built:**
     - `vnt config model` and `vnt config api-key` (keys DPAPI-encrypted in `%LOCALAPPDATA%\vnt`)
     - the golden prompt (`prompt.md`), checks, retries, refusal splitting, the cache, resuming and `maxCost`
     - `vnt translate` with `--names`, `--scripts`, `--limit` and `--show-prompt`
-  - **Tested** with a fake provider; the real providers aren't built yet, so translating with them says so.
-  - **Next:** a review of 7.1's design, then VNDB context (7.2), Anthropic (7.3), and OpenAI and local servers
-    (7.4, tested with LM Studio).
+  - **Also built:** VNDB context (`vnt context`), the Anthropic and OpenAI-compatible providers (OpenAI, LM Studio
+    and other local servers), `--estimate`, `--check` and `--batch`.
+  - **Tested** offline against the APIs' documented answers; not yet run against the live services.
+  - **Next:** a live `--check` with each provider, then the real-game trial (7.6): the first scenario translated
+    and read in the game.
 - **Also open:** phase 3's remaining UI text (`.tjs`).
 
 ## Decisions
@@ -194,8 +196,8 @@ Every command starts by printing which project it is working on, so it's always 
 | `vnt inspect` | Checks the game: archives, signs of encryption, script types, text encodings |
 | `vnt unpack [--from-folder DIR] [--all]` | Extracts script files from the game's archives into `raw/` and parses them into `store/`. `--all` extracts every file, not just scripts. `--from-folder` takes files extracted by another tool instead. |
 | `vnt export` | Writes translator files to `translation/`, keeping existing translations |
-| `vnt context search\|fetch` *(phase 7)* | Finds the game on VNDB and writes its characters and story into the project, filling name readings into `names.json` |
-| `vnt translate` *(phase 7.1; providers come in 7.3 and 7.4)* | Fills empty translations using an AI model (Claude, GPT or a local OpenAI-compatible server) and the project's golden prompt. `--estimate` shows the expected cost or time first; `--batch` uses the provider's cheaper asynchronous batch API; `--show-prompt` prints what would be sent |
+| `vnt context search\|fetch` *(phase 7.2)* | Finds the game on VNDB and writes its characters and story into the project, filling name readings into `names.json` |
+| `vnt translate` *(phase 7.1–7.5)* | Fills empty translations using an AI model (Claude, GPT or a local OpenAI-compatible server) and the project's golden prompt. `--estimate` shows the expected cost or time first; `--batch` uses the provider's cheaper asynchronous batch API; `--show-prompt` prints what would be sent |
 | `vnt import` | Reads translations back into `store/` and checks them |
 | `vnt status` | Translation progress per file (translated, reviewed, machine), totals and names |
 | `vnt validate` | Errors: placeholders that don't match, text the game would misread. Warnings: rows that don't fit the window, unused glossary terms. Exits with 1 on errors |

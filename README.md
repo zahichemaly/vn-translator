@@ -12,8 +12,8 @@ in a real game:
 - everything is repacked into a patch the game loads (for encrypted games, encrypted to match, so no extra DLL
   is needed)
 
-Story text in KAG `.ks` scripts is read too. AI translation is being built: `vnt translate`, the model choice,
-API keys and the golden prompt are in, and the Claude, GPT and local-model providers come next. See
+Story text in KAG `.ks` scripts is read too. `vnt translate` fills empty lines with Claude, GPT or a local model,
+with the game's story and characters from VNDB; it hasn't been tried in a real game yet. See
 [dev-docs/PLAN.md](dev-docs/PLAN.md) for the full plan.
 
 ## Using vnt

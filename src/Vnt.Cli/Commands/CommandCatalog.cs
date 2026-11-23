@@ -75,6 +75,17 @@ public static class CommandCatalog
                 "export", "Write translation files for translators", PipelineGroup, [], []),
             (invocation, context, ct) => PipelineCommands.ExportAsync(services, invocation, context, ct)),
         new(new CommandSpec(
+                "context", "Get the game's story and characters from VNDB, for the AI model", PipelineGroup,
+                [
+                    new("action", "'search' or 'fetch'"),
+                    new("value", "With search: a title (default: the game folder's name). With fetch: the VNDB ID, such as v17", Repeats: true),
+                ],
+                [new("replace", "With fetch: replace context files you already have")],
+                "search [<title>]   Lists matching VNDB entries; in a terminal, choose one to fetch.\n" +
+                "fetch <id>         Writes context/story.md and context/characters.md, and fills speaker names in names.json\n" +
+                "                   from the characters' romanized names. Only the title or ID is sent to VNDB."),
+            (invocation, context, ct) => ContextCommands.RunAsync(services, invocation, context, ct)),
+        new(new CommandSpec(
                 "translate", "Fill empty translations using an AI model", PipelineGroup, [],
                 [
                     new("names", "Translate the speaker names still empty in names.json, to review before any lines"),
@@ -85,6 +96,10 @@ public static class CommandCatalog
                     new("include-reviewed", "With --retranslate: also replace lines a person wrote or reviewed"),
                     new("no-cache", "Ask the model again instead of reusing saved answers"),
                     new("show-prompt", "Print the instructions and the first request, and send nothing"),
+                    new("batch", "Use the provider's batch API: about half the price, results within 24 hours. Run it again to collect"),
+                    new("batch-status", "Show how far the submitted batch is, without collecting it"),
+                    new("estimate", "Show the expected tokens and cost (or time, for a local model), without translating"),
+                    new("check", "Send one short request to test the provider, the model and the answer format"),
                 ],
                 "Fills the empty lines of the translation files, a scene at a time, with the model chosen with\n" +
                 "'vnt config model'. Translated lines get status \"machine\" until a person edits them. Lines a person\n" +

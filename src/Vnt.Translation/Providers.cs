@@ -26,6 +26,10 @@ public interface ITranslationProvider
 
     /// <summary>Sends one request. Throws <see cref="ProviderException"/> for errors that may be retried.</summary>
     Task<ProviderReply> SendAsync(ProviderConnection connection, ProviderRequest request, CancellationToken cancellationToken);
+
+    /// <summary>The request's input tokens, counted by the provider; null when it can't count them.</summary>
+    Task<long?> CountTokensAsync(ProviderConnection connection, ProviderRequest request, CancellationToken cancellationToken) =>
+        Task.FromResult<long?>(null);
 }
 
 /// <summary>Where and how to reach the provider.</summary>
@@ -104,15 +108,12 @@ public sealed class ProviderRegistry
 
     public IReadOnlyList<ITranslationProvider> Providers { get; }
 
-    /// <summary>
-    /// Anthropic, OpenAI and local servers. Their request code isn't built yet, so they're listed but report that
-    /// they aren't supported.
-    /// </summary>
-    public static ProviderRegistry CreateDefault() => new(
+    /// <summary>Anthropic, OpenAI and local OpenAI-compatible servers, sharing one HTTP client.</summary>
+    public static ProviderRegistry CreateDefault(HttpClient http) => new(
     [
-        new UnsupportedProvider("anthropic", "Anthropic (Claude)", isLocal: false, "ANTHROPIC_API_KEY", null),
-        new UnsupportedProvider("openai", "OpenAI (GPT)", isLocal: false, "OPENAI_API_KEY", null),
-        new UnsupportedProvider("local", "Local model (an OpenAI-compatible server on this machine)", isLocal: true, null, "http://localhost:1234/v1"),
+        new global::Vnt.Translation.Providers.AnthropicProvider(http),
+        global::Vnt.Translation.Providers.OpenAICompatibleProvider.OpenAI(http),
+        global::Vnt.Translation.Providers.OpenAICompatibleProvider.Local(http),
     ]);
 
     public ITranslationProvider? Find(string id) =>
@@ -122,26 +123,20 @@ public sealed class ProviderRegistry
         $"Unknown AI provider '{id}'. Choose one of: {string.Join(", ", Providers.Select(p => p.Id))}.");
 }
 
-/// <summary>A provider whose request code isn't part of this build yet.</summary>
-internal sealed class UnsupportedProvider(string id, string displayName, bool isLocal, string? apiKeyVariable, string? suggestedBaseUrl)
-    : ITranslationProvider
+/// <summary>A provider with an asynchronous batch API: about half the price, results within 24 hours.</summary>
+public interface IBatchProvider
 {
-    public string Id => id;
+    /// <summary>Submits the requests as one batch and returns its ID.</summary>
+    Task<string> SubmitBatchAsync(
+        ProviderConnection connection, IReadOnlyList<(string Id, ProviderRequest Request)> requests, CancellationToken cancellationToken);
 
-    public string DisplayName => displayName;
-
-    public bool IsLocal => isLocal;
-
-    public string? ApiKeyVariable => apiKeyVariable;
-
-    public string? SuggestedBaseUrl => suggestedBaseUrl;
-
-    public Task<IReadOnlyList<ModelChoice>> ListModelsAsync(ProviderConnection connection, CancellationToken cancellationToken) =>
-        throw NotSupported();
-
-    public Task<ProviderReply> SendAsync(ProviderConnection connection, ProviderRequest request, CancellationToken cancellationToken) =>
-        throw NotSupported();
-
-    private VntException NotSupported() =>
-        new($"Translating with {DisplayName} isn't supported by this version of vnt yet.");
+    /// <summary>The batch's progress and, once it has ended, the answers by request ID.</summary>
+    Task<BatchStatus> GetBatchAsync(ProviderConnection connection, string batchId, CancellationToken cancellationToken);
 }
+
+/// <summary>A batch's progress.</summary>
+/// <param name="Ended">Every request has finished (or the batch expired or was cancelled).</param>
+/// <param name="Replies">The answers by request ID, once ended.</param>
+/// <param name="Errors">Requests without an answer, and why.</param>
+public sealed record BatchStatus(
+    bool Ended, int Done, int Total, IReadOnlyDictionary<string, ProviderReply>? Replies, IReadOnlyDictionary<string, string> Errors);

@@ -8,8 +8,9 @@ namespace Vnt.Translation;
 public sealed record TranslationBatch(string Script, string? Label, IReadOnlyList<TextUnit> Lines, IReadOnlyList<TextUnit> Context);
 
 /// <summary>
-/// Groups the lines to translate into requests: in script order, never across a scene, at most
-/// <c>batchLines</c> lines each, each with the <c>contextLines</c> lines before it.
+/// Groups the lines to translate into requests: in script order, never across scripts, at most <c>batchLines</c>
+/// lines each, each with the <c>contextLines</c> lines before it. A new scene (label) starts a new request when the
+/// current one is at least half full; smaller scenes share a request.
 /// </summary>
 public static class BatchPlanner
 {
@@ -52,7 +53,10 @@ public static class BatchPlanner
                     continue;
                 }
 
-                if (current.Count > 0 && (unit.Context.Label != label || current.Count >= batchLines))
+                // A new scene starts a new request once the current one is half full. Some scripts label nearly
+                // every message (KAG save points, as in the third test game), so a label alone isn't a scene.
+                if (current.Count > 0
+                    && (current.Count >= batchLines || (unit.Context.Label != label && current.Count >= Math.Max(1, batchLines / 2))))
                 {
                     Flush();
                 }

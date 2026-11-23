@@ -4,6 +4,8 @@ using Vnt.Core.Engines;
 using Vnt.Core.Projects;
 using Vnt.KiriKiri;
 using Vnt.Translation;
+using Vnt.Translation.Context;
+using Vnt.Translation.Http;
 
 namespace Vnt.Cli.Commands;
 
@@ -14,7 +16,7 @@ namespace Vnt.Cli.Commands;
 public sealed record CommandServices(VntPaths Paths, EngineRegistry Engines, IShell Shell)
 {
     /// <summary>The AI providers <c>vnt config model</c> offers.</summary>
-    public ProviderRegistry Providers { get; init; } = ProviderRegistry.CreateDefault();
+    public ProviderRegistry Providers { get; init; } = ProviderRegistry.CreateDefault(JsonHttp.Shared);
 
     /// <summary>Answers typed by the user, for questions such as which model to use.</summary>
     public IConsoleInput Input { get; init; } = new SystemConsoleInput();
@@ -24,6 +26,9 @@ public sealed record CommandServices(VntPaths Paths, EngineRegistry Engines, ISh
 
     /// <summary>Saved API keys, in <c>%LOCALAPPDATA%\vnt\keys.json</c>.</summary>
     public ApiKeyStore Keys => new(Paths.KeysDirectory, Environment);
+
+    /// <summary>VNDB, for the game's story and characters.</summary>
+    public VndbClient Vndb { get; init; } = new(JsonHttp.Shared);
 
     public static CommandServices CreateDefault() => new(
         new VntPaths(

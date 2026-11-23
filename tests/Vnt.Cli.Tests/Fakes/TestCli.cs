@@ -9,6 +9,8 @@ using Vnt.Core.Engines;
 using Vnt.Core.Projects;
 using Vnt.Testing;
 using Vnt.Translation;
+using Vnt.Translation.Context;
+using Vnt.Translation.Http;
 
 namespace Vnt.Cli.Tests.Fakes;
 
@@ -69,6 +71,7 @@ internal sealed class TestCli : IDisposable
             Providers = new ProviderRegistry([Provider]),
             Input = Input,
             Environment = name => EnvironmentVariables.GetValueOrDefault(name),
+            Vndb = new VndbClient(JsonHttp.Create(VndbHttp)),
         };
         App = new CliApp(CommandCatalog.Create(Services), CommandCatalog.GlobalOptions);
     }
@@ -80,6 +83,9 @@ internal sealed class TestCli : IDisposable
     public FakeTranslationProvider Provider { get; } = new();
 
     public FakeInput Input { get; } = new();
+
+    /// <summary>Answers VNDB requests with <see cref="VndbFixtures"/>; nothing reaches the real VNDB.</summary>
+    public FakeHttpHandler VndbHttp { get; } = VndbFixtures.Handler();
 
     /// <summary>What vnt sees as environment variables, such as FAKE_API_KEY.</summary>
     public Dictionary<string, string> EnvironmentVariables { get; } = new(StringComparer.Ordinal);

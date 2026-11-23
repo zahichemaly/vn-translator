@@ -222,6 +222,24 @@ public sealed class TranslateCommandTests
     }
 
     [TestMethod]
+    public async Task Batch_IsSubmitted_ThenCollectedOnceItHasEnded()
+    {
+        using TestCli cli = await ExportedAsync();
+        cli.EnvironmentVariables["FAKE_API_KEY"] = Key;
+        await cli.RunOkAsync("config", "model", "fake", "claude-opus-5-5");
+
+        AssertMentions((await cli.RunOkAsync("translate", "--batch")).Out, "Submitted 5 lines in 2 requests as batch batch_1 with claude-opus-5-5.");
+        AssertMentions((await cli.RunOkAsync("translate", "--batch")).Out, "0 of 2 requests done.");
+        cli.Provider.BatchesEnded = true;
+        AssertMentions((await cli.RunOkAsync("translate", "--batch-status")).Out, "finished.");
+
+        CliResult collected = await cli.RunOkAsync("translate", "--batch");
+        AssertMentions(collected.Out, "Translated 5 of 5 lines in 0 requests.");
+        AssertMentions((await cli.RunOkAsync("translate", "--batch-status")).Out, "No batch is waiting.");
+        Assert.AreEqual(0, cli.Provider.RequestCount, "Every answer came from the batch.");
+    }
+
+    [TestMethod]
     public async Task IncludeReviewed_OnlyGoesWithRetranslate()
     {
         using TestCli cli = await ExportedAsync();

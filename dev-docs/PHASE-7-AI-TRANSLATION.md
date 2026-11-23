@@ -1,7 +1,8 @@
 # Phase 7 — AI translation (plan)
 
-**Status:** milestone 7.1 built (2026-11-23): the core and `vnt translate`, tested with a fake provider. The
-real providers (7.3, 7.4) and VNDB context (7.2) come next; see [Built in 7.1](#built-in-71). This expands the
+**Status:** milestones 7.1–7.5 built (2026-11-23), tested offline against the APIs' documented answers; not yet
+run against the live services. The real-game trial (7.6) is next; see [Built in 7.1](#built-in-71) and
+[Built in 7.2–7.5](#built-in-7275). This expands the
 "AI translation (planned)" section of [PLAN.md](PLAN.md) with what phases 1–6 built and what the test games
 showed.
 
@@ -681,6 +682,53 @@ by `vnt config model`, but say "isn't supported by this version of vnt yet" unti
 **Not in 7.1:** `--estimate`, `--check`, `--batch` and `--batch-status` (with the providers, 7.3–7.5),
 `reuseIdenticalLines`, and `vnt context` (7.2). Answers from a reasoning model's thinking are stripped, but the
 sizes requested for thinking will be tuned per provider.
+
+## Built in 7.2–7.5
+
+**7.2, VNDB context:** `vnt context search [<title>]` and `vnt context fetch <id> [--replace]`.
+- Writes `context/story.md`, `context/characters.md` (VNDB's markup removed, spoilers marked) and
+  `context/vndb.json`, and remembers the ID in `project.json` (`vndbId`).
+- Fills empty speaker names from the characters: the whole Japanese name, the family or given name, or an alias
+  (a Japanese alias gets the given name). A speaker matching characters with different romanizations is left
+  empty. Existing names are never changed.
+- In a terminal, `vnt translate` offers the search when there's no context (the guided setup's last step).
+- **Not done:** the title from the engine (KiriKiri's `AppConfig.tjs`); the search uses the game folder's name.
+
+**7.3, Anthropic:** `AnthropicProvider`, API version `2026-10-21`.
+- **Model list:** `GET /v1/models` with paging. Keeps display name, context window, max output, and capabilities
+  (structured output, effort levels, batch).
+- **Requests:** the instructions as a cached system block, JSON-schema output (`output_config.format`) unless the
+  model can't, and `effort` from the options (`output_config.effort`). Other options are passed as they are, with
+  no sampling parameters.
+- **Refusals:** `fallbacks: "default"` with the `server-side-fallback-2026-07-01` beta. A model that rejects it is
+  asked without it from then on. `"fallbacks": false` in the options turns it off.
+- **Errors:** 429 with `retry-after`, 5xx and 529 are retried. A 429 without `retry-after` is reported as a spend
+  limit. 401 and 404 say what to do.
+- **`--estimate`:** counts the instructions and 5 sample requests with the free token counter, and scales them to
+  the rest. Output comes from measured runs (`cache/usage.json`), or a ratio of the Japanese, ×1.5 for models that
+  think.
+
+**7.4, OpenAI and local servers:** `OpenAICompatibleProvider` (Chat Completions).
+- **OpenAI:** `max_completion_tokens`, and `response_format` with a strict JSON schema. The model list hides
+  embedding, speech and image models.
+- **Local servers:** `max_tokens`, and LM Studio's address as the suggestion. A server that rejects the schema is
+  asked without it from then on. Thinking text is skipped when reading. A server that isn't running gets a clear
+  message, and timeouts are 30 minutes.
+- **`--check`:** two fixed lines; reports the time, the model and whether the format and placeholders held.
+
+**7.5, batch mode:** `--batch` submits all requests (Anthropic Message Batches; OpenAI's JSONL upload plus a batch
+job) and saves the job in `cache/batches.json`. Running it again collects once ended:
+- answers are checked like any others
+- lines with problems, refusals or no answer go through a normal round
+- batch answers are counted at half price
+- `--batch-status` only reports progress
+
+**Found while testing:** the third game's `.ks` scripts label nearly every message, so one request per label meant
+2,245 requests for 2,251 lines. A label now starts a new request only when the current one is half full: 79
+requests.
+
+**Not yet tried live:** Anthropic, OpenAI and LM Studio were tested against recorded answers only. The live check
+needs a key or a running server: `vnt translate --check`.
 
 ## Milestones
 

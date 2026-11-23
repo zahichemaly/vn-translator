@@ -336,12 +336,10 @@ internal static class TranslationCommands
             invocation.HasOption("include-reviewed"),
             UseCache: !invocation.HasOption("no-cache"));
 
-        (PromptBuilder prompt, PromptInputs inputs, Func<string, TextUnit, string, bool>? fits) =
-            await PreparePromptAsync(services, project, engine, context, ct);
-
         if (invocation.HasOption("show-prompt"))
         {
-            await ShowPromptAsync(project, prompt, options, context, invocation.HasOption("names") ? inputs : null, ct);
+            (PromptBuilder shown, PromptInputs shownInputs, _) = await PreparePromptAsync(services, project, engine, context, ct);
+            await ShowPromptAsync(project, shown, options, context, invocation.HasOption("names") ? shownInputs : null, ct);
             return ExitCodes.Success;
         }
 
@@ -355,7 +353,9 @@ internal static class TranslationCommands
 
         ITranslationProvider provider = services.Providers.Get(settings.Provider!);
         ApiKey? key = FindKey(services, provider, settings);
-        if (key is null && provider.ApiKeyVariable is not null)
+
+        // An estimate works without a key: the key only lets the provider count the tokens exactly.
+        if (key is null && provider.ApiKeyVariable is not null && !invocation.HasOption("estimate"))
         {
             key = services.Input.IsInteractive
                 ? AskForKey(services, provider, context, $"No {Name(provider)} API key yet. Paste it: ")
@@ -363,11 +363,21 @@ internal static class TranslationCommands
                     $"No {Name(provider)} API key. Save one with 'vnt config api-key {provider.Id}', or set {provider.ApiKeyVariable}.");
         }
 
-        WriteWarnings(project, inputs, invocation.HasOption("names"), context);
-        context.Out.WriteLine(provider.IsLocal
-            ? $"Translating with {invocation.Option("model") ?? settings.Model} on {settings.BaseUrl}; nothing leaves this machine."
-            : $"Translating with {invocation.Option("model") ?? settings.Model}. The script's text is sent to {Name(provider)}.");
+        bool estimate = invocation.HasOption("estimate");
+        bool check = invocation.HasOption("check");
 
+        // Guided setup, last step: the game's story and characters from VNDB, when there's none yet.
+        if (services.Input.IsInteractive && !estimate && !check && !HasContextFiles(project))
+        {
+            context.Out.Write("No game context yet (the story and characters). Look the game up on VNDB now? [Y/n]: ");
+            if (services.Input.ReadLine()?.Trim().ToLowerInvariant() is "" or "y" or "yes")
+            {
+                await ContextCommands.SearchAsync(services, project, ContextCommands.DefaultTitle(project), replace: false, context, ct);
+            }
+        }
+
+        (PromptBuilder prompt, PromptInputs inputs, Func<string, TextUnit, string, bool>? fits) =
+            await PreparePromptAsync(services, project, engine, context, ct);
         var setup = new TranslateSetup(
             project,
             settings,
@@ -377,6 +387,27 @@ internal static class TranslationCommands
             prompt,
             script => FormatFor(engine, script),
             fits);
+
+        if (check)
+        {
+            return await CheckAsync(setup, context, ct);
+        }
+
+        if (invocation.HasOption("batch") || invocation.HasOption("batch-status"))
+        {
+            return await BatchAsync(setup, options, invocation.HasOption("batch-status"), context, ct);
+        }
+
+        if (estimate)
+        {
+            await EstimateAsync(setup, options, context, ct);
+            return ExitCodes.Success;
+        }
+
+        WriteWarnings(project, inputs, invocation.HasOption("names"), context);
+        context.Out.WriteLine(provider.IsLocal
+            ? $"Translating with {setup.Model} on {settings.BaseUrl}; nothing leaves this machine."
+            : $"Translating with {setup.Model}. The script's text is sent to {Name(provider)}.");
         var runner = new TranslationRunner(setup, options.UseCache, line => context.Out.WriteLine(line));
 
         if (invocation.HasOption("names"))
@@ -389,6 +420,141 @@ internal static class TranslationCommands
         TranslateResult result = await runner.RunAsync(options, ct);
         WriteSummary(result, settings, context);
         return ExitCodes.Success;
+    }
+
+    /// <summary>
+    /// <c>--batch</c>: submits a batch, or, when one is waiting, collects it once it has ended. <c>--batch-status</c>
+    /// only reports how far it is.
+    /// </summary>
+    private static async Task<int> BatchAsync(TranslateSetup setup, TranslateOptions options, bool statusOnly, CommandContext context, CancellationToken ct)
+    {
+        if (setup.Provider is not IBatchProvider || setup.Provider.IsLocal)
+        {
+            throw new VntException($"{setup.Provider.DisplayName} has no batch mode. Run 'vnt translate' without --batch.");
+        }
+
+        var runner = new TranslationRunner(setup, options.UseCache, line => context.Out.WriteLine(line));
+        BatchJob? job = BatchJobs.Load(setup.Project.Root);
+        if (job is null)
+        {
+            if (statusOnly)
+            {
+                context.Out.WriteLine("No batch is waiting. Submit one with 'vnt translate --batch'.");
+                return ExitCodes.Success;
+            }
+
+            context.Out.WriteLine($"Submitting a batch to {Name(setup.Provider)}. The script's text is sent to {Name(setup.Provider)}.");
+            job = await runner.SubmitBatchAsync(options, ct);
+            if (job is null)
+            {
+                context.Out.WriteLine("No lines need a translation. Add --retranslate to redo lines an earlier run translated.");
+                return ExitCodes.Success;
+            }
+
+            context.Out.WriteLine(
+                $"Submitted {Count(job.Lines, "line")} in {Count(job.Requests.Count, "request")} as batch {job.BatchId} with {job.Model}.");
+            context.Out.WriteLine(
+                "Batches cost about half and usually finish within an hour, at most 24 hours. Run 'vnt translate --batch' again to " +
+                "collect the results; collect them within a few days.");
+            return ExitCodes.Success;
+        }
+
+        if (!string.Equals(job.Provider, setup.Provider.Id, StringComparison.OrdinalIgnoreCase) || !string.Equals(job.Model, setup.Model, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new VntException(
+                $"A batch for {job.Model} ({job.Provider}) is waiting. Collect it with that model first (vnt translate --batch --model {job.Model}), " +
+                $"or delete cache/{BatchJobs.FileName} to drop it.");
+        }
+
+        BatchStatus status = await runner.GetBatchStatusAsync(job, ct);
+        if (!status.Ended || statusOnly)
+        {
+            context.Out.WriteLine(
+                $"Batch {job.BatchId} ({job.Model}, submitted {job.Submitted.ToLocalTime():yyyy-MM-dd HH:mm}): " +
+                (status.Ended ? "finished." : $"{status.Done:N0} of {status.Total:N0} requests done."));
+            context.Out.WriteLine(status.Ended
+                ? "Collect the results with 'vnt translate --batch'."
+                : "Run 'vnt translate --batch' again later to collect the results.");
+            return ExitCodes.Success;
+        }
+
+        if (status.Errors.Count > 0)
+        {
+            context.Out.WriteLine($"{Count(status.Errors.Count, "request")} of the batch got no answer; their lines are asked again now.");
+        }
+
+        TranslateResult result = await runner.CollectBatchAsync(job, status, ct);
+        WriteSummary(result, setup.Settings, context);
+        return ExitCodes.Success;
+    }
+
+    private static async Task<int> CheckAsync(TranslateSetup setup, CommandContext context, CancellationToken ct)
+    {
+        string where = setup.Provider.IsLocal ? $" at {setup.Settings.BaseUrl}" : "";
+        context.Out.WriteLine($"Checking {setup.Model}{where} with a request of 2 lines…");
+        CheckResult result = await TranslationRunner.CheckAsync(setup, ct);
+        context.Out.WriteLine($"It answered in {result.Elapsed.TotalSeconds:0.0} s" + (result.Model is { } model ? $" (model: {model})." : "."));
+        if (result.Refusal is not null)
+        {
+            context.Out.WriteLine($"The model {result.Refusal}. Try another model, or check the request with --show-prompt.");
+            return ExitCodes.Error;
+        }
+
+        if (result.Problem is not null)
+        {
+            context.Out.WriteLine($"It didn't follow the answer format: {result.Problem}.");
+            context.Out.WriteLine(setup.Provider.IsLocal
+                ? "Instruction-following models do best. Set \"structuredOutput\": \"json\" in the \"translation\" section of project.json if the server mishandles JSON schemas."
+                : "Try again, or choose another model with 'vnt config model'.");
+            return ExitCodes.Error;
+        }
+
+        context.Out.WriteLine("It followed the answer format:");
+        for (int i = 0; i < result.Texts.Count; i++)
+        {
+            context.Out.WriteLine($"  {i + 1}. {result.Texts[i]}");
+        }
+
+        return ExitCodes.Success;
+    }
+
+    private static async Task EstimateAsync(TranslateSetup setup, TranslateOptions options, CommandContext context, CancellationToken ct)
+    {
+        CostEstimate estimate = await CostEstimator.EstimateAsync(setup, options, ct);
+        if (estimate.Lines == 0)
+        {
+            context.Out.WriteLine("No lines need a translation. Add --retranslate to estimate redoing lines an earlier run translated.");
+            return;
+        }
+
+        context.Out.WriteLine($"Estimate for {Count(estimate.Lines, "line")} in {Count(estimate.Requests, "request")} with {setup.Model}:");
+        string cached = estimate.CachedTokens > 0 ? $", {estimate.CachedTokens:N0} of them the instructions read from the cache" : "";
+        context.Out.WriteLine(
+            $"  Input:  about {estimate.InputTokens:N0} tokens{cached} " +
+            (estimate.CountedByProvider ? $"(counted by {Name(setup.Provider)})" : "(estimated from the text)"));
+        context.Out.WriteLine(
+            $"  Output: about {estimate.OutputTokens:N0} tokens " +
+            (estimate.MeasuredOutput ? "(measured in earlier runs)" : "(estimated; it gets more accurate once a run has translated some lines)"));
+        if (setup.Provider.IsLocal)
+        {
+            context.Out.WriteLine(estimate.Time is { } time
+                ? $"  Time:   about {(time.TotalHours >= 1 ? $"{(int)time.TotalHours} h {time.Minutes} min" : $"{Math.Max(1, (int)Math.Round(time.TotalMinutes))} min")}, from the speed of earlier runs"
+                : "  Time:   unknown until a run has measured the model's speed: try 'vnt translate --limit 20'");
+        }
+        else if (estimate.Cost is { } cost)
+        {
+            context.Out.WriteLine(
+                $"  Cost:   about ${cost:0.00}" + (setup.Provider is IBatchProvider ? $", or about ${estimate.BatchCost:0.00} with --batch" : "") +
+                $", at {PriceTable.Describe(setup.Settings.Prices)}" + (setup.Settings.Prices?.Source is { } source ? $" ({source})" : ""));
+        }
+        else
+        {
+            context.Out.WriteLine("  Cost:   unknown, since the model has no price. Add \"prices\" to the \"translation\" section of project.json.");
+        }
+
+        context.Out.WriteLine(estimate.CountedByProvider
+            ? $"Nothing was translated. {Name(setup.Provider)}'s free token counter was sent the instructions and a few sample requests."
+            : "Nothing was sent.");
     }
 
     private static async Task<TranslationSettings> ChooseModelFirstAsync(
@@ -507,6 +673,13 @@ internal static class TranslationCommands
                 $"{Count(result.TooLong, "line")} {(result.TooLong == 1 ? "is" : "are")} still too long for the message window; 'vnt validate' lists them.");
         }
 
+        if (result.FallbackLines > 0)
+        {
+            context.Out.WriteLine(
+                $"{Count(result.FallbackLines, "line")} {(result.FallbackLines == 1 ? "was" : "were")} translated by a fallback model after " +
+                $"{settings.Model} declined; each line's \"origin\" names the model.");
+        }
+
         WriteUsage(context, result.Usage, result.Cost);
         if (result.StoppedAtMaxCost)
         {
@@ -564,6 +737,12 @@ internal static class TranslationCommands
     }
 
     // Shared --------------------------------------------------------------------------------------------------------
+
+    private static bool HasContextFiles(Project project)
+    {
+        string folder = Path.Combine(project.Root, PromptInputs.ContextFolder);
+        return File.Exists(Path.Combine(folder, PromptInputs.StoryFile)) || File.Exists(Path.Combine(folder, PromptInputs.CharactersFile));
+    }
 
     private static ApiKey? FindKey(CommandServices services, ITranslationProvider provider, TranslationSettings? settings) =>
         services.Keys.Find(provider.Id, settings?.ApiKeyEnv ?? provider.ApiKeyVariable);

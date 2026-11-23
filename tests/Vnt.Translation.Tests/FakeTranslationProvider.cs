@@ -14,9 +14,33 @@ internal sealed record FakeLine(int N, string Source, string? Speaker);
 /// placeholders, in the requested JSON format. Tests can change answers, add errors, and read every request.
 /// Also compiled into Vnt.Cli.Tests.
 /// </summary>
-internal sealed class FakeTranslationProvider : ITranslationProvider
+internal sealed class FakeTranslationProvider : ITranslationProvider, IBatchProvider
 {
     private readonly object _gate = new();
+    private readonly Dictionary<string, List<(string Id, ProviderRequest Request)>> _batches = new(StringComparer.Ordinal);
+
+    /// <summary>Whether submitted batches have finished.</summary>
+    public bool BatchesEnded { get; set; }
+
+    /// <summary>The requests of every batch submitted, by batch ID.</summary>
+    public IReadOnlyDictionary<string, List<(string Id, ProviderRequest Request)>> Batches => _batches;
+
+    public Task<string> SubmitBatchAsync(
+        ProviderConnection connection, IReadOnlyList<(string Id, ProviderRequest Request)> requests, CancellationToken cancellationToken)
+    {
+        string id = $"batch_{_batches.Count + 1}";
+        _batches[id] = requests.ToList();
+        return Task.FromResult(id);
+    }
+
+    public Task<BatchStatus> GetBatchAsync(ProviderConnection connection, string batchId, CancellationToken cancellationToken)
+    {
+        List<(string Id, ProviderRequest Request)> requests = _batches[batchId];
+        Dictionary<string, ProviderReply>? replies = BatchesEnded
+            ? requests.ToDictionary(r => r.Id, r => Reply(ReadLines(r.Request.User).Select(l => (l.N, English(l)))))
+            : null;
+        return Task.FromResult(new BatchStatus(BatchesEnded, BatchesEnded ? requests.Count : 0, requests.Count, replies, new Dictionary<string, string>()));
+    }
 
     public string Id { get; init; } = "fake";
 

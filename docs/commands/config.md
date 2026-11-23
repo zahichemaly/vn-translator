@@ -1,7 +1,7 @@
 ---
 title: config
 parent: Commands
-nav_order: 12
+nav_order: 13
 ---
 
 # vnt config
@@ -132,9 +132,6 @@ Price: $4 / $20 per million tokens (input / output).
 
 - **Saved in** the `translation` section of the project's `project.json`, with the model's limits and price.
   Running it again changes the model and keeps your other translation settings.
-
-Translating with Anthropic, OpenAI and local models arrives in the next updates of vnt. Until then the choice is
-saved, and `vnt translate` says the provider isn't supported yet.
 
 ## api-key
 

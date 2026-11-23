@@ -32,8 +32,8 @@ SomeVN\
   translation\               the files you translate, plus names.json
   glossary.json              optional: terms to translate the same way every time
   prompt.md                  the translation brief for vnt translate
-  context\                    optional: story.md and characters.md, the game's story and characters
-  cache\                      answers from the AI model, so repeating a request costs nothing
+  context\                    story.md and characters.md (from VNDB or by hand), and VNDB's answer
+  cache\                      saved AI answers, a waiting batch, and measured usage for estimates
   raw\                       the scripts extracted from the game, never changed
   store\                     vnt's own copy of every line and the imported translations
   build\                     the patched scripts and the patch archive

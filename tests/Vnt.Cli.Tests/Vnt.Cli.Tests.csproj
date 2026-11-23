@@ -7,5 +7,7 @@
   <ItemGroup>
     <Compile Include="..\Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />
     <Compile Include="..\Vnt.Translation.Tests\FakeTranslationProvider.cs" Link="Fakes\FakeTranslationProvider.cs" />
+    <Compile Include="..\Vnt.Translation.Tests\FakeHttpHandler.cs" Link="Fakes\FakeHttpHandler.cs" />
+    <Compile Include="..\Vnt.Translation.Tests\VndbFixtures.cs" Link="Fakes\VndbFixtures.cs" />
   </ItemGroup>
 </Project>

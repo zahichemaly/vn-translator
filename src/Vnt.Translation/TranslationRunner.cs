@@ -36,6 +36,7 @@ public sealed record TranslateSetup(
 /// <param name="TooLong">Translated lines still too long for the window after a retry; <c>validate</c> lists them.</param>
 /// <param name="Cost">Dollars spent, from the providers' usage and the saved prices; null without prices.</param>
 /// <param name="StoppedAtMaxCost">The run stopped before its cost went over <c>maxCost</c>.</param>
+/// <param name="FallbackLines">Lines another model translated after the chosen one refused (Anthropic's fallbacks).</param>
 public sealed record TranslateResult(
     int Selected,
     int Requests,
@@ -47,7 +48,13 @@ public sealed record TranslateResult(
     IReadOnlyDictionary<string, int> TranslatedPerScript,
     TokenUsage Usage,
     decimal? Cost,
-    bool StoppedAtMaxCost);
+    bool StoppedAtMaxCost,
+    int FallbackLines = 0);
+
+/// <summary>What <c>vnt translate --check</c> found.</summary>
+/// <param name="Model">The model that answered, as the server reported it.</param>
+/// <param name="Problem">Why the answer can't be used, or null when it followed the format.</param>
+public sealed record CheckResult(TimeSpan Elapsed, string? Model, string? Refusal, string? Problem, IReadOnlyList<string> Texts);
 
 /// <summary>What <c>vnt translate --names</c> did.</summary>
 public sealed record NamesResult(int Selected, int Translated, IReadOnlyList<string> Left, TokenUsage Usage, decimal? Cost);
@@ -77,6 +84,7 @@ public sealed partial class TranslationRunner
     private readonly TimeProvider _time;
     private readonly object _tally = new();
     private TokenUsage _usage = TokenUsage.None;
+    private TokenUsage _batchUsage = TokenUsage.None;
     private int _requests;
     private int _cacheHits;
 
@@ -88,7 +96,10 @@ public sealed partial class TranslationRunner
         _time = time ?? TimeProvider.System;
     }
 
-    private decimal? Cost => PriceTable.Cost(_setup.Settings.Prices, _usage);
+    /// <summary>Dollars spent so far; batch answers cost half.</summary>
+    private decimal? Cost => PriceTable.Cost(_setup.Settings.Prices, _usage) is { } normal
+        ? normal + (PriceTable.Cost(_setup.Settings.Prices, _batchUsage) ?? 0) / 2
+        : null;
 
     /// <summary>The requests a run would send, without sending anything (for <c>--show-prompt</c>).</summary>
     public static async Task<IReadOnlyList<TranslationBatch>> PlanAsync(
@@ -120,7 +131,8 @@ public sealed partial class TranslationRunner
         List<ScriptFile> files = await LoadFilesAsync(_setup.Project, options.Scripts, cancellationToken);
         List<TranslationBatch> batches = Plan(files, _setup.Settings, _setup.Prompt, options);
 
-        var outcome = new RunOutcome();
+        var outcome = new RunOutcome(_setup.Model);
+        long started = _time.GetTimestamp();
         int concurrency = Math.Max(1, _setup.Settings.Concurrency ?? (_setup.Provider.IsLocal ? 1 : 4));
         using var slots = new SemaphoreSlim(concurrency);
         var running = new List<Task>();
@@ -161,6 +173,12 @@ public sealed partial class TranslationRunner
         }
 
         await Task.WhenAll(running);
+        if (_requests > 0 && outcome.Translated > 0)
+        {
+            await UsageStats.AddAsync(
+                _setup.Project.Root, $"{_setup.Provider.Id}/{_setup.Model}", outcome.Translated, _usage, _time.GetElapsedTime(started), CancellationToken.None);
+        }
+
         if (failure is not null)
         {
             throw failure is VntException ? failure : new VntException(failure.Message, failure);
@@ -177,7 +195,193 @@ public sealed partial class TranslationRunner
             outcome.PerScript,
             _usage,
             Cost,
-            stoppedAtMaxCost);
+            stoppedAtMaxCost,
+            outcome.FallbackLines);
+    }
+
+    /// <summary>
+    /// <c>vnt translate --check</c>: one short request of two lines, to see whether the provider answers, which model
+    /// replies, and whether it follows the answer format. Nothing is saved.
+    /// </summary>
+    public static async Task<CheckResult> CheckAsync(TranslateSetup setup, CancellationToken cancellationToken)
+    {
+        TextUnit[] lines =
+        [
+            new() { Id = "check#1", Speaker = "春香", Source = "おはよう！今日もいい天気だね。", Context = new TextContext(1) },
+            new() { Id = "check#2", Source = "{[l]}じゃあ、行こうか。", Context = new TextContext(2) },
+        ];
+        var request = new ProviderRequest(
+            setup.Model,
+            setup.Prompt.System,
+            setup.Prompt.BatchMessage("vnt check", null, [], lines),
+            Math.Min(setup.Settings.ModelInfo?.MaxOutputTokens ?? 8_000, 8_000),
+            setup.Settings.Options,
+            WantsSchema(setup.Settings) ? PromptBuilder.OutputSchema() : null);
+
+        long started = TimeProvider.System.GetTimestamp();
+        ProviderReply reply;
+        try
+        {
+            reply = await setup.Provider.SendAsync(setup.Connection, request, cancellationToken);
+        }
+        catch (ProviderException ex)
+        {
+            throw new VntException($"{setup.Provider.DisplayName}: {ex.Message}", ex);
+        }
+
+        TimeSpan elapsed = TimeProvider.System.GetElapsedTime(started);
+        if (reply.Refusal is not null)
+        {
+            return new CheckResult(elapsed, reply.ModelUsed, reply.Refusal, null, []);
+        }
+
+        ParsedAnswer answer = AnswerReader.Read(reply.Text);
+        var texts = new List<string>();
+        string? problem = answer.Error;
+        for (int i = 0; problem is null && i < lines.Length; i++)
+        {
+            if (!answer.Texts.TryGetValue(i + 1, out string? text))
+            {
+                problem = $"line {i + 1} was missing from the answer";
+            }
+            else if (!Placeholders.Match(lines[i].Source, text))
+            {
+                problem = $"line {i + 1} lost its placeholder ({Placeholders.DescribeDifference(lines[i].Source, text)})";
+            }
+            else
+            {
+                texts.Add(OneLine(text));
+            }
+        }
+
+        return new CheckResult(elapsed, reply.ModelUsed, null, problem, texts);
+    }
+
+    /// <summary>A request for a batch message, with room for the answer (and the model's thinking).</summary>
+    private ProviderRequest Request(string message, int lineCount) => new(
+        _setup.Model,
+        _setup.Prompt.System,
+        message,
+        Math.Min(_setup.Settings.ModelInfo?.MaxOutputTokens ?? 32_000, Math.Max(4_096, lineCount * 400)),
+        _setup.Settings.Options,
+        WantsSchema(_setup.Settings) ? PromptBuilder.OutputSchema() : null);
+
+    /// <summary>
+    /// Whether to ask for JSON-schema output: not when the project says "json", nor when the model's list entry
+    /// says it doesn't support structured output.
+    /// </summary>
+    internal static bool WantsSchema(TranslationSettings settings) =>
+        !string.Equals(settings.StructuredOutput, "json", StringComparison.OrdinalIgnoreCase)
+        && (settings.ModelInfo?.Capabilities?["structuredOutputs"] is not System.Text.Json.Nodes.JsonValue supported
+            || supported.GetValue<bool>());
+
+    /// <summary>
+    /// <c>vnt translate --batch</c>, first step: submits every request as one batch and saves it in
+    /// cache/batches.json. Null when no lines need a translation.
+    /// </summary>
+    public async Task<BatchJob?> SubmitBatchAsync(TranslateOptions options, CancellationToken cancellationToken)
+    {
+        IBatchProvider batches = _setup.Provider as IBatchProvider
+            ?? throw new VntException($"{_setup.Provider.DisplayName} has no batch mode. Run 'vnt translate' without --batch.");
+        List<ScriptFile> files = await LoadFilesAsync(_setup.Project, options.Scripts, cancellationToken);
+        List<TranslationBatch> planned = Plan(files, _setup.Settings, _setup.Prompt, options);
+        if (planned.Count == 0)
+        {
+            return null;
+        }
+
+        List<(string Id, ProviderRequest Request)> requests = planned
+            .Select((batch, i) => ($"r{i + 1}", Request(_setup.Prompt.BatchMessage(batch.Script, batch.Label, batch.Context, batch.Lines), batch.Lines.Count)))
+            .ToList();
+        string id;
+        try
+        {
+            id = await batches.SubmitBatchAsync(_setup.Connection, requests, cancellationToken);
+        }
+        catch (ProviderException ex)
+        {
+            throw new VntException($"{_setup.Provider.DisplayName}: {ex.Message}", ex);
+        }
+
+        var job = new BatchJob(
+            _setup.Provider.Id,
+            _setup.Model,
+            id,
+            _time.GetUtcNow(),
+            planned.Select((batch, i) => new BatchJobRequest(
+                requests[i].Id, batch.Script, batch.Label, batch.Lines.Select(l => l.Id).ToList(), batch.Context.Select(l => l.Id).ToList())).ToList());
+        await BatchJobs.SaveAsync(_setup.Project.Root, job, cancellationToken);
+        return job;
+    }
+
+    /// <summary>A submitted batch's progress, and its answers once it has ended.</summary>
+    public async Task<BatchStatus> GetBatchStatusAsync(BatchJob job, CancellationToken cancellationToken)
+    {
+        IBatchProvider batches = _setup.Provider as IBatchProvider
+            ?? throw new VntException($"{_setup.Provider.DisplayName} has no batch mode.");
+        try
+        {
+            return await batches.GetBatchAsync(_setup.Connection, job.BatchId, cancellationToken);
+        }
+        catch (ProviderException ex)
+        {
+            throw new VntException($"{_setup.Provider.DisplayName}: {ex.Message}", ex);
+        }
+    }
+
+    /// <summary>
+    /// <c>vnt translate --batch</c>, second step: checks the answers of an ended batch like any others. Lines with
+    /// problems, refusals or no answer go through a normal round of retries. Lines translated in the meantime are
+    /// left alone.
+    /// </summary>
+    public async Task<TranslateResult> CollectBatchAsync(BatchJob job, BatchStatus status, CancellationToken cancellationToken)
+    {
+        List<ScriptFile> files = await LoadFilesAsync(_setup.Project, null, cancellationToken);
+        Dictionary<string, ScriptFile> byScript = files.ToDictionary(f => f.Script, StringComparer.Ordinal);
+        var outcome = new RunOutcome(_setup.Model);
+        int selected = 0, done = 0;
+        foreach (BatchJobRequest request in job.Requests)
+        {
+            if (!byScript.TryGetValue(request.Script, out ScriptFile? file))
+            {
+                continue;
+            }
+
+            Dictionary<string, TextUnit> units = file.Units.ToDictionary(u => u.Id, StringComparer.Ordinal);
+            List<TextUnit> lines = request.Lines
+                .Select(id => units.GetValueOrDefault(id))
+                .OfType<TextUnit>()
+                .Where(u => string.IsNullOrEmpty(u.Translation) || u.Status == TranslationStatus.Machine)
+                .ToList();
+            if (lines.Count == 0)
+            {
+                continue;
+            }
+
+            // Lines no longer in the request's order would get the wrong numbers: then the answer isn't used.
+            ProviderReply? reply = lines.Count == request.Lines.Count && status.Replies?.GetValueOrDefault(request.Id) is { } answer ? answer : null;
+            if (reply is not null)
+            {
+                lock (_tally)
+                {
+                    _batchUsage = _batchUsage.Add(reply.Usage);
+                }
+            }
+
+            var batch = new TranslationBatch(
+                request.Script, request.Label, lines, request.Context.Select(id => units.GetValueOrDefault(id)).OfType<TextUnit>().ToList());
+            var result = new BatchOutcome();
+            await TranslateLinesAsync(batch, lines, null, FormatRetries, canShorten: true, result, cancellationToken, reply);
+            await file.ApplyAsync(result, _setup, _time, _setup.Prompt.Hash, cancellationToken);
+            outcome.Add(request.Script, result);
+            selected += lines.Count;
+            _progress(DescribeProgress(++done, job.Requests.Count, batch, result));
+        }
+
+        BatchJobs.Delete(_setup.Project.Root);
+        return new TranslateResult(
+            selected, _requests, _cacheHits, outcome.Translated, outcome.TooLong, outcome.Refused, outcome.Failed,
+            outcome.PerScript, _usage.Add(_batchUsage), Cost, false, outcome.FallbackLines);
     }
 
     /// <summary>Fills the empty translations in translation/names.json.</summary>
@@ -288,10 +492,11 @@ public sealed partial class TranslationRunner
         int retries,
         bool canShorten,
         BatchOutcome outcome,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        ProviderReply? answered = null)
     {
         string message = _setup.Prompt.BatchMessage(batch.Script, batch.Label, batch.Context, lines, notes);
-        ProviderReply reply = await SendAsync(message, lines.Count, isRetry: notes is not null, cancellationToken);
+        ProviderReply reply = answered ?? await SendAsync(message, lines.Count, isRetry: notes is not null, cancellationToken);
         string model = reply.ModelUsed ?? _setup.Model;
 
         if (reply.Refusal is not null)
@@ -422,14 +627,7 @@ public sealed partial class TranslationRunner
             return cached;
         }
 
-        int maxOutput = Math.Min(settings.ModelInfo?.MaxOutputTokens ?? 32_000, Math.Max(4_096, lineCount * 400));
-        var request = new ProviderRequest(
-            _setup.Model,
-            _setup.Prompt.System,
-            message,
-            maxOutput,
-            settings.Options,
-            string.Equals(settings.StructuredOutput, "json", StringComparison.OrdinalIgnoreCase) ? null : PromptBuilder.OutputSchema());
+        ProviderRequest request = Request(message, lineCount);
 
         for (int attempt = 1; ; attempt++)
         {
@@ -556,7 +754,7 @@ public sealed partial class TranslationRunner
     }
 
     /// <summary>The totals of a run.</summary>
-    private sealed class RunOutcome
+    private sealed class RunOutcome(string model)
     {
         private readonly object _gate = new();
         private readonly List<string> _refused = [];
@@ -566,6 +764,8 @@ public sealed partial class TranslationRunner
         public int Translated { get; private set; }
 
         public int TooLong { get; private set; }
+
+        public int FallbackLines { get; private set; }
 
         public IReadOnlyList<string> Refused
         {
@@ -606,6 +806,8 @@ public sealed partial class TranslationRunner
             {
                 Translated += batch.TranslatedCount;
                 TooLong += batch.Translations.Values.Count(t => !t.Fits);
+                // Providers may name a dated version of the requested model ("…-2026-01-01"), which isn't a fallback.
+                FallbackLines += batch.Translations.Values.Count(t => !t.Model.StartsWith(model, StringComparison.OrdinalIgnoreCase));
                 _refused.AddRange(batch.RefusedIds);
                 _failed.AddRange(batch.FailedIds);
                 _perScript[script] = _perScript.GetValueOrDefault(script) + batch.TranslatedCount;

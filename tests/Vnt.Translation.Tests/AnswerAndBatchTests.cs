@@ -65,6 +65,16 @@ public sealed class AnswerAndBatchTests
     }
 
     [TestMethod]
+    public void ScriptsThatLabelEveryMessage_StillGetFullBatches()
+    {
+        TextUnit[] units = Enumerable.Range(0, 100).Select(i => Unit($"s#{i}", "行こう。", label: $"*label{i:000}", order: i + 1)).ToArray();
+
+        List<TranslationBatch> batches = BatchPlanner.Plan([("s", units)], _ => true, batchLines: 60, contextLines: 8);
+
+        CollectionAssert.AreEqual(new[] { 30, 30, 30, 10 }, batches.Select(b => b.Lines.Count).ToArray(), "A label starts a new request once one is half full.");
+    }
+
+    [TestMethod]
     public void SmallContextWindows_ShrinkBatches_AndTooSmallOnesAreRefused()
     {
         TextUnit[] sample = Enumerable.Range(0, 10).Select(i => Unit($"s#{i}", new string('あ', 40))).ToArray();
