@@ -18,6 +18,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Vnt.Workflows\Vnt.Workflows.csproj" />
     <ProjectReference Include="..\Vnt.Core\Vnt.Core.csproj" />
     <ProjectReference Include="..\Vnt.KiriKiri\Vnt.KiriKiri.csproj" />
     <ProjectReference Include="..\Vnt.Translation\Vnt.Translation.csproj" />

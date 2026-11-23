@@ -23,6 +23,31 @@ public static class CommandCatalog
     ];
 
     public static IReadOnlyList<CommandDefinition> Create(CommandServices services) =>
+        Definitions(services).Select(definition => definition with
+        {
+            Handler = async (invocation, context, ct) =>
+            {
+                string command = invocation.Command.Name;
+                bool projectOperation = command is "unpack" or "export" or "import" or "repack" or "install"
+                    or "uninstall" or "translate" or "context";
+                projectOperation |= command == "config" && invocation.Argument("setting").ToLowerInvariant()
+                    is "game" or "wrap" or "wrap-width" or "wrap-min-scale" or "model";
+                IDisposable? lease = null;
+                try
+                {
+                    if (projectOperation)
+                    {
+                        var workspace = await Vnt.Core.Projects.Workspace.LoadAsync(services.Paths, ct);
+                        var project = await workspace.ResolveProjectAsync(invocation.Option("project"), ct);
+                        lease = Vnt.Core.Storage.OperationLock.Acquire(project.Root);
+                    }
+                    return await definition.Handler(invocation, context, ct);
+                }
+                finally { lease?.Dispose(); }
+            }
+        }).ToList();
+
+    private static IReadOnlyList<CommandDefinition> Definitions(CommandServices services) =>
     [
         // Project commands
         new(new CommandSpec(

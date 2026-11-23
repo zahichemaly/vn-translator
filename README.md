@@ -42,6 +42,12 @@ Run `vnt --help` for all commands and `vnt help <command>` for details.
 
 ## Development
 
+The Windows frontend is `src/Vnt.Application` (`vnt-app.exe`), using WinUI 3. The CLI remains `vnt.exe`.
+The desktop builds and publishes, and local step-5 checks cover navigation, editing, conflicts, and a real-game sample.
+It is a development build; clean-machine deployment and live-provider verification remain outstanding.
+See [Windows application](docs/windows-app.md) and [implementation handoff](dev-docs/WINUI-APPLICATION.md).
+Microsoft's official WinUI skills are installed in `.claude/skills`.
+
 Requires the .NET 10 SDK:
 
 ```powershell
@@ -68,7 +74,8 @@ Publish the single-file `vnt.exe` to `artifacts/publish/Vnt.Cli/release_win-x64/
 dotnet publish src/Vnt.Cli -c Release -r win-x64
 ```
 
-The shipped program uses only the .NET standard library. MSTest is used for tests only.
+The CLI and backend use only the .NET standard library. The Windows frontend additionally uses Microsoft's Windows App SDK
+and CommunityToolkit.Mvvm; its WinUI analyzer is development-only. MSTest is used for tests only.
 
 For AI coding agents:
 - **`CLAUDE.md`:** the project's rules, commands and known pitfalls.

@@ -146,20 +146,21 @@ public sealed class Workspace
                 $"The active project '{active}' wasn't found in {ProjectsDirectory}. Run 'vnt projects' to see your projects.");
     }
 
-    public Task SetActiveProjectAsync(string? name, CancellationToken cancellationToken)
-    {
-        _settings = _settings with { ActiveProject = name };
-        return SaveAsync(cancellationToken);
-    }
+    public Task SetActiveProjectAsync(string? name, CancellationToken cancellationToken) =>
+        UpdateAsync(settings => settings with { ActiveProject = name }, cancellationToken);
 
-    public Task SetProjectsDirectoryAsync(string directory, CancellationToken cancellationToken)
-    {
-        _settings = _settings with { Workspace = directory };
-        return SaveAsync(cancellationToken);
-    }
+    public Task SetProjectsDirectoryAsync(string directory, CancellationToken cancellationToken) =>
+        UpdateAsync(settings => settings with { Workspace = directory }, cancellationToken);
 
-    private Task SaveAsync(CancellationToken cancellationToken) =>
-        JsonFiles.WriteAsync(SettingsPath, _settings, VntJson.Context.AppSettings, cancellationToken);
+    private async Task UpdateAsync(Func<AppSettings, AppSettings> change, CancellationToken ct)
+    {
+        using var lease = OperationLock.Acquire(Path.GetDirectoryName(SettingsPath)!, ".vnt-settings.lock");
+        AppSettings latest = File.Exists(SettingsPath)
+            ? await JsonFiles.ReadAsync(SettingsPath, VntJson.Context.AppSettings, ct)
+            : new AppSettings();
+        _settings = change(latest);
+        await JsonFiles.WriteAsync(SettingsPath, _settings, VntJson.Context.AppSettings, ct);
+    }
 
     private static string NormalizeDirectory(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
 

@@ -73,6 +73,8 @@ public sealed record NamesResult(int Selected, int Translated, IReadOnlyList<str
 /// flight, and running again resumes.</item>
 /// </list>
 /// </summary>
+public sealed record TranslationProgress(int CompletedRequests, int TotalRequests, int TranslatedLines, TokenUsage Usage, decimal? Cost);
+
 public sealed partial class TranslationRunner
 {
     private const int FormatRetries = 2;
@@ -81,6 +83,7 @@ public sealed partial class TranslationRunner
     private readonly TranslateSetup _setup;
     private readonly TranslationCache _cache;
     private readonly Action<string> _progress;
+    private readonly IProgress<TranslationProgress>? _structuredProgress;
     private readonly TimeProvider _time;
     private readonly object _tally = new();
     private TokenUsage _usage = TokenUsage.None;
@@ -88,12 +91,13 @@ public sealed partial class TranslationRunner
     private int _requests;
     private int _cacheHits;
 
-    public TranslationRunner(TranslateSetup setup, bool useCache, Action<string>? progress = null, TimeProvider? time = null)
+    public TranslationRunner(TranslateSetup setup, bool useCache, Action<string>? progress = null, TimeProvider? time = null, IProgress<TranslationProgress>? structuredProgress = null)
     {
         _setup = setup;
         _cache = new TranslationCache(setup.Project.Root, useCache);
         _progress = progress ?? (_ => { });
         _time = time ?? TimeProvider.System;
+        _structuredProgress = structuredProgress;
     }
 
     /// <summary>Dollars spent so far; batch answers cost half.</summary>
@@ -141,6 +145,8 @@ public sealed partial class TranslationRunner
         int finished = 0;
         Dictionary<string, ScriptFile> byScript = files.ToDictionary(f => f.Script, StringComparer.Ordinal);
 
+        try
+        {
         foreach (TranslationBatch batch in batches)
         {
             await slots.WaitAsync(cancellationToken);
@@ -160,6 +166,8 @@ public sealed partial class TranslationRunner
                     outcome.Add(batch.Script, result);
                     int done = Interlocked.Increment(ref finished);
                     _progress(DescribeProgress(done, batches.Count, batch, result));
+                    lock (_tally)
+                        _structuredProgress?.Report(new(done, batches.Count, outcome.Translated, _usage, Cost));
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
@@ -172,7 +180,12 @@ public sealed partial class TranslationRunner
             }, cancellationToken));
         }
 
-        await Task.WhenAll(running);
+
+        }
+        finally
+        {
+            await Task.WhenAll(running);
+        }
         if (_requests > 0 && outcome.Translated > 0)
         {
             await UsageStats.AddAsync(

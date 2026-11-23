@@ -1,5 +1,7 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Vnt.Workflows/Vnt.Workflows.csproj" />
+    <Project Path="src/Vnt.Application/Vnt.Application.csproj" />
     <Project Path="src/Vnt.Cli/Vnt.Cli.csproj" />
     <Project Path="src/Vnt.Core/Vnt.Core.csproj" />
     <Project Path="src/Vnt.KiriKiri/Vnt.KiriKiri.csproj" />

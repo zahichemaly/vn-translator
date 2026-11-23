@@ -33,8 +33,9 @@ the site in [docs/](docs/index.md). Plan and decisions: [dev-docs/PLAN.md](dev-d
 
 ## Rules
 
-- **Standard library only:** the shipped program uses only the .NET standard library, with no NuGet packages in
-  `src/`. Calling Windows DLLs directly (P/Invoke) is fine.
+- **Dependencies:** CLI, Core, KiriKiri, Translation and Workflows use only the .NET standard library.
+  `Vnt.Application` additionally uses Microsoft Windows App SDK and CommunityToolkit.Mvvm.
+  Microsoft's WinUI analyzer is development-only (`PrivateAssets="all"`). P/Invoke is allowed.
 - **Tests:** MSTest (`MSTest.Sdk`) is allowed in tests only.
 - **Build settings:**
   - warnings are errors
@@ -89,6 +90,18 @@ the site in [docs/](docs/index.md). Plan and decisions: [dev-docs/PLAN.md](dev-d
   environment variable (`ANTHROPIC_API_KEY`) for a throwaway test instead.
 
 ## Skills
+
+- **WinUI application:** read `.claude/skills/winui-design/SKILL.md` before XAML and
+  `.claude/skills/winui-dev-workflow/SKILL.md` before scaffolding/build work. Use `winui-setup`
+  for prerequisites; `winui-code-review`, `winui-ui-testing`, and `winui-packaging` at verification/release.
+  Official Microsoft source provenance and license are in `.claude/skills/MICROSOFT-SOURCES.md`.
+- **Desktop exceptions:** `vnt-app.exe` is deliberately unpackaged, self-contained x64, JIT, and portable,
+  beside `vnt.exe`. Do not switch to MSIX, AOT, or add dependency injection to match a template.
+  API queries and restores must target the explicit application project; never build as AnyCPU.
+- **User testing gate:** JAK approved step 5 on 2026-11-24, including a small assistant-authored translation of
+  `games/vn-game4`, and explicitly approved continuing UI debugging beyond the skill's two-cycle limit.
+  Build, analyze, publish, and test in a scratch workspace. Record actual results and remaining limits in
+  `dev-docs/WINUI-APPLICATION.md`; keep the game clean after install/uninstall verification.
 
 - **`new-game-bringup`:** testing vnt on a game it hasn't seen, or a game where vnt finds no text or the patch
   misbehaves.

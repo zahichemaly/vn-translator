@@ -12,16 +12,17 @@ namespace Vnt.Core.Storage;
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(AppSettings))]
 [JsonSerializable(typeof(ProjectConfig))]
+[JsonSerializable(typeof(TranslationSettings))]
 [JsonSerializable(typeof(StoreFile))]
 [JsonSerializable(typeof(TranslationFile))]
 [JsonSerializable(typeof(NamesFile))]
 [JsonSerializable(typeof(GlossaryFile))]
-internal sealed partial class VntJsonContext : JsonSerializerContext
+public sealed partial class VntJsonContext : JsonSerializerContext
 {
 }
 
 /// <summary>The JSON settings for every vnt file.</summary>
-internal static class VntJson
+public static class VntJson
 {
     /// <summary>
     /// Indented, camelCase, nulls left out, comments and trailing commas allowed when reading, and Japanese

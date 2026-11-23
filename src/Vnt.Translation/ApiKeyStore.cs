@@ -65,6 +65,7 @@ public sealed class ApiKeyStore
             throw new VntException("The key is empty, so nothing was saved.");
         }
 
+        using var lease = Vnt.Core.Storage.OperationLock.Acquire(Path.GetDirectoryName(_path)!, ".vnt-keys.lock");
         Dictionary<string, string> keys = Load();
         keys[providerId] = key;
         Write(keys);
@@ -73,6 +74,7 @@ public sealed class ApiKeyStore
     /// <summary>Deletes a provider's saved key. Returns false when there was none.</summary>
     public bool Remove(string providerId)
     {
+        using var lease = Vnt.Core.Storage.OperationLock.Acquire(Path.GetDirectoryName(_path)!, ".vnt-keys.lock");
         Dictionary<string, string> keys = Load();
         if (!keys.Remove(providerId))
         {

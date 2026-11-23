@@ -6,6 +6,13 @@ other engines can be added later without changing the core.
 
 ## Status
 
+- **WinUI desktop frontend:** source implementation added in `Vnt.Application`, producing `vnt-app.exe`, with shared
+  workflows and the existing `vnt.exe` retained. Official Microsoft skills are in `.claude/skills`.
+  **Step 5 approved and locally exercised (2026-11-24):** desktop builds/publishes; 326 automated tests pass,
+  24 older-game fixture tests skip. Navigation, editor conflicts, and a 14-line game4 translation were exercised.
+  Clean-machine distribution and live-provider checks remain outstanding.
+  Details and the verification checklist: [WINUI-APPLICATION.md](WINUI-APPLICATION.md).
+
 - **Phase 0 (scaffolding): done** (2026-11-22). A single self-contained `vnt.exe` runs on a PC without
   .NET installed.
 - **Phase 1 (core): done** (2026-11-22, version 0.2.0).

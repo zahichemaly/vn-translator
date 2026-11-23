@@ -17,6 +17,44 @@ namespace Vnt.Cli.Tests;
 public sealed class RealGamePipelineTests
 {
     [TestMethod]
+    public async Task FourthGame_OpeningLine_RoundTripsWithoutChangingOtherScenarioData()
+    {
+        string? game = Environment.GetEnvironmentVariable("VNT_TEST_GAME4");
+        if (string.IsNullOrEmpty(game))
+        {
+            Assert.Inconclusive("Set VNT_TEST_GAME4 to the fourth test game's folder to run this test.");
+            return;
+        }
+
+        string[] archives = Directory.GetFiles(game, "*.xp3");
+        using var cli = new TestCli(new KiriKiriEngine());
+        await cli.RunOkAsync("init", game, "--name", "Fourth Game");
+        string project = cli.ProjectDirectory("Fourth Game");
+        StringAssert.Contains((await cli.RunOkAsync("unpack")).Out, "Found 13,943 lines in 90 scripts.");
+        await cli.RunOkAsync("export");
+        const string english = "What exactly was the promise I made back then?";
+        FakeGame.Translate(Path.Combine(project, "translation", "scn", "00_01.txt.scn.json"),
+            new() { ["scn/00_01.txt.scn#s1.t0"] = english });
+        await cli.RunOkAsync("import");
+        await cli.RunOkAsync("validate");
+        StringAssert.Contains((await cli.RunOkAsync("repack")).Out, "Patched 1 script with 1 translated line.");
+
+        using var patch = Xp3Reader.Open(Path.Combine(project, "build", "patch.xp3"));
+        var entry = patch.Xp3Entries.Single();
+        Assert.AreEqual("00_01.txt.scn", entry.Path);
+        using var buffer = new MemoryStream();
+        await patch.ExtractAsync(entry, buffer, CancellationToken.None);
+        var patched = (PsbObject)PsbReader.Read(buffer.ToArray()).Root;
+        var original = (PsbObject)PsbReader.Read(File.ReadAllBytes(Path.Combine(project, "raw", "scn", "00_01.txt.scn"))).Root;
+        static List<PsbValue> Opening(PsbObject root) =>
+            ((PsbList)((PsbList)((PsbObject)((PsbList)root["scenes"]!).Items[1])["texts"]!).Items[0]).Items;
+        Assert.AreEqual(english, ((PsbString)Opening(patched)[2]).Value);
+        Opening(patched)[2] = Opening(original)[2];
+        Assert.IsTrue(PsbValue.StructuralEquals(original, patched), "Only the selected dialogue text may change.");
+        CollectionAssert.AreEquivalent(archives, Directory.GetFiles(game, "*.xp3"));
+    }
+
+    [TestMethod]
     public async Task TranslatedLine_EndsUpInTheBuiltPatch()
     {
         string? game = Environment.GetEnvironmentVariable("VNT_TEST_GAME");

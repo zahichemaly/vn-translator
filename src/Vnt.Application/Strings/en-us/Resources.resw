@@ -1,0 +1,497 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <data name="Ui1.Title" xml:space="preserve">
+    <value>VN Translator</value>
+  </data>
+  <data name="Ui2.Title" xml:space="preserve">
+    <value>VN Translator</value>
+  </data>
+  <data name="Ui3.PaneTitle" xml:space="preserve">
+    <value>VN Translator</value>
+  </data>
+  <data name="Ui4.Content" xml:space="preserve">
+    <value>Overview</value>
+  </data>
+  <data name="Ui5.Content" xml:space="preserve">
+    <value>Translate</value>
+  </data>
+  <data name="Ui6.Content" xml:space="preserve">
+    <value>Editor</value>
+  </data>
+  <data name="Ui7.Content" xml:space="preserve">
+    <value>Context &amp; glossary</value>
+  </data>
+  <data name="Ui8.Content" xml:space="preserve">
+    <value>Build &amp; install</value>
+  </data>
+  <data name="Ui9.Content" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Ui10.Content" xml:space="preserve">
+    <value>Help</value>
+  </data>
+  <data name="Ui11.Header" xml:space="preserve">
+    <value>Project</value>
+  </data>
+  <data name="Ui12.Content" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="Ui13.Content" xml:space="preserve">
+    <value>Open folder</value>
+  </data>
+  <data name="Ui14.Content" xml:space="preserve">
+    <value>Open CLI</value>
+  </data>
+  <data name="Ui15.Text" xml:space="preserve">
+    <value>Project overview</value>
+  </data>
+  <data name="Ui16.Text" xml:space="preserve">
+    <value>Prepare your game, then translate, review and build an English patch.</value>
+  </data>
+  <data name="Ui17.Text" xml:space="preserve">
+    <value>Create or relocate a project</value>
+  </data>
+  <data name="Ui18.Header" xml:space="preserve">
+    <value>Game folder</value>
+  </data>
+  <data name="Ui19.Content" xml:space="preserve">
+    <value>Browse game folder</value>
+  </data>
+  <data name="Ui20.Content" xml:space="preserve">
+    <value>Update game location</value>
+  </data>
+  <data name="Ui21.Header" xml:space="preserve">
+    <value>New project name (optional)</value>
+  </data>
+  <data name="Ui22.Content" xml:space="preserve">
+    <value>Create / activate project</value>
+  </data>
+  <data name="Ui23.Text" xml:space="preserve">
+    <value>Inspect and extract</value>
+  </data>
+  <data name="Ui24.Content" xml:space="preserve">
+    <value>Inspect game</value>
+  </data>
+  <data name="Ui25.Content" xml:space="preserve">
+    <value>Unpack</value>
+  </data>
+  <data name="Ui26.Content" xml:space="preserve">
+    <value>Export translation files</value>
+  </data>
+  <data name="Ui27.Header" xml:space="preserve">
+    <value>Externally extracted folder (optional)</value>
+  </data>
+  <data name="Ui28.Content" xml:space="preserve">
+    <value>Browse extracted folder</value>
+  </data>
+  <data name="Ui29.Content" xml:space="preserve">
+    <value>Extract every file</value>
+  </data>
+  <data name="Ui30.Text" xml:space="preserve">
+    <value>Game files change only when you install or uninstall a patch. Encrypted archives may need files extracted by another tool.</value>
+  </data>
+  <data name="Ui31.Text" xml:space="preserve">
+    <value>Translate</value>
+  </data>
+  <data name="Ui32.Text" xml:space="preserve">
+    <value>Configure a provider in Settings. Review names and context before translating dialogue. Cloud providers receive the selected script text; a local endpoint may point to another machine.</value>
+  </data>
+  <data name="Ui33.Content" xml:space="preserve">
+    <value>Translate speaker names instead of dialogue</value>
+  </data>
+  <data name="Ui34.Header" xml:space="preserve">
+    <value>Scripts (comma-separated; * and ? supported)</value>
+  </data>
+  <data name="Ui35.Header" xml:space="preserve">
+    <value>Maximum lines (blank = all)</value>
+  </data>
+  <data name="Ui36.Header" xml:space="preserve">
+    <value>Model override for this run (same provider)</value>
+  </data>
+  <data name="Ui37.Content" xml:space="preserve">
+    <value>Preview prompt</value>
+  </data>
+  <data name="Ui38.Content" xml:space="preserve">
+    <value>Estimate</value>
+  </data>
+  <data name="Ui39.Content" xml:space="preserve">
+    <value>Check connection</value>
+  </data>
+  <data name="Ui40.Content" xml:space="preserve">
+    <value>Translate</value>
+  </data>
+  <data name="Ui41.Header" xml:space="preserve">
+    <value>Advanced options</value>
+  </data>
+  <data name="Ui42.Content" xml:space="preserve">
+    <value>Retranslate machine output</value>
+  </data>
+  <data name="Ui43.Content" xml:space="preserve">
+    <value>Also replace human / reviewed translations</value>
+  </data>
+  <data name="Ui44.Content" xml:space="preserve">
+    <value>Reuse cached answers</value>
+  </data>
+  <data name="Ui45.Text" xml:space="preserve">
+    <value>Provider batch jobs</value>
+  </data>
+  <data name="Ui46.Content" xml:space="preserve">
+    <value>Submit / collect batch</value>
+  </data>
+  <data name="Ui47.Content" xml:space="preserve">
+    <value>Check batch status</value>
+  </data>
+  <data name="Ui48.Text" xml:space="preserve">
+    <value>A remote batch continues after the app closes. Cancel stops local work; it does not cancel a submitted remote job.</value>
+  </data>
+  <data name="Ui49.Text" xml:space="preserve">
+    <value>Translation editor</value>
+  </data>
+  <data name="Ui50.Content" xml:space="preserve">
+    <value>Save changes</value>
+  </data>
+  <data name="Ui51.Content" xml:space="preserve">
+    <value>Reload from disk</value>
+  </data>
+  <data name="Ui52.Header" xml:space="preserve">
+    <value>Search scripts</value>
+  </data>
+  <data name="Ui53.Header" xml:space="preserve">
+    <value>Search dialogue</value>
+  </data>
+  <data name="Ui54.Header" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="Ui55.Header" xml:space="preserve">
+    <value>Source</value>
+  </data>
+  <data name="Ui56.Header" xml:space="preserve">
+    <value>English translation</value>
+  </data>
+  <data name="Ui57.Content" xml:space="preserve">
+    <value>Mark as reviewed</value>
+  </data>
+  <data name="Ui58.Text" xml:space="preserve">
+    <value>Keep placeholders unchanged. Human edits become reviewed when saved.</value>
+  </data>
+  <data name="Ui59.Text" xml:space="preserve">
+    <value>Save edits, then import and validate before building a patch. Select a script to start.</value>
+  </data>
+  <data name="Ui60.Text" xml:space="preserve">
+    <value>Context &amp; glossary</value>
+  </data>
+  <data name="Ui61.Header" xml:space="preserve">
+    <value>VNDB title search</value>
+  </data>
+  <data name="Ui62.Content" xml:space="preserve">
+    <value>Search VNDB</value>
+  </data>
+  <data name="Ui63.Header" xml:space="preserve">
+    <value>VNDB ID</value>
+  </data>
+  <data name="Ui64.Content" xml:space="preserve">
+    <value>Replace existing story and character context</value>
+  </data>
+  <data name="Ui65.Content" xml:space="preserve">
+    <value>Fetch context</value>
+  </data>
+  <data name="Ui66.Header" xml:space="preserve">
+    <value>Document</value>
+  </data>
+  <data name="Ui67.Header" xml:space="preserve">
+    <value>Prompt / context text</value>
+  </data>
+  <data name="Ui68.Content" xml:space="preserve">
+    <value>Save changes</value>
+  </data>
+  <data name="Ui69.Text" xml:space="preserve">
+    <value>Speaker names</value>
+  </data>
+  <data name="Ui70.Header" xml:space="preserve">
+    <value>English name</value>
+  </data>
+  <data name="Ui71.Text" xml:space="preserve">
+    <value>Glossary</value>
+  </data>
+  <data name="Ui72.Content" xml:space="preserve">
+    <value>Add term</value>
+  </data>
+  <data name="Ui73.Header" xml:space="preserve">
+    <value>Source term</value>
+  </data>
+  <data name="Ui74.Header" xml:space="preserve">
+    <value>English term</value>
+  </data>
+  <data name="Ui75.Header" xml:space="preserve">
+    <value>Note</value>
+  </data>
+  <data name="Ui76.Content" xml:space="preserve">
+    <value>Remove term</value>
+  </data>
+  <data name="Ui77.Text" xml:space="preserve">
+    <value>Build &amp; install</value>
+  </data>
+  <data name="Ui78.Content" xml:space="preserve">
+    <value>Import</value>
+  </data>
+  <data name="Ui79.Content" xml:space="preserve">
+    <value>Validate</value>
+  </data>
+  <data name="Ui80.Content" xml:space="preserve">
+    <value>Repack</value>
+  </data>
+  <data name="Ui81.Content" xml:space="preserve">
+    <value>Build patch</value>
+  </data>
+  <data name="Ui82.Text" xml:space="preserve">
+    <value>Build patch saves edits, imports, validates and repacks. Repack alone uses the last imported text.</value>
+  </data>
+  <data name="Ui83.Content" xml:space="preserve">
+    <value>Install patch</value>
+  </data>
+  <data name="Ui84.Content" xml:space="preserve">
+    <value>Uninstall / restore</value>
+  </data>
+  <data name="Ui85.Text" xml:space="preserve">
+    <value>Close the game before installing or restoring files. Backups are managed by the existing CLI pipeline.</value>
+  </data>
+  <data name="Ui86.Text" xml:space="preserve">
+    <value>Word wrap &amp; calibration</value>
+  </data>
+  <data name="Ui87.Content" xml:space="preserve">
+    <value>Detect wrap</value>
+  </data>
+  <data name="Ui88.Content" xml:space="preserve">
+    <value>Disable wrap</value>
+  </data>
+  <data name="Ui89.Header" xml:space="preserve">
+    <value>Measured text width</value>
+  </data>
+  <data name="Ui90.Header" xml:space="preserve">
+    <value>Minimum scale (%)</value>
+  </data>
+  <data name="Ui91.Content" xml:space="preserve">
+    <value>Save wrap settings</value>
+  </data>
+  <data name="Ui92.Header" xml:space="preserve">
+    <value>Calibration script (optional)</value>
+  </data>
+  <data name="Ui93.Content" xml:space="preserve">
+    <value>Build calibration patch</value>
+  </data>
+  <data name="Ui94.Text" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Ui95.Header" xml:space="preserve">
+    <value>Provider</value>
+  </data>
+  <data name="Ui96.Header" xml:space="preserve">
+    <value>Model ID</value>
+  </data>
+  <data name="Ui97.Header" xml:space="preserve">
+    <value>Local server URL</value>
+  </data>
+  <data name="Ui98.Content" xml:space="preserve">
+    <value>Load available models</value>
+  </data>
+  <data name="Ui99.Header" xml:space="preserve">
+    <value>Available models</value>
+  </data>
+  <data name="Ui100.Header" xml:space="preserve">
+    <value>API key (never stored in project files)</value>
+  </data>
+  <data name="Ui101.Content" xml:space="preserve">
+    <value>Save API key</value>
+  </data>
+  <data name="Ui102.Content" xml:space="preserve">
+    <value>Remove saved key</value>
+  </data>
+  <data name="Ui103.Header" xml:space="preserve">
+    <value>Advanced translation settings (JSON)</value>
+  </data>
+  <data name="Ui104.Text" xml:space="preserve">
+    <value>Edit batchLines, contextLines, concurrency, maxCost, structuredOutput, quotes, apiKeyEnv, modelInfo, prices and provider options. Provider, model and local URL above take precedence. API keys never belong here.</value>
+  </data>
+  <data name="Ui105.Header" xml:space="preserve">
+    <value>Translation settings</value>
+  </data>
+  <data name="Ui106.Content" xml:space="preserve">
+    <value>Save model &amp; settings</value>
+  </data>
+  <data name="Ui107.Text" xml:space="preserve">
+    <value>Workspace</value>
+  </data>
+  <data name="Ui108.Header" xml:space="preserve">
+    <value>Projects folder</value>
+  </data>
+  <data name="Ui109.Content" xml:space="preserve">
+    <value>Browse workspace</value>
+  </data>
+  <data name="Ui110.Content" xml:space="preserve">
+    <value>Use workspace</value>
+  </data>
+  <data name="Ui111.Text" xml:space="preserve">
+    <value>Existing projects are not moved automatically.</value>
+  </data>
+  <data name="Ui112.Header" xml:space="preserve">
+    <value>Theme</value>
+  </data>
+  <data name="Ui113.Content" xml:space="preserve">
+    <value>System</value>
+  </data>
+  <data name="Ui114.Content" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="Ui115.Content" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="Ui116.Text" xml:space="preserve">
+    <value>Using VN Translator</value>
+  </data>
+  <data name="Ui117.Text" xml:space="preserve">
+    <value>Create/select → inspect → unpack → export → configure/context → translate/review → import → validate → repack → install.</value>
+  </data>
+  <data name="Ui118.Text" xml:space="preserve">
+    <value>This build supports KiriKiri scenario text. UI text in other formats and other engines are not automatically supported. The current translation instructions assume Japanese-to-English.</value>
+  </data>
+  <data name="Ui119.Text" xml:space="preserve">
+    <value>The same project files work with vnt.exe. Use Open CLI at any time; finish or cancel active work first. External edits are detected before saving.</value>
+  </data>
+  <data name="Ui120.Text" xml:space="preserve">
+    <value>CLI equivalents: init, projects, use, open, config, inspect, unpack, export, context, translate, import, status, validate, repack, install, uninstall.</value>
+  </data>
+  <data name="Ui121.Content" xml:space="preserve">
+    <value>Open command documentation</value>
+  </data>
+  <data name="Ui122.Content" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Ui123.Header" xml:space="preserve">
+    <value>Activity &amp; results</value>
+  </data>
+  <data name="Cancelled" xml:space="preserve">
+    <value>Cancelled. Completed work has been retained.</value>
+  </data>
+  <data name="NotInstalled" xml:space="preserve">
+    <value>No patch installed.</value>
+  </data>
+  <data name="NoBatch" xml:space="preserve">
+    <value>No pending batch.</value>
+  </data>
+  <data name="PrepareFirst" xml:space="preserve">
+    <value>Unpack and export the game to begin.</value>
+  </data>
+  <data name="SelectProject" xml:space="preserve">
+    <value>Create or select a project first.</value>
+  </data>
+  <data name="SaveFirst" xml:space="preserve">
+    <value>Save or discard pending edits before running this operation.</value>
+  </data>
+  <data name="Saved" xml:space="preserve">
+    <value>Changes saved.</value>
+  </data>
+  <data name="NoKey" xml:space="preserve">
+    <value>No key configured.</value>
+  </data>
+  <data name="OperationFinished" xml:space="preserve">
+    <value>Operation finished.</value>
+  </data>
+  <data name="UnsavedTitle" xml:space="preserve">
+    <value>Unsaved changes</value>
+  </data>
+  <data name="UnsavedBody" xml:space="preserve">
+    <value>Save your edits before continuing?</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="Discard" xml:space="preserve">
+    <value>Discard</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="ConflictTitle" xml:space="preserve">
+    <value>File changed externally</value>
+  </data>
+  <data name="ConflictBody" xml:space="preserve">
+    <value>Keep your edits as separate conflict copies, or reload the files from disk. The external changes will not be overwritten.</value>
+  </data>
+  <data name="SaveCopy" xml:space="preserve">
+    <value>Save copies</value>
+  </data>
+  <data name="Reload" xml:space="preserve">
+    <value>Reload</value>
+  </data>
+  <data name="ConfirmTitle" xml:space="preserve">
+    <value>Confirm operation</value>
+  </data>
+  <data name="Continue" xml:space="preserve">
+    <value>Continue</value>
+  </data>
+  <data name="CloseTitle" xml:space="preserve">
+    <value>An operation is running</value>
+  </data>
+  <data name="CloseBody" xml:space="preserve">
+    <value>Cancel the operation and close after pending work has settled?</value>
+  </data>
+  <data name="CancelClose" xml:space="preserve">
+    <value>Cancel and close</value>
+  </data>
+  <data name="KeepRunning" xml:space="preserve">
+    <value>Keep running</value>
+  </data>
+  <data name="ReviewedWarning" xml:space="preserve">
+    <value>This will replace human or reviewed translations in the selected scope.</value>
+  </data>
+  <data name="InstallWarning" xml:space="preserve">
+    <value>Install the built patch into the selected game folder? Close the game first.</value>
+  </data>
+  <data name="UninstallWarning" xml:space="preserve">
+    <value>Remove the installed patch and restore backed-up game files?</value>
+  </data>
+  <data name="ReplaceWarning" xml:space="preserve">
+    <value>Replace your existing story and character context with VNDB content?</value>
+  </data>
+  <data name="RemoveKeyWarning" xml:space="preserve">
+    <value>Remove this provider’s saved API key? Environment variables will still take precedence.</value>
+  </data>
+  <data name="RemoveTermWarning" xml:space="preserve">
+    <value>Remove this glossary term? Save changes to persist the removal.</value>
+  </data>
+  <data name="MissingCli" xml:space="preserve">
+    <value>vnt.exe was not found beside vnt-app.exe. Publish the desktop bundle to include both applications.</value>
+  </data>
+  <data name="CliWelcome" xml:space="preserve">
+    <value>VN Translator CLI. Use .\vnt.exe --help to list commands.</value>
+  </data>
+  <data name="NoProject" xml:space="preserve">
+    <value>No project selected.</value>
+  </data>
+  <data name="RefreshWarning" xml:space="preserve">
+    <value>Reload project state from disk?</value>
+  </data>
+  <data name="SettingsDiscardWarning" xml:space="preserve">
+    <value>Unsaved model or advanced settings will be discarded. Continue?</value>
+  </data>
+  <data name="SaveLineButton.Content" xml:space="preserve">
+    <value>Save line</value>
+  </data>
+  <data name="ScriptSummary" xml:space="preserve">
+    <value>{0:N0} / {1:N0} translated · {2:N0} reviewed · {3:N0} machine · {4:N0} failed/refused</value>
+  </data>
+  <data name="PatchBuilt">
+    <value>Patch built: {0}
+{1:N0} scripts · {2:N0} translated lines · {3:N0} speaker names
+{4:N0} lines reduced to fit · smallest scale {5}%</value>
+  </data>
+  <data name="CalibrationBuilt">
+    <value>Calibration script: {0} · ruler digit width: {1:N2}</value>
+  </data>
+</root>

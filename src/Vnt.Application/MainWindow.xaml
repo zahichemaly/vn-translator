@@ -1,0 +1,442 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window x:Class="Vnt.Application.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:Vnt.Application" xmlns:vm="using:Vnt.Application.ViewModels" xmlns:pipeline="using:Vnt.Core.Pipeline" xmlns:context="using:Vnt.Translation.Context" Title="VN Translator">
+  <Window.SystemBackdrop>
+    <MicaBackdrop />
+  </Window.SystemBackdrop>
+  <Grid x:Name="Root" Loaded="OnLoaded" SizeChanged="OnSizeChanged">
+    <Grid.KeyboardAccelerators>
+      <KeyboardAccelerator Key="S" Modifiers="Control" Invoked="OnSaveAccelerator" />
+    </Grid.KeyboardAccelerators>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+    <TitleBar x:Uid="Ui2" x:Name="AppTitleBar" Title="VN Translator" />
+    <NavigationView x:Uid="Ui3" Grid.Row="1" x:Name="Navigation" IsSettingsVisible="False" IsBackButtonVisible="Collapsed" SelectionChanged="OnNavigationChanged" AutomationProperties.AutomationId="Navigation" PaneTitle="VN Translator">
+      <NavigationView.MenuItems>
+        <NavigationViewItem x:Uid="Ui4" Content="Overview" Tag="Overview" Icon="Home" AutomationProperties.AutomationId="NavOverview" />
+        <NavigationViewItem x:Uid="Ui5" Content="Translate" Tag="Translate" Icon="Globe" AutomationProperties.AutomationId="NavTranslate" />
+        <NavigationViewItem x:Uid="Ui6" Content="Editor" Tag="Editor" Icon="Edit" AutomationProperties.AutomationId="NavEditor" />
+        <NavigationViewItem x:Uid="Ui7" Content="Context &amp; glossary" Tag="Context" Icon="Library" AutomationProperties.AutomationId="NavContext" />
+        <NavigationViewItem x:Uid="Ui8" Content="Build &amp; install" Tag="Build" Icon="Download" AutomationProperties.AutomationId="NavBuild" />
+      </NavigationView.MenuItems>
+      <NavigationView.FooterMenuItems>
+        <NavigationViewItem x:Uid="Ui9" Content="Settings" Tag="Settings" Icon="Setting" AutomationProperties.AutomationId="NavSettings" />
+        <NavigationViewItem x:Uid="Ui10" Content="Help" Tag="Help" Icon="Help" AutomationProperties.AutomationId="NavHelp" />
+      </NavigationView.FooterMenuItems>
+      <Grid Padding="24,12,24,12" RowSpacing="12">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid ColumnSpacing="12">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <ComboBox x:Uid="Ui11" Header="Project" x:Name="ProjectPicker" ItemsSource="{x:Bind Vm.Projects, Mode=OneTime}" DisplayMemberPath="Name" SelectionChanged="OnProjectChanged" IsEnabled="{x:Bind Vm.Idle, Mode=OneWay}" HorizontalAlignment="Stretch" AutomationProperties.AutomationId="ProjectPicker" />
+          <ContentControl Grid.Column="1" VerticalAlignment="Bottom" IsEnabled="{x:Bind Vm.Idle, Mode=OneWay}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button x:Uid="Ui12" Content="Refresh" Click="OnRefresh" Tag="" AutomationProperties.AutomationId="OnRefresh-" />
+              <Button x:Uid="Ui13" Content="Open folder" Click="OnOpenFolder" Tag="" AutomationProperties.AutomationId="OnOpenFolder-" />
+              <Button x:Uid="Ui14" Content="Open CLI" Click="OnOpenCli" Tag="" AutomationProperties.AutomationId="OnOpenCli-" />
+            </StackPanel>
+          </ContentControl>
+        </Grid>
+        <TextBlock Grid.Row="1" Text="{x:Bind Vm.Summary, Mode=OneWay}" TextWrapping="Wrap" />
+        <ContentControl Grid.Row="2" IsEnabled="{x:Bind Vm.Idle, Mode=OneWay}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+          <Grid>
+            <ScrollViewer x:Name="OverviewPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+              <StackPanel Spacing="12" Padding="0,0,16,24">
+                <TextBlock x:Uid="Ui15" Text="Project overview" TextWrapping="Wrap" Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock x:Uid="Ui16" Text="Prepare your game, then translate, review and build an English patch." TextWrapping="Wrap" Style="{StaticResource BodyTextBlockStyle}" />
+                <TextBlock Text="{x:Bind Vm.ProjectDetails, Mode=OneWay}" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                <TextBlock x:Uid="Ui17" Text="Create or relocate a project" TextWrapping="Wrap" Style="{StaticResource SubtitleTextBlockStyle}" />
+                <TextBox x:Uid="Ui18" Header="Game folder" Text="{x:Bind Vm.GameFolder, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="GameFolder" />
+                <VariableSizedWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="6" ItemWidth="240" ItemHeight="56" Margin="0,8,0,8">
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui19" Content="Browse game folder" Click="OnBrowse" Tag="game" AutomationProperties.AutomationId="OnBrowse-game" />
+                  </Border>
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui20" Content="Update game location" Tag="relocate" Click="OnOperation" AutomationProperties.AutomationId="Action-relocate" />
+                  </Border>
+                </VariableSizedWrapGrid>
+                <TextBox x:Uid="Ui21" Header="New project name (optional)" Text="{x:Bind Vm.ProjectName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="ProjectName" />
+                <VariableSizedWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="6" ItemWidth="240" ItemHeight="56" Margin="0,8,0,8">
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui22" Content="Create / activate project" Tag="create" Click="OnOperation" AutomationProperties.AutomationId="Action-create" />
+                  </Border>
+                </VariableSizedWrapGrid>
+                <TextBlock x:Uid="Ui23" Text="Inspect and extract" TextWrapping="Wrap" Style="{StaticResource SubtitleTextBlockStyle}" />
+                <VariableSizedWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="6" ItemWidth="240" ItemHeight="56" Margin="0,8,0,8">
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui24" Content="Inspect game" Tag="inspect" Click="OnOperation" AutomationProperties.AutomationId="Action-inspect" />
+                  </Border>
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui25" Content="Unpack" Tag="unpack" Click="OnOperation" AutomationProperties.AutomationId="Action-unpack" />
+                  </Border>
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui26" Content="Export translation files" Tag="export" Click="OnOperation" AutomationProperties.AutomationId="Action-export" />
+                  </Border>
+                </VariableSizedWrapGrid>
+                <TextBox x:Uid="Ui27" Header="Externally extracted folder (optional)" Text="{x:Bind Vm.ExtractedFolder, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="ExtractedFolder" />
+                <VariableSizedWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="6" ItemWidth="240" ItemHeight="56" Margin="0,8,0,8">
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui28" Content="Browse extracted folder" Click="OnBrowse" Tag="extracted" AutomationProperties.AutomationId="OnBrowse-extracted" />
+                  </Border>
+                </VariableSizedWrapGrid>
+                <CheckBox x:Uid="Ui29" Content="Extract every file" IsChecked="{x:Bind Vm.ExtractAll, Mode=TwoWay}" AutomationProperties.AutomationId="ExtractAll" />
+                <TextBlock x:Uid="Ui30" Text="Game files change only when you install or uninstall a patch. Encrypted archives may need files extracted by another tool." TextWrapping="Wrap" Style="{StaticResource BodyTextBlockStyle}" />
+              </StackPanel>
+            </ScrollViewer>
+            <ScrollViewer x:Name="TranslatePanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+              <StackPanel Spacing="12" Padding="0,0,16,24">
+                <TextBlock x:Uid="Ui31" Text="Translate" TextWrapping="Wrap" Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock x:Uid="Ui32" Text="Configure a provider in Settings. Review names and context before translating dialogue. Cloud providers receive the selected script text; a local endpoint may point to another machine." TextWrapping="Wrap" Style="{StaticResource BodyTextBlockStyle}" />
+                <CheckBox x:Uid="Ui33" Content="Translate speaker names instead of dialogue" IsChecked="{x:Bind Vm.NamesOnly, Mode=TwoWay}" AutomationProperties.AutomationId="NamesOnly" />
+                <TextBox x:Uid="Ui34" Header="Scripts (comma-separated; * and ? supported)" Text="{x:Bind Vm.ScriptPatterns, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="ScriptPatterns" />
+                <TextBox x:Uid="Ui35" Header="Maximum lines (blank = all)" Text="{x:Bind Vm.LineLimit, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="LineLimit" />
+                <TextBox x:Uid="Ui36" Header="Model override for this run (same provider)" Text="{x:Bind Vm.ModelOverride, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="ModelOverride" />
+                <VariableSizedWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="6" ItemWidth="240" ItemHeight="56" Margin="0,8,0,8">
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui37" Content="Preview prompt" Tag="preview" Click="OnOperation" AutomationProperties.AutomationId="Action-preview" />
+                  </Border>
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui38" Content="Estimate" Tag="estimate" Click="OnOperation" AutomationProperties.AutomationId="Action-estimate" />
+                  </Border>
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui39" Content="Check connection" Tag="check" Click="OnOperation" AutomationProperties.AutomationId="Action-check" />
+                  </Border>
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui40" Content="Translate" Tag="translate" Click="OnOperation" AutomationProperties.AutomationId="Action-translate" />
+                  </Border>
+                </VariableSizedWrapGrid>
+                <Expander x:Uid="Ui41" Header="Advanced options" HorizontalAlignment="Stretch">
+                  <StackPanel Spacing="8">
+                    <CheckBox x:Uid="Ui42" Content="Retranslate machine output" IsChecked="{x:Bind Vm.Retranslate, Mode=TwoWay}" AutomationProperties.AutomationId="Retranslate" />
+                    <CheckBox x:Uid="Ui43" Content="Also replace human / reviewed translations" IsChecked="{x:Bind Vm.IncludeReviewed, Mode=TwoWay}" AutomationProperties.AutomationId="IncludeReviewed" />
+                    <CheckBox x:Uid="Ui44" Content="Reuse cached answers" IsChecked="{x:Bind Vm.UseCache, Mode=TwoWay}" AutomationProperties.AutomationId="UseCache" />
+                  </StackPanel>
+                </Expander>
+                <TextBlock x:Uid="Ui45" Text="Provider batch jobs" TextWrapping="Wrap" Style="{StaticResource SubtitleTextBlockStyle}" />
+                <TextBlock Text="{x:Bind Vm.BatchInfo, Mode=OneWay}" TextWrapping="Wrap" />
+                <VariableSizedWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="6" ItemWidth="240" ItemHeight="56" Margin="0,8,0,8">
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui46" Content="Submit / collect batch" Tag="batch" Click="OnOperation" AutomationProperties.AutomationId="Action-batch" />
+                  </Border>
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui47" Content="Check batch status" Tag="batch-status" Click="OnOperation" AutomationProperties.AutomationId="Action-batch-status" />
+                  </Border>
+                </VariableSizedWrapGrid>
+                <TextBlock x:Uid="Ui48" Text="A remote batch continues after the app closes. Cancel stops local work; it does not cancel a submitted remote job." TextWrapping="Wrap" Style="{StaticResource BodyTextBlockStyle}" />
+              </StackPanel>
+            </ScrollViewer>
+            <Grid x:Name="EditorPanel" Visibility="Collapsed" RowSpacing="12">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+              </Grid.RowDefinitions>
+              <TextBlock x:Uid="Ui49" Text="Translation editor" Style="{StaticResource TitleTextBlockStyle}" />
+              <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
+                <Button x:Uid="Ui50" Content="Save changes" Click="OnSave" Tag="" AutomationProperties.AutomationId="OnSave-" />
+                <Button x:Uid="Ui51" Content="Reload from disk" Click="OnReload" Tag="" AutomationProperties.AutomationId="OnReload-" />
+              </StackPanel>
+              <Grid Grid.Row="2" x:Name="EditorGrid" ColumnSpacing="12" RowSpacing="12">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition x:Name="ScriptsColumn" Width="220" />
+                  <ColumnDefinition x:Name="LinesColumn" Width="*" />
+                  <ColumnDefinition x:Name="DetailsColumn" Width="360" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="*" />
+                  <RowDefinition x:Name="DetailsRow" Height="0" />
+                </Grid.RowDefinitions>
+                <Grid x:Name="ScriptPane" RowSpacing="8">
+                  <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                  </Grid.RowDefinitions>
+                  <TextBox x:Uid="Ui52" Header="Search scripts" Text="{x:Bind Vm.ScriptSearch, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="ScriptSearch" />
+                  <ListView Grid.Row="1" x:Name="ScriptList" ItemsSource="{x:Bind Vm.VisibleScripts, Mode=OneTime}" SelectionChanged="OnScriptChanged" AutomationProperties.AutomationId="Scripts" AutomationProperties.Name="Scripts">
+                    <ListView.ItemTemplate>
+                      <DataTemplate x:DataType="pipeline:ScriptStatus">
+                        <StackPanel Padding="4">
+                          <TextBlock Text="{x:Bind Script, Mode=OneTime}" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Text="{x:Bind local:MainWindow.ScriptSummary(Translated, Lines, Reviewed, Machine, Unusable), Mode=OneTime}" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ListView.ItemTemplate>
+                  </ListView>
+                </Grid>
+                <Grid x:Name="LinePane" Grid.Column="1" RowSpacing="8">
+                  <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                  </Grid.RowDefinitions>
+                  <TextBox x:Uid="Ui53" Header="Search dialogue" Text="{x:Bind Vm.LineSearch, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="LineSearch" />
+                  <ComboBox x:Uid="Ui54" Grid.Row="1" Header="Status" ItemsSource="{x:Bind Vm.Statuses, Mode=OneTime}" SelectedItem="{x:Bind Vm.StatusFilter, Mode=TwoWay}" AutomationProperties.AutomationId="StatusFilter" />
+                  <ListView Grid.Row="2" ItemsSource="{x:Bind Vm.Lines, Mode=OneTime}" SelectedItem="{x:Bind Vm.SelectedLine, Mode=TwoWay}" AutomationProperties.AutomationId="Dialogue" AutomationProperties.Name="Dialogue">
+                    <ListView.ItemTemplate>
+                      <DataTemplate x:DataType="vm:DialogueRow">
+                        <StackPanel Padding="4" Spacing="4">
+                          <TextBlock Text="{x:Bind Translation, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Text="{x:Bind Source, Mode=OneWay}" TextTrimming="CharacterEllipsis" Opacity="0.7" />
+                          <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="{x:Bind Speaker, Mode=OneTime}" />
+                            <TextBlock Text="{x:Bind Status, Mode=OneWay}" />
+                          </StackPanel>
+                        </StackPanel>
+                      </DataTemplate>
+                    </ListView.ItemTemplate>
+                  </ListView>
+                </Grid>
+                <ScrollViewer x:Name="DetailPane" Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                  <ContentControl Content="{x:Bind Vm.SelectedLine, Mode=OneWay}" HorizontalContentAlignment="Stretch">
+                    <ContentControl.ContentTemplate>
+                      <DataTemplate x:DataType="vm:DialogueRow">
+                        <StackPanel Spacing="12">
+                          <TextBlock Text="{x:Bind Id, Mode=OneTime}" Style="{StaticResource SubtitleTextBlockStyle}" />
+                          <TextBlock Text="{x:Bind Details, Mode=OneTime}" TextWrapping="Wrap" />
+                          <Button x:Uid="SaveLineButton" Content="Save line" Click="OnSaveLine" AutomationProperties.AutomationId="SaveLine" />
+                          <TextBox x:Uid="Ui55" Header="Source" Text="{x:Bind Source, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" AutomationProperties.AutomationId="SourceText" />
+                          <TextBox x:Uid="Ui56" Header="English translation" Text="{x:Bind Translation, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="140" AutomationProperties.AutomationId="EnglishText" />
+                          <CheckBox x:Uid="Ui57" Content="Mark as reviewed" IsChecked="{x:Bind Reviewed, Mode=TwoWay}" AutomationProperties.AutomationId="MarkReviewed" />
+                          <TextBlock x:Uid="Ui58" Text="Keep placeholders unchanged. Human edits become reviewed when saved." TextWrapping="Wrap" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ContentControl.ContentTemplate>
+                  </ContentControl>
+                </ScrollViewer>
+              </Grid>
+              <TextBlock x:Uid="Ui59" Grid.Row="3" Text="Save edits, then import and validate before building a patch. Select a script to start." TextWrapping="Wrap" />
+            </Grid>
+            <ScrollViewer x:Name="ContextPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+              <StackPanel Spacing="12" Padding="0,0,16,24">
+                <TextBlock x:Uid="Ui60" Text="Context &amp; glossary" TextWrapping="Wrap" Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBox x:Uid="Ui61" Header="VNDB title search" Text="{x:Bind Vm.ContextTitle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="ContextTitle" />
+                <VariableSizedWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="6" ItemWidth="240" ItemHeight="56" Margin="0,8,0,8">
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui62" Content="Search VNDB" Tag="search" Click="OnOperation" AutomationProperties.AutomationId="Action-search" />
+                  </Border>
+                </VariableSizedWrapGrid>
+                <ListView ItemsSource="{x:Bind Vm.Matches, Mode=OneTime}" Visibility="{x:Bind local:MainWindow.WhenPopulated(Vm.Matches.Count), Mode=OneWay}" SelectionChanged="OnMatchChanged" MaxHeight="160" AutomationProperties.AutomationId="VndbMatches" AutomationProperties.Name="VNDB matches">
+                  <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="context:VndbEntry">
+                      <StackPanel>
+                        <TextBlock Text="{x:Bind Title, Mode=OneTime}" />
+                        <TextBlock Text="{x:Bind Id, Mode=OneTime}" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ListView.ItemTemplate>
+                </ListView>
+                <TextBox x:Uid="Ui63" Header="VNDB ID" Text="{x:Bind Vm.VndbId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="VndbId" />
+                <CheckBox x:Uid="Ui64" Content="Replace existing story and character context" IsChecked="{x:Bind Vm.ReplaceContext, Mode=TwoWay}" AutomationProperties.AutomationId="ReplaceContext" />
+                <VariableSizedWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="6" ItemWidth="240" ItemHeight="56" Margin="0,8,0,8">
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui65" Content="Fetch context" Tag="fetch" Click="OnOperation" AutomationProperties.AutomationId="Action-fetch" />
+                  </Border>
+                </VariableSizedWrapGrid>
+                <ComboBox x:Uid="Ui66" Header="Document" ItemsSource="{x:Bind Vm.Documents, Mode=OneTime}" x:Name="DocumentPicker" SelectionChanged="OnDocumentChanged" AutomationProperties.AutomationId="ContextDocument" />
+                <TextBox x:Uid="Ui67" Header="Prompt / context text" Text="{x:Bind Vm.DocumentText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="DocumentText" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="140" MaxHeight="320" ScrollViewer.VerticalScrollBarVisibility="Auto" />
+                <VariableSizedWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="6" ItemWidth="240" ItemHeight="56" Margin="0,8,0,8">
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui68" Content="Save changes" Click="OnSave" Tag="" AutomationProperties.AutomationId="OnSave-" />
+                  </Border>
+                </VariableSizedWrapGrid>
+                <TextBlock x:Uid="Ui69" Text="Speaker names" TextWrapping="Wrap" Style="{StaticResource SubtitleTextBlockStyle}" />
+                <ListView ItemsSource="{x:Bind Vm.Names, Mode=OneTime}" Height="240" SelectionMode="None" AutomationProperties.AutomationId="Names" AutomationProperties.Name="Speaker names">
+                  <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:TermRow">
+                      <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="200" />
+                          <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{x:Bind Source, Mode=OneWay}" VerticalAlignment="Center" />
+                        <TextBox x:Uid="Ui70" Grid.Column="1" Header="English name" Text="{x:Bind Translation, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="NameTranslation" />
+                      </Grid>
+                    </DataTemplate>
+                  </ListView.ItemTemplate>
+                </ListView>
+                <TextBlock x:Uid="Ui71" Text="Glossary" TextWrapping="Wrap" Style="{StaticResource SubtitleTextBlockStyle}" />
+                <VariableSizedWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="6" ItemWidth="240" ItemHeight="56" Margin="0,8,0,8">
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui72" Content="Add term" Click="OnAddTerm" Tag="" AutomationProperties.AutomationId="OnAddTerm-" />
+                  </Border>
+                </VariableSizedWrapGrid>
+                <ListView ItemsSource="{x:Bind Vm.Glossary, Mode=OneTime}" Height="280" SelectionMode="None" AutomationProperties.AutomationId="Glossary" AutomationProperties.Name="Glossary">
+                  <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:TermRow">
+                      <StackPanel Spacing="8">
+                        <TextBox x:Uid="Ui73" Header="Source term" Text="{x:Bind Source, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="TermSource" />
+                        <TextBox x:Uid="Ui74" Header="English term" Text="{x:Bind Translation, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="TermTranslation" />
+                        <TextBox x:Uid="Ui75" Header="Note" Text="{x:Bind Note, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="TermNote" />
+                        <Button x:Uid="Ui76" Content="Remove term" Tag="{x:Bind}" Click="OnRemoveTerm" AutomationProperties.AutomationId="RemoveTerm" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ListView.ItemTemplate>
+                </ListView>
+              </StackPanel>
+            </ScrollViewer>
+            <ScrollViewer x:Name="BuildPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+              <StackPanel Spacing="12" Padding="0,0,16,24">
+                <TextBlock x:Uid="Ui77" Text="Build &amp; install" TextWrapping="Wrap" Style="{StaticResource TitleTextBlockStyle}" />
+                <VariableSizedWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="6" ItemWidth="240" ItemHeight="56" Margin="0,8,0,8">
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui78" Content="Import" Tag="import" Click="OnOperation" AutomationProperties.AutomationId="Action-import" />
+                  </Border>
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui79" Content="Validate" Tag="validate" Click="OnOperation" AutomationProperties.AutomationId="Action-validate" />
+                  </Border>
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui80" Content="Repack" Tag="repack" Click="OnOperation" AutomationProperties.AutomationId="Action-repack" />
+                  </Border>
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui81" Content="Build patch" Tag="build" Click="OnOperation" AutomationProperties.AutomationId="Action-build" />
+                  </Border>
+                </VariableSizedWrapGrid>
+                <TextBlock x:Uid="Ui82" Text="Build patch saves edits, imports, validates and repacks. Repack alone uses the last imported text." TextWrapping="Wrap" Style="{StaticResource BodyTextBlockStyle}" />
+                <ListView ItemsSource="{x:Bind Vm.Issues, Mode=OneTime}" Visibility="{x:Bind local:MainWindow.WhenPopulated(Vm.Issues.Count), Mode=OneWay}" MaxHeight="200" IsItemClickEnabled="True" ItemClick="OnIssueClick" AutomationProperties.AutomationId="ValidationIssues" AutomationProperties.Name="Validation issues">
+                  <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="pipeline:ValidationIssue">
+                      <StackPanel>
+                        <TextBlock Text="{x:Bind Message, Mode=OneTime}" TextWrapping="Wrap" />
+                        <TextBlock Text="{x:Bind Script, Mode=OneTime}" />
+                        <TextBlock Text="{x:Bind UnitId, Mode=OneTime}" />
+                        <TextBlock Text="{x:Bind Severity, Mode=OneTime}" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ListView.ItemTemplate>
+                </ListView>
+                <VariableSizedWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="6" ItemWidth="240" ItemHeight="56" Margin="0,8,0,8">
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui83" Content="Install patch" Tag="install" Click="OnOperation" AutomationProperties.AutomationId="Action-install" />
+                  </Border>
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui84" Content="Uninstall / restore" Tag="uninstall" Click="OnOperation" AutomationProperties.AutomationId="Action-uninstall" />
+                  </Border>
+                </VariableSizedWrapGrid>
+                <TextBlock x:Uid="Ui85" Text="Close the game before installing or restoring files. Backups are managed by the existing CLI pipeline." TextWrapping="Wrap" Style="{StaticResource BodyTextBlockStyle}" />
+                <TextBlock x:Uid="Ui86" Text="Word wrap &amp; calibration" TextWrapping="Wrap" Style="{StaticResource SubtitleTextBlockStyle}" />
+                <VariableSizedWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="6" ItemWidth="240" ItemHeight="56" Margin="0,8,0,8">
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui87" Content="Detect wrap" Tag="wrap-auto" Click="OnOperation" AutomationProperties.AutomationId="Action-wrap-auto" />
+                  </Border>
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui88" Content="Disable wrap" Tag="wrap-off" Click="OnOperation" AutomationProperties.AutomationId="Action-wrap-off" />
+                  </Border>
+                </VariableSizedWrapGrid>
+                <TextBox x:Uid="Ui89" Header="Measured text width" Text="{x:Bind Vm.WrapWidth, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="WrapWidth" />
+                <TextBox x:Uid="Ui90" Header="Minimum scale (%)" Text="{x:Bind Vm.WrapScale, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="WrapScale" />
+                <VariableSizedWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="6" ItemWidth="240" ItemHeight="56" Margin="0,8,0,8">
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui91" Content="Save wrap settings" Tag="wrap-save" Click="OnOperation" AutomationProperties.AutomationId="Action-wrap-save" />
+                  </Border>
+                </VariableSizedWrapGrid>
+                <TextBox x:Uid="Ui92" Header="Calibration script (optional)" Text="{x:Bind Vm.CalibrationScript, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="CalibrationScript" />
+                <VariableSizedWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="6" ItemWidth="240" ItemHeight="56" Margin="0,8,0,8">
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui93" Content="Build calibration patch" Tag="calibrate" Click="OnOperation" AutomationProperties.AutomationId="Action-calibrate" />
+                  </Border>
+                </VariableSizedWrapGrid>
+              </StackPanel>
+            </ScrollViewer>
+            <ScrollViewer x:Name="SettingsPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+              <StackPanel Spacing="12" Padding="0,0,16,24">
+                <TextBlock x:Uid="Ui94" Text="Settings" TextWrapping="Wrap" Style="{StaticResource TitleTextBlockStyle}" />
+                <ComboBox x:Uid="Ui95" Header="Provider" ItemsSource="{x:Bind Vm.Providers, Mode=OneTime}" SelectedItem="{x:Bind Vm.Provider, Mode=TwoWay}" AutomationProperties.AutomationId="Provider" HorizontalAlignment="Stretch" />
+                <TextBox x:Uid="Ui96" Header="Model ID" Text="{x:Bind Vm.Model, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="Model" />
+                <TextBox x:Uid="Ui97" Header="Local server URL" Text="{x:Bind Vm.BaseUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="BaseUrl" />
+                <VariableSizedWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="6" ItemWidth="240" ItemHeight="56" Margin="0,8,0,8">
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui98" Content="Load available models" Tag="models" Click="OnOperation" AutomationProperties.AutomationId="Action-models" />
+                  </Border>
+                </VariableSizedWrapGrid>
+                <ComboBox x:Uid="Ui99" Header="Available models" ItemsSource="{x:Bind Vm.Models, Mode=OneTime}" SelectionChanged="OnModelChanged" DisplayMemberPath="Id" AutomationProperties.AutomationId="AvailableModels" />
+                <PasswordBox x:Uid="Ui100" x:Name="ApiKeyInput" Header="API key (never stored in project files)" AutomationProperties.AutomationId="ApiKey" />
+                <TextBlock Text="{x:Bind Vm.KeyStatus, Mode=OneWay}" />
+                <VariableSizedWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="6" ItemWidth="240" ItemHeight="56" Margin="0,8,0,8">
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui101" Content="Save API key" Click="OnSaveKey" Tag="" AutomationProperties.AutomationId="OnSaveKey-" />
+                  </Border>
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui102" Content="Remove saved key" Click="OnRemoveKey" Tag="" AutomationProperties.AutomationId="OnRemoveKey-" />
+                  </Border>
+                </VariableSizedWrapGrid>
+                <Expander x:Uid="Ui103" Header="Advanced translation settings (JSON)" HorizontalAlignment="Stretch">
+                  <StackPanel Spacing="8">
+                    <TextBlock x:Uid="Ui104" Text="Edit batchLines, contextLines, concurrency, maxCost, structuredOutput, quotes, apiKeyEnv, modelInfo, prices and provider options. Provider, model and local URL above take precedence. API keys never belong here." TextWrapping="Wrap" Style="{StaticResource BodyTextBlockStyle}" />
+                    <TextBox x:Uid="Ui105" Header="Translation settings" Text="{x:Bind Vm.SettingsJson, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="SettingsJson" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="140" MaxHeight="320" ScrollViewer.VerticalScrollBarVisibility="Auto" />
+                  </StackPanel>
+                </Expander>
+                <VariableSizedWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="6" ItemWidth="240" ItemHeight="56" Margin="0,8,0,8">
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui106" Content="Save model &amp; settings" Tag="settings" Click="OnOperation" AutomationProperties.AutomationId="Action-settings" />
+                  </Border>
+                </VariableSizedWrapGrid>
+                <TextBlock x:Uid="Ui107" Text="Workspace" TextWrapping="Wrap" Style="{StaticResource SubtitleTextBlockStyle}" />
+                <TextBox x:Uid="Ui108" Header="Projects folder" Text="{x:Bind Vm.WorkspaceFolder, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="WorkspaceFolder" />
+                <VariableSizedWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="6" ItemWidth="240" ItemHeight="56" Margin="0,8,0,8">
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui109" Content="Browse workspace" Click="OnBrowse" Tag="workspace" AutomationProperties.AutomationId="OnBrowse-workspace" />
+                  </Border>
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui110" Content="Use workspace" Tag="workspace" Click="OnOperation" AutomationProperties.AutomationId="Action-workspace" />
+                  </Border>
+                </VariableSizedWrapGrid>
+                <TextBlock x:Uid="Ui111" Text="Existing projects are not moved automatically." TextWrapping="Wrap" Style="{StaticResource BodyTextBlockStyle}" />
+                <ComboBox x:Uid="Ui112" x:Name="ThemePicker" Header="Theme" SelectionChanged="OnThemeChanged" AutomationProperties.AutomationId="Theme">
+                  <ComboBoxItem x:Uid="Ui113" Content="System" Tag="Default" />
+                  <ComboBoxItem x:Uid="Ui114" Content="Light" Tag="Light" />
+                  <ComboBoxItem x:Uid="Ui115" Content="Dark" Tag="Dark" />
+                </ComboBox>
+              </StackPanel>
+            </ScrollViewer>
+            <ScrollViewer x:Name="HelpPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+              <StackPanel Spacing="12" Padding="0,0,16,24">
+                <TextBlock x:Uid="Ui116" Text="Using VN Translator" TextWrapping="Wrap" Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock x:Uid="Ui117" Text="Create/select → inspect → unpack → export → configure/context → translate/review → import → validate → repack → install." TextWrapping="Wrap" Style="{StaticResource BodyTextBlockStyle}" />
+                <TextBlock x:Uid="Ui118" Text="This build supports KiriKiri scenario text. UI text in other formats and other engines are not automatically supported. The current translation instructions assume Japanese-to-English." TextWrapping="Wrap" Style="{StaticResource BodyTextBlockStyle}" />
+                <TextBlock x:Uid="Ui119" Text="The same project files work with vnt.exe. Use Open CLI at any time; finish or cancel active work first. External edits are detected before saving." TextWrapping="Wrap" Style="{StaticResource BodyTextBlockStyle}" />
+                <TextBlock x:Uid="Ui120" Text="CLI equivalents: init, projects, use, open, config, inspect, unpack, export, context, translate, import, status, validate, repack, install, uninstall." TextWrapping="Wrap" Style="{StaticResource BodyTextBlockStyle}" />
+                <VariableSizedWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="6" ItemWidth="240" ItemHeight="56" Margin="0,8,0,8">
+                  <Border Margin="0,0,8,8">
+                    <Button x:Uid="Ui121" Content="Open command documentation" Click="OnHelp" Tag="" AutomationProperties.AutomationId="OnHelp-" />
+                  </Border>
+                </VariableSizedWrapGrid>
+              </StackPanel>
+            </ScrollViewer>
+          </Grid>
+        </ContentControl>
+        <StackPanel Grid.Row="3" Spacing="8">
+          <TextBlock Text="{x:Bind Vm.RunStatus, Mode=OneWay}" TextWrapping="Wrap" />
+          <InfoBar IsOpen="{x:Bind local:MainWindow.HasText(Vm.Message), Mode=OneWay}" IsClosable="False" Message="{x:Bind Vm.Message, Mode=OneWay}" AutomationProperties.AutomationId="OperationMessage" />
+          <Grid ColumnSpacing="8" Visibility="{x:Bind local:MainWindow.WhenBusy(Vm.Busy), Mode=OneWay}">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <ProgressBar IsIndeterminate="{x:Bind Vm.Busy, Mode=OneWay}" Maximum="100" Value="{x:Bind Vm.Progress, Mode=OneWay}" x:Name="RunProgress" />
+            <Button x:Uid="Ui122" Grid.Column="1" Content="Cancel" Command="{x:Bind Vm.CancelCommand, Mode=OneTime}" IsEnabled="{x:Bind Vm.Busy, Mode=OneWay}" AutomationProperties.AutomationId="Cancel" />
+          </Grid>
+        </StackPanel>
+        <Expander x:Uid="Ui123" Grid.Row="4" Header="Activity &amp; results" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+          <Grid Height="180" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <ListView ItemsSource="{x:Bind Vm.Activity, Mode=OneTime}" AutomationProperties.AutomationId="Activity" AutomationProperties.Name="Activity" />
+            <TextBox Grid.Column="1" Text="{x:Bind Vm.ResultText, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.AutomationId="Results" AutomationProperties.Name="Operation results" />
+          </Grid>
+        </Expander>
+      </Grid>
+    </NavigationView>
+  </Grid>
+</Window>

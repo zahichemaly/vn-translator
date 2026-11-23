@@ -23,6 +23,7 @@ internal static class ProjectCommands
         {
             await workspace.SetActiveProjectAsync(existing.Name, ct);
             context.Out.WriteLine($"Project '{existing.Name}' already exists for this game. It's now the active project.");
+            using var lease = Vnt.Core.Storage.OperationLock.Acquire(existing.Root);
             if (existing.Config.Wrap is null && services.Engines.Find(existing.Config.Engine) is { } existingEngine)
             {
                 await SetUpWrapAsync(existingEngine, existing, context, ct);
@@ -45,10 +46,12 @@ internal static class ProjectCommands
             throw new VntException($"A project named '{name}' already exists. Choose another name with --name <name>.");
         }
 
-        Project project = await workspace.CreateProjectAsync(name, engine.Id, gameDirectory, ct);
-        await workspace.SetActiveProjectAsync(project.Name, ct);
+        var initializationMessages = new List<string>();
+        var initialized = await Vnt.Workflows.ProjectWorkflow.InitializeAsync(workspace, services.Engines,
+            gameDirectory, name, initializationMessages.Add, ct);
+        Project project = initialized.Project;
         context.Out.WriteLine($"Created project '{project.Name}' ({engine.DisplayName}) in {project.Root}");
-        await SetUpWrapAsync(engine, project, context, ct);
+        foreach (string message in initializationMessages) context.Out.WriteLine(message);
         context.Out.WriteLine("It's now the active project. Next: vnt unpack");
         return ExitCodes.Success;
     }
