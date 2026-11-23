@@ -16,3 +16,4 @@ games/*
 .idea/
 *.user
 *.suo
+*.pyc
