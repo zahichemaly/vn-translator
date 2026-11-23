@@ -19,6 +19,7 @@ vnt [--project <name>] <command> [arguments] [options]
 | [inspect](commands/inspect.md) | Checks the game's archives, encryption and script types |
 | [unpack](commands/unpack.md) | Extracts the game's scripts and reads their text |
 | [export](commands/export.md) | Writes the files to translate |
+| [translate](commands/translate.md) | Fills empty lines with an AI model (providers coming next) |
 | [import](commands/import.md) | Reads the translations back into the project |
 | [status](commands/status.md) | Shows translation progress per script |
 | [validate](commands/validate.md) | Checks the translations for problems |
@@ -32,7 +33,8 @@ vnt [--project <name>] <command> [arguments] [options]
 | [projects, use, open](commands/projects.md) | Lists projects, switches the active one, opens its folder |
 | [config](commands/config.md) | Changes a setting: game folder, projects folder, word wrap |
 
-`vnt translate` (AI translation) is planned and reports that it isn't implemented yet.
+`vnt translate` is new: the command, the model choice and API keys are in, and translating with Claude, GPT and
+local models arrives in the next updates.
 
 ## Options for every command
 

@@ -127,7 +127,33 @@ internal static class ProjectCommands
         CommandServices services, Invocation invocation, CommandContext context, CancellationToken ct)
     {
         string setting = invocation.Argument("setting").ToLowerInvariant();
-        string rawValue = invocation.Argument("value");
+        switch (setting)
+        {
+            case "model":
+                return await TranslationCommands.ConfigModelAsync(services, invocation, context, ct);
+            case "api-key":
+                return await TranslationCommands.ConfigApiKeyAsync(services, invocation, context, ct);
+            case not ("game" or "workspace" or "wrap" or "wrap-width" or "wrap-min-scale"):
+                context.Error.WriteLine(
+                    $"error: Unknown setting '{invocation.Argument("setting")}'. Use 'game', 'workspace', 'wrap', 'wrap-width', " +
+                    "'wrap-min-scale', 'model' or 'api-key'.");
+                context.Error.WriteLine("Run 'vnt help config' for usage.");
+                return ExitCodes.Usage;
+        }
+
+        IReadOnlyList<string> values = invocation.RepeatedArguments;
+        string? problem = invocation.HasOption("remove") ? "--remove only goes with 'vnt config api-key <provider>'."
+            : values.Count == 0 ? $"Missing <value> for '{setting}'."
+            : values.Count > 1 ? $"Unexpected argument '{values[1]}'."
+            : null;
+        if (problem is not null)
+        {
+            context.Error.WriteLine($"error: {problem}");
+            context.Error.WriteLine("Run 'vnt help config' for usage.");
+            return ExitCodes.Usage;
+        }
+
+        string rawValue = values[0];
         string value = setting is "game" or "workspace"
             ? Path.TrimEndingDirectorySeparator(Path.GetFullPath(rawValue))
             : rawValue;
@@ -169,7 +195,8 @@ internal static class ProjectCommands
                     throw new VntException("Word wrap is off. Turn it on first with 'vnt config wrap auto'.");
                 }
 
-                WrapSettings updated = wrap with { Width = width };
+                // A width set by hand was measured in the game, so the prompt's length budget can rely on it.
+                WrapSettings updated = wrap with { Width = width, Calibrated = true };
                 await project.UpdateAsync(c => c with { Wrap = updated }, ct);
                 context.Out.WriteLine($"Word wrap: {updated.Describe()}");
                 return ExitCodes.Success;
@@ -234,10 +261,7 @@ internal static class ProjectCommands
             }
 
             default:
-                context.Error.WriteLine(
-                    $"error: Unknown setting '{invocation.Argument("setting")}'. Use 'game', 'workspace', 'wrap', 'wrap-width' or 'wrap-min-scale'.");
-                context.Error.WriteLine("Run 'vnt help config' for usage.");
-                return ExitCodes.Usage;
+                throw new System.Diagnostics.UnreachableException(); // Unknown settings were turned away above.
         }
     }
 

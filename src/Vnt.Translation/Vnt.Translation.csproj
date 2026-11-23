@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    AI translation (phase 7): providers, API keys, the golden prompt, batching, answer checks, the cache and the
+    runner behind 'vnt translate'. Knows nothing about game engines or the console.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\Vnt.Core\Vnt.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="DefaultPrompt.md" LogicalName="Vnt.Translation.DefaultPrompt.md" />
+    <EmbeddedResource Include="Prices.json" LogicalName="Vnt.Translation.Prices.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Vnt.Translation.Tests" />
+  </ItemGroup>
+</Project>

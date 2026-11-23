@@ -243,7 +243,7 @@ public sealed class Repacker
     }
 
     /// <summary>Whether lines may be drawn smaller: the settings allow it and the script format can change the size.</summary>
-    internal static bool CanShrink(TextFitter fitter, IScriptFormat? format) =>
+    public static bool CanShrink(TextFitter fitter, IScriptFormat? format) =>
         fitter.MinScale < 100 && format?.ScaleText(string.Empty, 100, fitter.FontSize) is not null;
 
     /// <summary>

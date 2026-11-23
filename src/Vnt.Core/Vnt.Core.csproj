@@ -2,5 +2,6 @@
   <!-- Engine-agnostic core: data models, engine interfaces, projects, translation files and the pipeline. -->
   <ItemGroup>
     <InternalsVisibleTo Include="Vnt.Core.Tests" />
+    <InternalsVisibleTo Include="Vnt.Translation" />
   </ItemGroup>
 </Project>

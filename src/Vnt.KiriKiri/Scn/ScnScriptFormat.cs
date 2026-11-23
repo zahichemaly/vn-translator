@@ -72,6 +72,12 @@ public sealed class ScnScriptFormat : IScriptFormat
         return document.Save();
     }
 
+    public IReadOnlyList<string> TranslationRules { get; } =
+    [
+        "Don't use '[' outside placeholders: the game reads it as the start of a ruby reading. Use ( ) instead.",
+        "Don't write the game's formatting codes (such as %f…; or #…;) outside placeholders.",
+    ];
+
     public IReadOnlyList<string> CheckTranslation(string translation)
     {
         var problems = new List<string>();

@@ -8,6 +8,7 @@ using Vnt.Cli.Commands;
 using Vnt.Core.Engines;
 using Vnt.Core.Projects;
 using Vnt.Testing;
+using Vnt.Translation;
 
 namespace Vnt.Cli.Tests.Fakes;
 
@@ -29,7 +30,30 @@ internal sealed class FakeShell : IShell
     public void OpenFolder(string path) => OpenedFolders.Add(path);
 }
 
-/// <summary>Runs vnt commands against temporary tool, app data and documents folders, with only the fake engine.</summary>
+/// <summary>Answers typed by the user, given in advance. Not interactive unless a test says so.</summary>
+internal sealed class FakeInput : IConsoleInput
+{
+    public bool IsInteractive { get; set; }
+
+    public Queue<string> Lines { get; } = new();
+
+    public void Type(params string[] lines)
+    {
+        foreach (string line in lines)
+        {
+            Lines.Enqueue(line);
+        }
+    }
+
+    public string? ReadLine() => Lines.TryDequeue(out string? line) ? line : null;
+
+    public string? ReadSecret() => ReadLine();
+}
+
+/// <summary>
+/// Runs vnt commands against temporary tool, app data and documents folders, with only the fake engine, the fake
+/// AI provider, scripted input and an empty set of environment variables.
+/// </summary>
 internal sealed class TestCli : IDisposable
 {
     public TestCli(IEngine? engine = null)
@@ -37,15 +61,28 @@ internal sealed class TestCli : IDisposable
         Temp = new TempDirectory();
         Shell = new FakeShell();
         Services = new CommandServices(
-            new VntPaths(Temp.CreateDirectory("tool"), Temp.CreateDirectory("appdata"), Temp.CreateDirectory("documents")),
+            new VntPaths(
+                Temp.CreateDirectory("tool"), Temp.CreateDirectory("appdata"), Temp.CreateDirectory("documents"), Temp.CreateDirectory("localappdata")),
             new EngineRegistry([engine ?? new FakeEngine()]),
-            Shell);
+            Shell)
+        {
+            Providers = new ProviderRegistry([Provider]),
+            Input = Input,
+            Environment = name => EnvironmentVariables.GetValueOrDefault(name),
+        };
         App = new CliApp(CommandCatalog.Create(Services), CommandCatalog.GlobalOptions);
     }
 
     public TempDirectory Temp { get; }
 
     public FakeShell Shell { get; }
+
+    public FakeTranslationProvider Provider { get; } = new();
+
+    public FakeInput Input { get; } = new();
+
+    /// <summary>What vnt sees as environment variables, such as FAKE_API_KEY.</summary>
+    public Dictionary<string, string> EnvironmentVariables { get; } = new(StringComparer.Ordinal);
 
     public CommandServices Services { get; }
 

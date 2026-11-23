@@ -184,6 +184,22 @@ public sealed class ProjectCommandTests
         CliResult result = await cli.RunAsync("config", "colour", "blue");
 
         Assert.AreEqual(ExitCodes.Usage, result.Code);
-        AssertMentions(result.Err, "Unknown setting 'colour'. Use 'game', 'workspace', 'wrap', 'wrap-width' or 'wrap-min-scale'.");
+        AssertMentions(result.Err, "Unknown setting 'colour'. Use 'game', 'workspace', 'wrap', 'wrap-width', 'wrap-min-scale', 'model' or 'api-key'.");
+    }
+
+    [TestMethod]
+    public async Task Config_ValuesMustFitTheSetting()
+    {
+        using var cli = new TestCli();
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp));
+
+        CliResult missing = await cli.RunAsync("config", "game");
+        CliResult extra = await cli.RunAsync("config", "wrap", "auto", "now");
+        CliResult remove = await cli.RunAsync("config", "wrap", "off", "--remove");
+
+        Assert.AreEqual(ExitCodes.Usage, missing.Code);
+        AssertMentions(missing.Err, "Missing <value> for 'game'.");
+        AssertMentions(extra.Err, "Unexpected argument 'now'.");
+        AssertMentions(remove.Err, "--remove only goes with 'vnt config api-key <provider>'.");
     }
 }

@@ -51,7 +51,7 @@ public static class HelpWriter
         {
             writer.WriteLine();
             writer.WriteLine("Arguments:");
-            WriteTable(writer, command.Arguments.Select(a => ($"<{a.Name}>", a.Description)));
+            WriteTable(writer, command.Arguments.Select(a => (a.Usage, a.Description)));
         }
 
         if (command.Options.Count > 0)

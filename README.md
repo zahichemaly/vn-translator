@@ -12,8 +12,9 @@ in a real game:
 - everything is repacked into a patch the game loads (for encrypted games, encrypted to match, so no extra DLL
   is needed)
 
-Story text in KAG `.ks` scripts is read too. AI translation comes next. See [dev-docs/PLAN.md](dev-docs/PLAN.md) for the
-full plan.
+Story text in KAG `.ks` scripts is read too. AI translation is being built: `vnt translate`, the model choice,
+API keys and the golden prompt are in, and the Claude, GPT and local-model providers come next. See
+[dev-docs/PLAN.md](dev-docs/PLAN.md) for the full plan.
 
 ## Using vnt
 

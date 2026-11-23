@@ -18,6 +18,9 @@ public sealed record Invocation(
     IReadOnlyDictionary<string, string> Arguments,
     IReadOnlyDictionary<string, string?> Options) : ParseResult
 {
+    /// <summary>The values of the command's repeating last argument, if it has one; empty when none were given.</summary>
+    public IReadOnlyList<string> RepeatedArguments { get; init; } = [];
+
     /// <summary>The value of a positional argument. Every declared argument is present after a successful parse.</summary>
     public string Argument(string name) => Arguments[name];
 

@@ -92,7 +92,8 @@ Open the JSON files in any text editor and fill in each `"translation"`:
 - **Don't break lines** to fit the window. vnt does that when it builds the patch.
 - **Speaker names** are translated once, in `names.json`.
 
-More: [Translation files](translation-files.md).
+More: [Translation files](translation-files.md). To have an AI model fill the lines first, see
+[translate](commands/translate.md).
 
 ## 6. Read the translations back
 

@@ -1,0 +1,265 @@
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Vnt.Core;
+using Vnt.Core.Models;
+using Vnt.Core.Projects;
+using Vnt.Core.Storage;
+using Vnt.Testing;
+using static Vnt.Testing.TestProjects;
+
+namespace Vnt.Translation.Tests;
+
+[TestClass]
+public sealed class TranslationRunnerTests
+{
+    private const string Script = "scenario/ch01.ks";
+
+    private static TranslationRunner Runner(
+        Project project,
+        FakeTranslationProvider provider,
+        TranslationSettings? settings = null,
+        Func<string, TextUnit, string, bool>? fits = null,
+        bool useCache = true,
+        List<string>? progress = null)
+    {
+        settings ??= new TranslationSettings { Provider = provider.Id, Model = "fake-model", Concurrency = 1 };
+        var prompt = new PromptBuilder(new PromptInputs("Translate well.", null, null, [], []), [], 20, 3);
+        var setup = new TranslateSetup(project, settings, settings.Model!, provider, new ProviderConnection(null, "sk-test"), prompt, _ => null, fits);
+        return new TranslationRunner(setup, useCache, line => progress?.Add(line));
+    }
+
+    [TestMethod]
+    public async Task EmptyLinesAreFilled_AndPeoplesWorkIsLeftAlone()
+    {
+        using var temp = new TempDirectory();
+        Project project = await CreateAsync(temp);
+        WriteTranslationFile(project, Script,
+            Unit("ch01#0", "おはよう{[l]}！", "春香", order: 1),
+            Unit("ch01#1", "うん。", order: 2, translation: "Yeah.", status: TranslationStatus.Reviewed),
+            Unit("ch01#2", "行こう。", order: 3, translation: "Typed, not imported yet."),
+            Unit("ch01#3", "またね。", order: 4, translation: "See you.", status: TranslationStatus.Machine));
+        var provider = new FakeTranslationProvider();
+
+        TranslateResult result = await Runner(project, provider).RunAsync(new TranslateOptions(), CancellationToken.None);
+
+        Assert.AreEqual(1, result.Selected);
+        Assert.AreEqual(1, result.Translated);
+        Assert.AreEqual(1, provider.RequestCount);
+        Assert.AreEqual("sk-test", provider.Keys.Single());
+        TranslationFile file = ReadTranslationFile(project, Script);
+        TextUnit filled = file.Units[0];
+        Assert.AreEqual("EN10 {[l]}", filled.Translation);
+        Assert.AreEqual(TranslationStatus.Machine, filled.Status);
+        Assert.AreEqual("fake", filled.Origin?.Provider);
+        Assert.AreEqual("fake-model", filled.Origin?.Model);
+        Assert.AreEqual(8, filled.Origin?.PromptHash?.Length);
+        Assert.AreEqual("Yeah.", file.Units[1].Translation);
+        Assert.AreEqual("Typed, not imported yet.", file.Units[2].Translation, "Text a person typed is never replaced.");
+        Assert.AreEqual("See you.", file.Units[3].Translation);
+    }
+
+    [TestMethod]
+    public async Task Retranslate_RedoesMachineLines_AndReviewedOnesOnlyWhenAsked()
+    {
+        using var temp = new TempDirectory();
+        Project project = await CreateAsync(temp);
+        WriteTranslationFile(project, Script,
+            Unit("ch01#0", "うん。", order: 1, translation: "Yeah.", status: TranslationStatus.Reviewed),
+            Unit("ch01#1", "またね。", order: 2, translation: "See you.", status: TranslationStatus.Machine));
+
+        TranslateResult machineOnly = await Runner(project, new FakeTranslationProvider())
+            .RunAsync(new TranslateOptions(Retranslate: true), CancellationToken.None);
+        TranslateResult everything = await Runner(project, new FakeTranslationProvider())
+            .RunAsync(new TranslateOptions(Retranslate: true, IncludeReviewed: true), CancellationToken.None);
+
+        Assert.AreEqual(1, machineOnly.Selected);
+        Assert.AreEqual(2, everything.Selected);
+        Assert.AreEqual("EN3", ReadTranslationFile(project, Script).Units[0].Translation, "Answers are trimmed.");
+    }
+
+    [TestMethod]
+    public async Task RefusedRequests_AreSplit_SoOnlyTheTriggeringLineIsLeftEmpty()
+    {
+        using var temp = new TempDirectory();
+        Project project = await CreateAsync(temp);
+        WriteTranslationFile(project, Script,
+            Unit("ch01#0", "一", order: 1), Unit("ch01#1", "二", order: 2), Unit("ch01#2", "拒否", order: 3), Unit("ch01#3", "四", order: 4));
+        var provider = new FakeTranslationProvider
+        {
+            Answer = (lines, _) => lines.Any(l => l.Source == "拒否") ? new ProviderReply(null, "policy", TokenUsage.None) : null,
+        };
+
+        TranslateResult result = await Runner(project, provider).RunAsync(new TranslateOptions(), CancellationToken.None);
+
+        CollectionAssert.AreEqual(new[] { "ch01#2" }, result.Refused.ToArray());
+        Assert.AreEqual(3, result.Translated);
+        Assert.AreEqual(5, provider.RequestCount, "All 4, then halves [1,2] and [3,4], then [3] and [4].");
+        TextUnit refused = ReadTranslationFile(project, Script).Units[2];
+        Assert.AreEqual(TranslationStatus.Refused, refused.Status);
+        Assert.AreEqual("", refused.Translation);
+    }
+
+    [TestMethod]
+    public async Task AnUnreadableAnswer_IsAskedAgainWithTheReason()
+    {
+        using var temp = new TempDirectory();
+        Project project = await CreateAsync(temp);
+        WriteTranslationFile(project, Script, Unit("ch01#0", "おはよう。", order: 1));
+        var provider = new FakeTranslationProvider();
+        provider.Answer = (_, request) => provider.RequestCount == 1 ? new ProviderReply("Sure! Here it is.", null, TokenUsage.None) : null;
+
+        TranslateResult result = await Runner(project, provider).RunAsync(new TranslateOptions(), CancellationToken.None);
+
+        Assert.AreEqual(1, result.Translated);
+        Assert.AreEqual(2, provider.RequestCount);
+        StringAssert.Contains(provider.Requests[1].User, "Line 1: the answer wasn't JSON.");
+    }
+
+    [TestMethod]
+    public async Task ADroppedPlaceholder_IsRetriedTwice_ThenMarkedFailed()
+    {
+        using var temp = new TempDirectory();
+        Project project = await CreateAsync(temp);
+        WriteTranslationFile(project, Script, Unit("ch01#0", "待って{[l]}！", order: 1), Unit("ch01#1", "うん。", order: 2));
+        var provider = new FakeTranslationProvider
+        {
+            Answer = (lines, _) => FakeTranslationProvider.Reply(lines.Select(l => (l.N, l.Source.Contains('{') ? "Wait!" : "Yeah."))),
+        };
+
+        TranslateResult result = await Runner(project, provider).RunAsync(new TranslateOptions(), CancellationToken.None);
+
+        Assert.AreEqual(3, provider.RequestCount, "The batch, then two retries of the broken line.");
+        Assert.AreEqual(1, result.Translated);
+        StringAssert.StartsWith(result.Failed.Single(), "ch01#0 (its placeholders don't match the Japanese");
+        StringAssert.Contains(provider.Requests[1].User, "Line 1: its placeholders don't match");
+        Assert.AreEqual(1, FakeTranslationProvider.ReadLines(provider.Requests[1].User).Count, "Only the broken line is asked again.");
+        Assert.AreEqual(TranslationStatus.Failed, ReadTranslationFile(project, Script).Units[0].Status);
+    }
+
+    [TestMethod]
+    public async Task LinesTooLongForTheWindow_GetOneRetryForAShorterVersion()
+    {
+        using var temp = new TempDirectory();
+        Project project = await CreateAsync(temp);
+        WriteTranslationFile(project, Script, Unit("ch01#0", "長い", order: 1), Unit("ch01#1", "もっと長い", order: 2));
+        var provider = new FakeTranslationProvider
+        {
+            Answer = (lines, request) => FakeTranslationProvider.Reply(lines.Select(l =>
+                (l.N, request.User.Contains("too long", StringComparison.Ordinal) && l.Source == "長い" ? "Long." : "A line far too long to fit."))),
+        };
+
+        TranslateResult result = await Runner(project, provider, fits: (_, _, text) => text.Length <= 10)
+            .RunAsync(new TranslateOptions(), CancellationToken.None);
+
+        Assert.AreEqual(2, provider.RequestCount);
+        StringAssert.Contains(provider.Requests[1].User, "Write a shorter version, within about 20 characters.");
+        TranslationFile file = ReadTranslationFile(project, Script);
+        Assert.AreEqual("Long.", file.Units[0].Translation);
+        Assert.AreEqual("A line far too long to fit.", file.Units[1].Translation, "Still too long: kept, and validate reports it.");
+        Assert.AreEqual(1, result.TooLong);
+    }
+
+    [TestMethod]
+    public async Task RateLimits_AreWaitedOut_AndOtherErrorsStopTheRunWithWorkSaved()
+    {
+        using var temp = new TempDirectory();
+        Project project = await CreateAsync(temp);
+        WriteTranslationFile(project, Script, Unit("ch01#0", "一", order: 1), Unit("ch01#1", "二", order: 2), Unit("ch01#2", "三", order: 3));
+        var provider = new FakeTranslationProvider();
+        provider.Errors.Enqueue(new ProviderException("rate limited", retryable: true, retryAfter: TimeSpan.Zero));
+        var settings = new TranslationSettings { Provider = "fake", Model = "fake-model", Concurrency = 1, BatchLines = 1 };
+        var progress = new List<string>();
+
+        TranslationRunner runner = Runner(project, provider, settings, progress: progress);
+        provider.Answer = (_, _) => provider.RequestCount == 3 ? throw new ProviderException("invalid key") : null;
+        VntException error = await Assert.ThrowsExactlyAsync<VntException>(() => runner.RunAsync(new TranslateOptions(), CancellationToken.None));
+
+        StringAssert.Contains(error.Message, "Fake AI (tests): invalid key");
+        StringAssert.Contains(error.Message, "Everything translated so far is saved");
+        Assert.IsTrue(progress.Any(p => p.Contains("trying again", StringComparison.Ordinal)), string.Join('\n', progress));
+        TranslationFile saved = ReadTranslationFile(project, Script);
+        Assert.AreEqual(TranslationStatus.Machine, saved.Units[0].Status, "The first batch was saved before the error.");
+        Assert.AreEqual("", saved.Units[1].Translation);
+
+        provider.Answer = null;
+        TranslateResult resumed = await Runner(project, provider, settings).RunAsync(new TranslateOptions(), CancellationToken.None);
+        Assert.AreEqual(2, resumed.Selected, "Running again resumes with the lines still empty.");
+        Assert.IsTrue(ReadTranslationFile(project, Script).Units.All(u => u.Status == TranslationStatus.Machine));
+    }
+
+    [TestMethod]
+    public async Task RepeatedRequests_AreAnsweredFromTheCache()
+    {
+        using var temp = new TempDirectory();
+        Project project = await CreateAsync(temp);
+        WriteTranslationFile(project, Script, Unit("ch01#0", "おはよう。", order: 1));
+        var provider = new FakeTranslationProvider();
+        await Runner(project, provider).RunAsync(new TranslateOptions(), CancellationToken.None);
+        WriteTranslationFile(project, Script, Unit("ch01#0", "おはよう。", order: 1));
+
+        TranslateResult cached = await Runner(project, provider).RunAsync(new TranslateOptions(), CancellationToken.None);
+        WriteTranslationFile(project, Script, Unit("ch01#0", "おはよう。", order: 1));
+        TranslateResult fresh = await Runner(project, provider, useCache: false).RunAsync(new TranslateOptions(), CancellationToken.None);
+
+        Assert.AreEqual(1, cached.CacheHits);
+        Assert.AreEqual(0, cached.Requests);
+        Assert.AreEqual(1, cached.Translated);
+        Assert.AreEqual(0, fresh.CacheHits);
+        Assert.AreEqual(2, provider.RequestCount, "The first run and the run without the cache.");
+    }
+
+    [TestMethod]
+    public async Task ARunStopsBeforeGoingOverItsMaximumCost()
+    {
+        using var temp = new TempDirectory();
+        Project project = await CreateAsync(temp);
+        WriteTranslationFile(project, Script, Unit("ch01#0", "一", order: 1), Unit("ch01#1", "二", order: 2), Unit("ch01#2", "三", order: 3));
+        var provider = new FakeTranslationProvider();
+        var settings = new TranslationSettings
+        {
+            Provider = "fake", Model = "fake-model", Concurrency = 1, BatchLines = 1, MaxCost = 1.5m,
+            Prices = new ModelPrices(1000m, 0m), // $1 for each request's 1,000 input tokens
+        };
+
+        TranslateResult result = await Runner(project, provider, settings).RunAsync(new TranslateOptions(), CancellationToken.None);
+
+        Assert.IsTrue(result.StoppedAtMaxCost);
+        Assert.AreEqual(2, result.Translated);
+        Assert.AreEqual(2m, result.Cost);
+    }
+
+    [TestMethod]
+    public async Task OnlyMatchingScripts_AreTranslated_UpToTheLimit()
+    {
+        using var temp = new TempDirectory();
+        Project project = await CreateAsync(temp);
+        WriteTranslationFile(project, Script, Unit("ch01#0", "一", order: 1), Unit("ch01#1", "二", order: 2));
+        WriteTranslationFile(project, "scenario/ch02.ks", Unit("ch02#0", "三", order: 1));
+
+        TranslateResult result = await Runner(project, new FakeTranslationProvider())
+            .RunAsync(new TranslateOptions(Limit: 1, Scripts: "ch01*"), CancellationToken.None);
+
+        Assert.AreEqual(1, result.Translated);
+        CollectionAssert.AreEqual(new[] { Script }, result.TranslatedPerScript.Keys.ToArray());
+        await Assert.ThrowsExactlyAsync<VntException>(() =>
+            Runner(project, new FakeTranslationProvider()).RunAsync(new TranslateOptions(Scripts: "nothing*"), CancellationToken.None));
+    }
+
+    [TestMethod]
+    public async Task Names_AreTranslatedOnce_AndExistingOnesKept()
+    {
+        using var temp = new TempDirectory();
+        Project project = await CreateAsync(temp);
+        WriteTranslationFile(project, Script, Unit("ch01#0", "一", order: 1));
+        WriteNames(project, new NameEntry("春香", "", 812), new NameEntry("夏樹", "Natsuki", 300), new NameEntry("謎の男", "", 3));
+        var provider = new FakeTranslationProvider();
+
+        NamesResult result = await Runner(project, provider).TranslateNamesAsync(CancellationToken.None);
+
+        Assert.AreEqual(2, result.Selected);
+        Assert.AreEqual(2, result.Translated);
+        CollectionAssert.AreEqual(
+            new[] { "Name1", "Natsuki", "Name2" },
+            ReadNames(project).Names.Select(n => n.Translation).ToArray());
+        StringAssert.Contains(provider.Requests.Single().User, "\"name\":\"謎の男\"");
+    }
+}

@@ -83,9 +83,16 @@ other engines can be added later without changing the core.
   - **Shrinking in `.ks`:** lines over 3 rows are drawn smaller with `[font size=N]` … `[font size=default]`.
     Confirmed in the game: a line drawn at 90% fit in 3 rows.
   - **Still open:** UI text in `.tjs` files.
-- **Next:** phase 3's remaining UI text (`.tjs`), or phase 7 (AI translation) to start
-  translating the story. Phase 7 is planned in detail in
+- **Phase 7 (AI translation): milestone 7.1 done** (2026-11-23), planned in
   [PHASE-7-AI-TRANSLATION.md](PHASE-7-AI-TRANSLATION.md).
+  - **Built:**
+    - `vnt config model` and `vnt config api-key` (keys DPAPI-encrypted in `%LOCALAPPDATA%\vnt`)
+    - the golden prompt (`prompt.md`), checks, retries, refusal splitting, the cache, resuming and `maxCost`
+    - `vnt translate` with `--names`, `--scripts`, `--limit` and `--show-prompt`
+  - **Tested** with a fake provider; the real providers aren't built yet, so translating with them says so.
+  - **Next:** a review of 7.1's design, then VNDB context (7.2), Anthropic (7.3), and OpenAI and local servers
+    (7.4, tested with LM Studio).
+- **Also open:** phase 3's remaining UI text (`.tjs`).
 
 ## Decisions
 
@@ -99,7 +106,7 @@ other engines can be added later without changing the core.
 | Translation files | JSON: one file per script, plus `names.json` for speaker names. |
 | Config files | JSON (`project.json`, game profiles). TOML isn't in the standard library. |
 | Encrypted games | **Extracting:** files from another tool through `unpack --from-folder`. **Loading the patch:** `repack` encrypts it with the key stream of one extracted original (see [XP3 archives](#xp3-archives)), confirmed in the second test game. KirikiriTools' `version.dll` stays the fallback for schemes this can't cover. Encryption we can't handle yet follows the steps in [Unsupported encryption](#unsupported-encryption-later). |
-| AI translation | Planned for phase 7: `vnt translate` fills the translation JSON files before repacking, with one AI translator given rich context: an editable golden prompt, characters and story from VNDB, names and glossary. Claude, GPT, or a local model behind an OpenAI-compatible server. The architecture accounts for it now; nothing is built yet. See [AI translation](#ai-translation-planned). |
+| AI translation | Planned for phase 7: `vnt translate` fills the translation JSON files before repacking, with one AI translator given rich context: an editable golden prompt, characters and story from VNDB, names and glossary. Claude, GPT, or a local model behind an OpenAI-compatible server. Milestone 7.1 is built: the core and `vnt translate`, with the providers next. See [AI translation](#ai-translation-planned). |
 
 ## Workflow
 
@@ -174,8 +181,8 @@ vnt install
 | `vnt config wrap auto\|off` | Detects word-wrap settings from the game again, or turns word wrap off |
 | `vnt config wrap-width <n>` | Sets the message window's text width measured with `vnt repack --wrap-test` |
 | `vnt config wrap-min-scale <n>` | The smallest size, in percent, that lines too long for the window may be drawn at (100 never shrinks) |
-| `vnt config model` *(phase 7)* | Chooses the provider (Anthropic, OpenAI or a local OpenAI-compatible server), then a model from that provider's own list |
-| `vnt config api-key <provider>` *(phase 7)* | Saves a provider's API key, entered without echo and stored encrypted for your Windows account |
+| `vnt config model` *(phase 7.1)* | Chooses the provider (Anthropic, OpenAI or a local OpenAI-compatible server), then a model from that provider's own list |
+| `vnt config api-key <provider>` *(phase 7.1)* | Saves a provider's API key, entered without echo and stored encrypted for your Windows account |
 
 Any command also accepts `--project <name>` to run once on another project without switching.
 Every command starts by printing which project it is working on, so it's always clear what will change.
@@ -188,7 +195,7 @@ Every command starts by printing which project it is working on, so it's always 
 | `vnt unpack [--from-folder DIR] [--all]` | Extracts script files from the game's archives into `raw/` and parses them into `store/`. `--all` extracts every file, not just scripts. `--from-folder` takes files extracted by another tool instead. |
 | `vnt export` | Writes translator files to `translation/`, keeping existing translations |
 | `vnt context search\|fetch` *(phase 7)* | Finds the game on VNDB and writes its characters and story into the project, filling name readings into `names.json` |
-| `vnt translate` *(phase 7)* | Fills empty translations using an AI model (Claude, GPT or a local OpenAI-compatible server) and the project's golden prompt. `--estimate` shows the expected cost or time first; `--batch` uses the provider's cheaper asynchronous batch API; `--show-prompt` prints what would be sent |
+| `vnt translate` *(phase 7.1; providers come in 7.3 and 7.4)* | Fills empty translations using an AI model (Claude, GPT or a local OpenAI-compatible server) and the project's golden prompt. `--estimate` shows the expected cost or time first; `--batch` uses the provider's cheaper asynchronous batch API; `--show-prompt` prints what would be sent |
 | `vnt import` | Reads translations back into `store/` and checks them |
 | `vnt status` | Translation progress per file (translated, reviewed, machine), totals and names |
 | `vnt validate` | Errors: placeholders that don't match, text the game would misread. Warnings: rows that don't fit the window, unused glossary terms. Exits with 1 on errors |
@@ -224,11 +231,16 @@ vn-translator/
       Psb/                       PsbReader, PsbWriter, PsbValue, PsbNameTree, PsbDocument (MDF)
       Scn/                       ScnScriptFormat, ScnText (placeholders)
       Profiles/                  default.json (embedded in the exe)
-    Vnt.Translation/             phase 7; knows nothing about game engines
-      ITranslationProvider.cs
-      PromptBuilder.cs           fixed instructions first, lines last
-      Batcher.cs                 groups lines by scene
-      Providers/                 Anthropic (Claude models), OpenAI (GPT and compatible endpoints)
+    Vnt.Translation/             phase 7; knows nothing about game engines or the console
+      Providers.cs               ITranslationProvider, the provider registry
+      ApiKeyStore.cs             API keys, DPAPI-encrypted in %LOCALAPPDATA%\vnt\keys.json
+      PriceTable.cs, Prices.json the small, dated price table built into the exe
+      GoldenPrompt.cs            prompt.md and its built-in template (DefaultPrompt.md)
+      PromptBuilder.cs           fixed instructions first, lines last; the length budget
+      BatchPlanner.cs            groups lines by scene, sizes batches to the model's window
+      AnswerReader.cs            reads answers leniently (thinking text, code fences)
+      TranslationCache.cs        cache/: saved answers
+      TranslationRunner.cs       selects, sends, checks, retries, saves; --names
     Vnt.Cli/
       Program.cs                 entry point, Ctrl+C handling
       CliApp.cs                  parses, shows help or runs a command

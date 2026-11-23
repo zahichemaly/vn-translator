@@ -1,7 +1,7 @@
 ---
 title: install, uninstall
 parent: Commands
-nav_order: 9
+nav_order: 10
 ---
 
 # vnt install, vnt uninstall

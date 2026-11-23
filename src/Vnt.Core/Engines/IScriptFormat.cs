@@ -24,6 +24,12 @@ public interface IScriptFormat
     IReadOnlyList<string> CheckTranslation(string translation);
 
     /// <summary>
+    /// What <see cref="CheckTranslation"/> enforces, as instructions for a translator, for example "Don't use '['".
+    /// Sent to the AI model with every request. Empty when the format escapes everything itself.
+    /// </summary>
+    IReadOnlyList<string> TranslationRules => [];
+
+    /// <summary>
     /// The translation with the format's codes for drawing it at <paramref name="percent"/> of the normal text size,
     /// as <c>{placeholders}</c>, or null when the format can't change the size. Used to fit lines too long for the
     /// message window (see <see cref="Text.WrapSettings.MinScale"/>).

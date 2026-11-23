@@ -1,7 +1,9 @@
 # Phase 7 — AI translation (plan)
 
-**Status:** planned, no code yet. This expands the "AI translation (planned)" section of [PLAN.md](PLAN.md)
-with what phases 1–6 built and what the two test games showed.
+**Status:** milestone 7.1 built (2026-11-23): the core and `vnt translate`, tested with a fake provider. The
+real providers (7.3, 7.4) and VNDB context (7.2) come next; see [Built in 7.1](#built-in-71). This expands the
+"AI translation (planned)" section of [PLAN.md](PLAN.md) with what phases 1–6 built and what the test games
+showed.
 
 ## Goal
 
@@ -82,7 +84,12 @@ Both are adult titles, so refusals will happen.
 | Model list | **Fetched from the providers**, never kept in vnt. Only a small, dated price table is built in, since the APIs don't report prices |
 | Where API keys are kept | **`%LOCALAPPDATA%\vnt\keys.json`**, encrypted for your Windows account (see [API keys](#api-keys)) |
 | Honorifics in the golden prompt template | **Kept** as in the Japanese (`Haru-san`, `Onee-chan`). Change it in `prompt.md` per project |
-| Local test setup | Open: you'll name the server and model later |
+| Local test setup | **LM Studio** (`http://localhost:1234/v1`); the model is chosen at milestone 7.4 |
+| How far to build first (2026-11-23) | **Milestone 7.1,** then a review of the design before any real provider is added |
+| Something missing at `vnt translate` (2026-11-23) | **Guide in a terminal, hint when scripted:** it asks for a missing model or key on the spot and continues; with redirected input it stops with the command to run |
+| Word wrap never checked in the game (2026-11-23) | **Warn and continue.** `vnt config wrap-width` records that the width was checked (`wrap.calibrated`) |
+| Speaker names VNDB doesn't cover (2026-11-23) | **A separate step:** `vnt context fetch` fills only VNDB's names; `vnt translate --names` translates the rest for review before any lines |
+| Glossary (2026-11-23) | **Hand-written** `glossary.json` for Phase 7; automatic term finding comes with the later terminology role |
 
 ## Own HTTP code
 
@@ -133,7 +140,7 @@ With a local model:
 
 ```
 Number: 3
-Server URL [http://localhost:11434/v1]: http://localhost:1234/v1
+Server URL [http://localhost:1234/v1]:
 Models on the server:
   1. …
 Number: 1
@@ -169,7 +176,7 @@ Saved: … at http://localhost:1234/v1
 - **A missing key:** vnt asks for it right there, without echo, and saves it the same way `vnt config api-key`
   does.
 - **Local model:**
-  - **Server:** vnt suggests Ollama's address for the URL.
+  - **Server:** vnt suggests LM Studio's address for the URL (`http://localhost:1234/v1`), the server used for testing.
   - **Model:** you pick it from the server's list.
   - **Context size and check:** vnt asks for the context size, then sends one short test request (the same as
     `--check`).
@@ -232,7 +239,7 @@ translation/*.json ─▶ BatchPlanner ─▶ provider ─▶ ResponseChecker �
 ```csharp
 public interface ITranslationProvider
 {
-    string Name { get; }                                   // "anthropic", "openai-compatible"
+    string Id { get; }                                     // "anthropic", "openai", "local"
     ProviderCapabilities Capabilities { get; }             // structured output, token counting, batches, …
     Task<IReadOnlyList<ModelInfo>> ListModelsAsync(CancellationToken ct);           // the provider's own list
     Task<BatchResult> TranslateAsync(TranslationRequest request, CancellationToken ct);
@@ -298,8 +305,8 @@ With a local model:
 
 ```json
 "translation": {
-  "provider": "openai-compatible",
-  "baseUrl": "http://localhost:11434/v1",
+  "provider": "local",
+  "baseUrl": "http://localhost:1234/v1",
   "model": "my-local-model",
   "modelInfo": { "contextTokens": 16384, "checked": "2026-11-23" },
   "structuredOutput": "auto",
@@ -632,6 +639,48 @@ instructions and output format, run by vnt in a fixed order, so runs stay resuma
   - **VNDB:** `vnt context` on both test games.
   - **Translation:** the first scenario translated with the chosen model, repacked and checked in the game.
   - **Comparison:** the 50-line model comparison, including a local model.
+
+## Built in 7.1
+
+Milestone 7.1 is done: the whole flow runs on a fake provider in the tests. Anthropic, OpenAI and Local are listed
+by `vnt config model`, but say "isn't supported by this version of vnt yet" until 7.3 and 7.4.
+
+**What works:**
+- **`vnt config model`:** interactive (provider, a missing key asked for without echo, the model list newest first
+  with "Show all", the context size for local models), or direct for scripts (`anthropic|openai <id>`,
+  `local <url> <model>`). The choice, its limits and its price go into `project.json`.
+- **`vnt config api-key`:** saves a key (asked for, or piped), lists keys masked to the last 4 characters, and
+  `--remove` deletes one. Keys are DPAPI-encrypted in `%LOCALAPPDATA%\vnt\keys.json`; environment variables win.
+- **The golden prompt:** `vnt export` (or `translate`) creates `prompt.md` from the built-in template, or from
+  `prompt-template.md` in the tool folder. HTML comments in it are notes for the user and are never sent.
+- **`vnt translate`:**
+  - fills empty lines a scene at a time, with the earlier lines as context
+  - checks every answer (each line once, not empty, placeholders, the format's rules, the length) and retries
+  - splits refused requests to find the triggering lines
+  - saves after every request, resumes, caches answers, and stops at `maxCost`
+  - `--names`, `--scripts`, `--limit`, `--model`, `--retranslate`, `--include-reviewed`, `--no-cache`,
+    `--show-prompt`
+- **Guided setup:** in a terminal, a missing model or key is asked for on the spot; in a script, vnt stops with the
+  command to run.
+- **Warnings:** word wrap never checked in the game (`wrap.calibrated`, set by `vnt config wrap-width`), no game
+  context files, and speaker names without a translation.
+
+**Where it differs from the plan above:**
+- **Provider IDs** are `anthropic`, `openai` and `local`, matching `vnt config model local <url> <model>`.
+- **`TranslationSettings` lives in `Vnt.Core`,** in `ProjectConfig`, so commands that update `project.json` (such
+  as `install`) never drop the `translation` section.
+- **The interactive model choice is in `Vnt.Cli`** (`TranslationCommands`), so `Vnt.Translation` has no console
+  code. `Vnt.Translation` provides the registry, key store, price table, prompt, planner, checks, cache and runner.
+- **Retries skip the cache:** a retry carries notes about the last answer, and is always sent, since an identical
+  retry would otherwise get the same broken answer back from the cache.
+- **Format rules in the prompt** come from a new `IScriptFormat.TranslationRules` (the `.scn` format's "no `[`"
+  rule; `.ks` escapes everything itself).
+- **The ideographic space** that indents many scripts' lines is written as itself in the prompt's JSON, not as
+  `\u3000`.
+
+**Not in 7.1:** `--estimate`, `--check`, `--batch` and `--batch-status` (with the providers, 7.3–7.5),
+`reuseIdenticalLines`, and `vnt context` (7.2). Answers from a reasoning model's thinking are stripped, but the
+sizes requested for thinking will be tuned per provider.
 
 ## Milestones
 

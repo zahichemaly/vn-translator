@@ -90,12 +90,19 @@ public sealed class CliAppTests
     }
 
     [TestMethod]
-    public async Task CommandNotBuiltYet_SaysSo()
+    public void ARepeatingArgument_CollectsTheRest_AndShowsAsOptional()
     {
-        (int code, _, string error) = await RunAsync("translate");
+        var spec = new CommandSpec("set", "Set", "Test", [new("key", "Key"), new("values", "Values", Repeats: true)], []);
+        var parser = new ArgParser([spec], []);
 
-        Assert.AreEqual(ExitCodes.Error, code);
-        AssertMentions(error, "'vnt translate' isn't implemented yet.");
+        var none = (Invocation)parser.Parse(["set", "model"]);
+        var three = (Invocation)parser.Parse(["set", "model", "local", "http://localhost:1234/v1", "my-model"]);
+
+        Assert.AreEqual("model", none.Argument("key"));
+        Assert.AreEqual(0, none.RepeatedArguments.Count);
+        CollectionAssert.AreEqual(new[] { "local", "http://localhost:1234/v1", "my-model" }, three.RepeatedArguments.ToArray());
+        Assert.AreEqual("set <key> [<values>...]", spec.Signature);
+        Assert.IsInstanceOfType<ParseError>(parser.Parse(["set"]), "The argument before it is still required.");
     }
 
     [TestMethod]
