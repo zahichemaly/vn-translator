@@ -84,6 +84,50 @@ public sealed class ProjectCommandTests
     }
 
     [TestMethod]
+    public async Task Init_InATerminal_AsksForTheName_AndEnterKeepsTheFolders()
+    {
+        using var cli = new TestCli();
+        cli.Input.IsInteractive = true;
+        cli.Input.Type("");
+
+        CliResult kept = await cli.RunOkAsync("init", FakeGame.Create(cli.Temp, "Some Game"));
+
+        AssertMentions(kept.Out, "Project name [Some Game]: Created project 'Some Game'");
+        Assert.IsTrue(Directory.Exists(cli.ProjectDirectory("Some Game")));
+    }
+
+    [TestMethod]
+    public async Task Init_InATerminal_TakesATypedName_AndAsksAgainWhenItsTaken()
+    {
+        using var cli = new TestCli();
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp, "First Game"), "--name", "Taken");
+        cli.Input.IsInteractive = true;
+        cli.Input.Type("Taken", "Second: Part 2");
+
+        CliResult result = await cli.RunOkAsync("init", FakeGame.Create(cli.Temp, "Second Game"));
+
+        AssertMentions(result.Out, "A project named 'Taken' already exists. Choose another name.");
+        AssertMentions(result.Out, "Using 'Second_ Part 2': a folder name can't contain some of those characters.");
+        AssertMentions(result.Out, "Created project 'Second_ Part 2'");
+        AssertMentions((await cli.RunOkAsync("projects")).Out, "* Second_ Part 2");
+    }
+
+    [TestMethod]
+    public async Task Init_WithNameOrInAScript_DoesntAsk()
+    {
+        using var cli = new TestCli();
+        cli.Input.IsInteractive = true;
+
+        CliResult named = await cli.RunOkAsync("init", FakeGame.Create(cli.Temp, "One"), "--name", "Chosen");
+        cli.Input.IsInteractive = false;
+        CliResult scripted = await cli.RunOkAsync("init", FakeGame.Create(cli.Temp, "Two"));
+
+        Assert.IsFalse(named.Out.Contains("Project name [", StringComparison.Ordinal));
+        Assert.IsFalse(scripted.Out.Contains("Project name [", StringComparison.Ordinal));
+        AssertMentions(scripted.Out, "Created project 'Two'");
+    }
+
+    [TestMethod]
     public async Task Projects_WithNone_SaysHowToStart()
     {
         using var cli = new TestCli();

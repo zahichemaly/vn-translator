@@ -14,6 +14,16 @@ vnt inspect
 
 ## What it reports
 
+It starts with the game folder and the engine, as precisely as the game shows it:
+
+```
+Game:   D:\Games\SomeVN
+Engine: KiriKiri Z (SomeVN.exe)
+```
+
+The version (KiriKiri 2 or KiriKiri Z) comes from the game's executable. Without a recognized executable, the
+line names the engine only, as recognized from the game's archives. Then:
+
 - **Executables and plugins** in the game folder.
 - **Archives,** in the order the game loads them, and how each one is laid out.
 - **Encryption:** vnt checks a sample of files against their checksums. Files that fail mean the archives are

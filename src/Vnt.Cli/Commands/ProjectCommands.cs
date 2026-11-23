@@ -34,7 +34,12 @@ internal static class ProjectCommands
         IEngine engine = services.Engines.Detect(gameDirectory) ?? throw new VntException(
             $"No supported game engine found in {gameDirectory}. Supported engines: {services.Engines.DisplayNames}.");
 
-        string name = ProjectNames.FromUserInput(invocation.Option("name") ?? Path.GetFileName(gameDirectory));
+        string folderName = ProjectNames.FromUserInput(Path.GetFileName(gameDirectory));
+        string name = invocation.Option("name") is { } given
+            ? ProjectNames.FromUserInput(given)
+            : services.Input.IsInteractive
+                ? await AskProjectNameAsync(services, workspace, folderName, context, ct)
+                : folderName;
         if (await workspace.FindProjectAsync(name, ct) is not null)
         {
             throw new VntException($"A project named '{name}' already exists. Choose another name with --name <name>.");
@@ -46,6 +51,37 @@ internal static class ProjectCommands
         await SetUpWrapAsync(engine, project, context, ct);
         context.Out.WriteLine("It's now the active project. Next: vnt unpack");
         return ExitCodes.Success;
+    }
+
+    /// <summary>
+    /// Asks for the new project's name; Enter keeps the game folder's name. A name already in use is asked for
+    /// again. Characters a folder name can't have are replaced, and the user is told.
+    /// </summary>
+    private static async Task<string> AskProjectNameAsync(
+        CommandServices services, Workspace workspace, string folderName, CommandContext context, CancellationToken ct)
+    {
+        while (true)
+        {
+            context.Out.Write($"Project name [{folderName}]: ");
+            string? answer = services.Input.ReadLine()?.Trim();
+            if (answer is null)
+            {
+                return folderName; // No more input: keep the folder's name.
+            }
+
+            string name = answer.Length == 0 ? folderName : ProjectNames.FromUserInput(answer);
+            if (answer.Length > 0 && name != answer)
+            {
+                context.Out.WriteLine($"Using '{name}': a folder name can't contain some of those characters.");
+            }
+
+            if (await workspace.FindProjectAsync(name, ct) is null)
+            {
+                return name;
+            }
+
+            context.Out.WriteLine($"A project named '{name}' already exists. Choose another name.");
+        }
     }
 
     /// <summary>Saves word-wrap settings detected from the game, or says how to set them up by hand.</summary>

@@ -24,7 +24,8 @@ internal static class PipelineCommands
         }
 
         InspectionReport report = await engine.InspectAsync(gameDirectory, project.Config.PatchFileName, ct);
-        context.Out.WriteLine($"Game: {gameDirectory} ({engine.DisplayName})");
+        context.Out.WriteLine($"Game:   {gameDirectory}");
+        context.Out.WriteLine($"Engine: {report.Engine ?? $"{engine.DisplayName} (recognized from the game's files; its version isn't shown in them)"}");
         foreach (InspectionSection section in report.Sections.Where(s => s.Rows.Count > 0))
         {
             context.Out.WriteLine();
