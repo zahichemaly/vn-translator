@@ -255,6 +255,19 @@ patches.
   in the backlog, with an empty dialogue box; without the underscore it showed. `_T` is read as a code even in
   upper case.
 
+## First patch built by vnt (2026-11-24)
+
+The whole pipeline, with the published `vnt.exe`, on the registered install on `D:`.
+- **Steps:** `unpack --from-folder` (the 88 scripts in `games/vn-game5/data`), then 24 opening lines of `OP001.TXT`
+  translated by hand, and 3 speaker names (`男１`, `男２`, `女１`). Then `config game` pointing at `D:`,
+  `config wrap auto`, `import`, `validate`, `repack` and `install`.
+- **What `vnt` reported:** 48-column fixed word wrap with 3 rows, no errors or warnings, one line split into two
+  messages, 4 scripts patched (the names occur in 3 more), and `BR_T.WAR` renamed to `BR_T.WAR.BAK`.
+- **In the game, all as intended:**
+  - **Wrapping:** English shows wrapped between words.
+  - **Names:** "Man 1", "Man 2" and "Woman 1" are in the name plates.
+  - **The split:** the long narration line comes as three rows, then its last row after one more click.
+
 ## Still to check in the game
 
 These decide the design and are milestone 8.0 of the plan:

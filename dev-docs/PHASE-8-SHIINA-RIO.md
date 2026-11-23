@@ -1,6 +1,6 @@
 # Phase 8 — Shiina Rio engine (plan)
 
-**Status:** 8.0–8.3 done (2026-11-24); 8.4, the in-game trial, is next. The findings this plan rests on are in
+**Status:** part 1 done (8.0–8.4, 2026-11-24); 8.5, the choices, is next. The findings this plan rests on are in
 [TEST-GAME5.md](TEST-GAME5.md).
 - **8.0:** six rounds of checks in the game settled the design. Four small confirmations are open (see
   [8.0](#80-checks-in-the-game-before-code)).
@@ -20,6 +20,16 @@
     game doesn't read. **`uninstall`** puts the original back.
   - **Tests:** all 389 pass, every real-game test included.
   - **Deferred:** several patch archives (to 8.5) and the "archive changed since unpack" warning.
+- **8.4:** the game shows English.
+  - **Word wrap:** set up at `init`: 48 columns, 3 rows, never drawn smaller.
+  - **Long translations** are split into more messages, with the speaker repeated.
+  - **Punctuation** becomes ASCII before wrapping.
+  - **`validate`** checks speaker names.
+  - **The trial:** 24 opening lines and 3 names, built and installed by `vnt.exe` on the registered install. In
+    the game, they're wrapped between words, the names are in the name plates, and the long line came as two
+    messages.
+  - **Docs:** the user docs cover Shiina Rio.
+  - **Tests:** all 393 pass.
 
 The phase has two parts:
 - **Part 1, the story** (8.0–8.4): the `.TXT` scripts, from checks in the game to translated lines in it.
@@ -135,8 +145,12 @@ install, one look in the game and one restore. The user runs the game; the resul
   - **Tried with `patch_install.py`:** a first install, an install over it that kept the `.BAK`, and an
     uninstall that restored the original exactly.
   - **In the game:** both the first and the updated patch showed, with the `.BAK` beside them.
-- **Open:** whether E1 (a space, then `;`) showed, whether the split line came as two clicks with the name kept,
-  what `,1` does, and whether a 31-byte name fits the name plate.
+- **Open:**
+  - **E1:** whether a line starting with a space and then `;` showed. Until then, such a line is an error.
+  - **Split dialogue:** a split line comes as two clicks (8.4's trial, narration); whether the name plate stays
+    when the speaker line is repeated is unconfirmed.
+  - **`,1`:** what it does.
+  - **Long names:** whether a 31-byte name fits the name plate.
 
 | # | Check | Built how | Decides |
 |---|---|---|---|
@@ -412,7 +426,7 @@ next to it, renamed. There's no backup folder. For each patch file, `BR_T.WAR` f
 | 8.1 | **Reading** *(done 2026-11-24)*: `Vnt.ShiinaRio` with detection, `RIO.INI`, the registry, the WARC reader (index cipher, YPK) and `inspect` | `vnt init` and `vnt inspect` describe the test game; every index reads in the real-game tests |
 | 8.2 | **Scripts** *(done 2026-11-24)*: the `.TXT` format, and `--from-folder` checks against the index | 32,709 messages in 88 scripts from the extracted files; every script round-trips |
 | 8.3 | **Writing** *(done 2026-11-24)*: the WARC writer and archive-replacing patches in the core | A rebuilt `BR_T.WAR` keeps untouched entries identical; install, unpack-while-installed and uninstall work on the fake engine |
-| 8.4 | **In the game:** translated lines and names, wrap calibration, validate rules, docs | Items 1–5 of [Done when](#done-when) |
+| 8.4 | **In the game** *(done 2026-11-24)*: translated lines and names, word wrap, validate rules, docs | Items 1–5 of [Done when](#done-when) |
 | | **Part 2: the choices** | |
 | 8.5 | **Choices** in `SRC_MAIN.SCN`, with `BR_S.WAR` as a second replaced archive | Item 6 of [Done when](#done-when): translated choices show in the game |
 | | **After phase 8** | |

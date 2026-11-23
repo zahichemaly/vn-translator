@@ -14,8 +14,8 @@ that fit the game's message window when it builds the patch, so you never have t
 - **Keeps your own line breaks.**
 - **Ignores placeholders:** they take no space and a row never breaks inside one.
 - **Wraps dialogue only,** by default. Choices and names are short and left as they are.
-- **Fits long lines:** when a line needs more rows than the window shows, it's drawn smaller so it fits (see
-  below).
+- **Fits long lines:** when a line needs more rows than the window shows, it's drawn smaller so it fits, or, in
+  Shiina Rio games, split into more messages (see below).
 
 ## Set up for you
 
@@ -62,6 +62,27 @@ Some games draw extra rows over the window's buttons instead of starting a new p
 
 Shrinking needs a font the game draws at any size. Games that use fixed-size pre-rendered fonts don't shrink
 lines, and vnt sets that up for you.
+
+## Shiina Rio games
+
+These games draw messages in a fixed-width font. `vnt init` sets up their word wrap:
+
+```
+Word wrap: 48 columns, up to 3 lines (detected from the game; check it with 'vnt repack --wrap-test').
+```
+
+- **Columns, not pixels:** a row holds 48 letters, digits or spaces, or 24 Japanese characters, which take two
+  columns each. The game breaks rows there by itself, even inside words, so vnt's rows never reach that edge.
+- **3 rows:** a fourth would push the first out of the window.
+- **Long lines become more messages:** these games can't draw text smaller. A translation that needs more than 3
+  rows is split into messages of up to 3 rows, one click each, with the speaker's name shown again. `repack`
+  and `validate` count them:
+
+  ```
+  1 line too long for the message window is split into several messages, one click each.
+  ```
+
+- **Punctuation:** curly quotes, `…` and `—` are written as `"`, `'`, `...` and `--`, and measured that way.
 
 ## The settings
 

@@ -14,12 +14,13 @@ vnt init <game_dir> [--name <name>]
 
 | Argument or option | Meaning |
 |---|---|
-| `<game_dir>` | The game's folder, the one with its `.xp3` archives |
+| `<game_dir>` | The game's folder, the one with its `.xp3` (KiriKiri) or `.WAR` (Shiina Rio) archives |
 | `--name <name>` | The project's name. Without it, `init` asks for one in a terminal, and uses the game folder's name in a script |
 
 ## What it does
 
-1. **Recognizes the engine** from the game's files. KiriKiri games are recognized by their `.xp3` archives.
+1. **Recognizes the engine** from the game's files. KiriKiri games are recognized by their `.xp3` archives,
+   Shiina Rio games by their `RIO.INI` or `.WAR` archives.
 2. **Asks for the project's name** in a terminal; press Enter to keep the game folder's name. A name already in
    use is asked for again, and characters a folder name can't have are replaced with `_`.
 3. **Creates the project folder** `projects/<name>/` next to `vnt.exe`, with a `project.json` that remembers the

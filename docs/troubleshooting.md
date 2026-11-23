@@ -15,14 +15,17 @@ Common messages and what to do about them. Errors start with `error:` and stop t
 | `No active project. Create one with 'vnt init <game_dir>' or choose one with 'vnt use <name>'.` | Create a project with `vnt init`, or pick one from `vnt projects` with `vnt use` |
 | `No project named '…'. Run 'vnt projects' to see your projects.` | Check the name with `vnt projects` |
 | `A project named '…' already exists. Choose another name with --name <name>.` | Another game has the same folder name: `vnt init <game_dir> --name <other name>` |
-| `No supported game engine found in …` | The folder isn't a KiriKiri game, or it's the wrong folder. Use the one with the `.xp3` files |
+| `No supported game engine found in …` | The folder isn't a KiriKiri or Shiina Rio game, or it's the wrong folder. Use the one with the `.xp3` or `.WAR` files |
+| `warning: The game reads its files from …` (Shiina Rio) | The game uses the folder its installer registered, not this one: run the `vnt config game` command the message shows |
 | `The game folder wasn't found: … If the game moved, run 'vnt config game <path>'.` | The game moved or was renamed: `vnt config game <new folder>` |
 
 ## Extracting text
 
 | Message | What to do |
 |---|---|
-| `None of the game's files is a script vnt can read, so there's no text to translate.` | Run `vnt inspect` to see which script types the game uses. vnt reads `.scn` and `.ks` scripts |
+| `None of the game's files is a script vnt can read, so there's no text to translate.` | Run `vnt inspect` to see which script types the game uses. vnt reads `.scn` and `.ks` scripts (KiriKiri) and `.TXT` scripts (Shiina Rio) |
+| `… is encrypted with the game's own keys, which vnt can't read yet.` (Shiina Rio) | Extract the scripts with GARbro and use `vnt unpack --from-folder` ([Encrypted games](encrypted-games.md#shiina-rio-games)) |
+| `warning: … of the extracted scripts don't match the game's archive index` | The files come from another version of the game, or are damaged. Extract them again from the game you're translating |
 | `The … scripts hold no text vnt recognizes.` | The scripts are a kind vnt doesn't handle yet. `vnt inspect` shows which |
 | `… can't be decompressed. The archive may be encrypted.` | See [Encrypted games](encrypted-games.md) |
 | `… failed its checksum. The archive may be encrypted or damaged.` | See [Encrypted games](encrypted-games.md). If the game isn't encrypted, check its files (reinstall or verify them) |
@@ -37,6 +40,8 @@ Common messages and what to do about them. Errors start with `error:` and stop t
 | `line '…' changed in the game since it was exported, so its translation was skipped.` | The game was updated: run `vnt export`, then check the line |
 | `line '…': its placeholders don't match the Japanese (…), so it wasn't imported.` | Put the `{placeholders}` back as in the Japanese ([Translation files](translation-files.md#writing-translations)) |
 | `… needs 4 lines even drawn at 80%, but the message window shows 3` | Shorten the line, or allow smaller text ([Word wrap](word-wrap.md#lines-too-long-for-the-window)) |
+| `the game crashes on braces`, `the game drops '*'` and the like (Shiina Rio) | Reword the line: these games can't show `{ } $ _ \ * + @ ~` or the vertical bar ([validate](commands/validate.md#shiina-rio-games)) |
+| `the name '…': it's longer than 31 bytes, which crashes the game` (Shiina Rio) | Shorten the name in `names.json` |
 | A JSON error when importing | A translation file has a typo, such as a missing comma or an unescaped `"`. The message gives the file and position |
 
 ## Building and installing
@@ -47,6 +52,8 @@ Common messages and what to do about them. Errors start with `error:` and stop t
 | `No patch has been built yet. Run 'vnt repack' first.` | Run `vnt repack` |
 | An error that a file is in use, or access is denied, during `install` or `uninstall` | Close the game. A running game keeps its archives open |
 | `Nothing is installed for this project.` | There's no patch to remove |
+| `The game reads its files from …, so a patch installed here won't show.` (Shiina Rio) | Run the `vnt config game` command the message shows, then `vnt repack` and `vnt install` |
+| `Neither … nor ….BAK is in …, so the patch has nothing to replace.` (Shiina Rio) | It's the wrong folder: check it with `vnt inspect` |
 
 ## In the game
 

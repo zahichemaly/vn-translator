@@ -60,6 +60,8 @@ vnt unpack --from-folder "D:\Extracted\SomeVN"
   is used, with a warning.
 - **Encrypted games:** vnt compares the extracted files with the game's archives and, if it can, learns how to
   encrypt the patch so the game accepts it. It tells you whether that worked.
+- **Shiina Rio games:** vnt checks each extracted script against the archive's list of files, by name and size,
+  and warns about any that don't match. The patch needs nothing else from them.
 - **Word wrap:** if `init` couldn't detect it, it's detected now from the extracted files.
 
 The full procedure: [Encrypted games](../encrypted-games.md).

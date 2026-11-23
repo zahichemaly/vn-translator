@@ -51,7 +51,8 @@ Lines appear in the order the game shows them.
   whose placeholders don't match the Japanese.
 - **Line breaks:** you don't need any. vnt breaks lines to fit the message window when it builds the patch.
   Breaks you type (`\n` in JSON) are kept, for example in a poem.
-- **Literal braces:** to show `{` or `}` in the game, write `{{` or `}}`.
+- **Literal braces:** to show `{` or `}` in the game, write `{{` or `}}`. Not in Shiina Rio games, which can't
+  show braces at all ([validate](commands/validate.md#shiina-rio-games) lists the characters they can't show).
 - **Readings (ruby):** the Japanese may show a reading before a word, like `[よ]読む`. English doesn't need it;
   just translate the word.
 - **Leave it empty** to keep a line in Japanese. Untranslated lines stay exactly as they were in the game.

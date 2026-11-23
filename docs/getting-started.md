@@ -27,6 +27,8 @@ It's now the active project. Next: vnt unpack
   the game folder's name).
 - **The active project:** every later command works on it, so you don't type paths again.
 - **Word wrap** is set up from the game's own settings. You check it in the game later (step 8).
+- **Shiina Rio games** read their files from the folder the installer registered, which may not be the one you
+  gave. If `init` warns about this, run the `vnt config game` command it shows.
 
 More: [init](commands/init.md).
 
@@ -54,6 +56,9 @@ Extracted 110 files from 3 archives into C:\Tools\vnt\projects\SomeVN\raw
 Found 50,504 lines in 110 scripts.
 Next: vnt export
 ```
+
+**Shiina Rio games** encrypt their story scripts with the game's own keys, so `unpack` takes them from another
+tool instead: see [Encrypted games](encrypted-games.md#shiina-rio-games).
 
 More: [unpack](commands/unpack.md).
 
@@ -146,6 +151,9 @@ vnt config wrap-width 612
 vnt repack
 vnt install
 ```
+
+**Shiina Rio games** draw text in a fixed-width font, 48 half-width characters to a row, and vnt sets that up
+at `init`. Here the test is only a check.
 
 More: [Word wrap](word-wrap.md).
 

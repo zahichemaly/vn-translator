@@ -5,8 +5,9 @@ nav_order: 6
 
 # Encrypted games
 
-Many commercial KiriKiri games encrypt their archives. vnt can't decrypt them itself, but it can work with files
-extracted by another tool, and it builds a patch the game accepts.
+Many commercial KiriKiri games encrypt their archives, and Shiina Rio games encrypt the files in theirs. vnt can't
+decrypt them itself, but it can work with files extracted by another tool, and it builds a patch the game
+accepts. Shiina Rio games have [their own section](#shiina-rio-games) below.
 
 ## Is the game encrypted?
 
@@ -64,3 +65,40 @@ warning: The game's archives look encrypted, but none of the extracted files mat
 The game is reading the patch with its own decryption, which scrambles it. Check that
 `vnt unpack --from-folder` reported that the patch will be encrypted, then run `vnt repack` and `vnt install`
 again.
+
+## Shiina Rio games
+
+Shiina Rio games (`.WAR` archives) encrypt most files with keys of their own, the story's `.TXT` scripts
+included. vnt reads the archives' lists of files, but not the encrypted files themselves.
+
+- **`vnt inspect`** says how many scripts are encrypted:
+
+  ```
+  .TXT story scripts   88 in BR_T.WAR (80 encrypted)
+  ```
+
+- **`vnt unpack`** stops at the first encrypted script:
+
+  ```
+  error: AR001.TXT in BR_T.WAR is encrypted with the game's own keys, which vnt can't read yet. Extract the game's files with GARbro and use 'vnt unpack --from-folder'.
+  ```
+
+### Extract the scripts with GARbro
+
+GARbro knows the keys of many Shiina Rio games. Open the archive that holds the `.TXT` scripts (`inspect` names
+it) and extract its files into an empty folder. Then:
+
+```powershell
+vnt unpack --from-folder "D:\Extracted\SomeVN"
+```
+
+```
+Found 32,709 lines in 80 scripts.
+The 88 extracted scripts match the game's archive index; the patch stores them unencrypted, which the game reads.
+```
+
+- **The check:** vnt compares each extracted script with the archive's list of files, by name and size. A
+  warning names any that don't match: they may come from another version of the game.
+- **The patch** stores the translated scripts unencrypted, which these games read, so nothing more is needed:
+  translate, import, repack and install as usual.
+- **Not GARbro?** Any tool works if it gives the game's original files.

@@ -94,7 +94,7 @@ other engines can be added later without changing the core.
   - **Tested** offline against the APIs' documented answers; not yet run against the live services.
   - **Next:** a live `--check` with each provider, then the real-game trial (7.6): the first scenario translated
     and read in the game.
-- **Phase 8 (Shiina Rio engine): planned** (2026-11-23) in [PHASE-8-SHIINA-RIO.md](PHASE-8-SHIINA-RIO.md), from
+- **Phase 8 (Shiina Rio engine): part 1 done** (2026-11-24), planned in [PHASE-8-SHIINA-RIO.md](PHASE-8-SHIINA-RIO.md), from
   probes of a fifth test game ([TEST-GAME5.md](TEST-GAME5.md)).
   - **Archives:** WARC. Every index reads with the engine's built-in key; entry contents need per-game keys, so
     they come from GARbro through `--from-folder` until native decryption (8.6, after the phase).
@@ -119,7 +119,14 @@ other engines can be added later without changing the core.
     - **`install`** renames the original to `BR_T.WAR.BAK` (keeping one already there), moves the patch in, and
       refuses a folder the game doesn't read.
     - **`uninstall`** puts the original back.
-  - **Next:** 8.4, translated lines and names in the game, with word wrap.
+  - **8.4, in the game (done 2026-11-24): part 1 is complete.** A patch built and installed by `vnt.exe` showed 24
+    translated opening lines and 3 speaker names in the game, wrapped between words. A long line came as two
+    messages.
+    - **Word wrap:** 48 columns and 3 rows for Shiina Rio.
+    - **Long lines:** split into more messages, with the speaker repeated.
+    - **`validate`:** checks speaker names.
+    - **Docs:** the user docs cover the engine.
+  - **Next:** 8.5, the choices in `SRC_MAIN.SCN`.
 - **Also open:** phase 3's remaining UI text (`.tjs`).
 
 ## Decisions
@@ -609,7 +616,7 @@ Built in phase 7. Only the parts listed under "Prepared now" are built earlier. 
 | 5 | **`.scn` scenarios** *(done)*: PSB reader/writer, compressed wrapper, extraction and reinsertion | Reading then writing every `.scn` gives an identical value tree (byte-for-byte copies aren't practical, see above), and a test line shows up in the game |
 | 6 | **Polish** *(done)*: `status`, `validate`, `names.json`, `glossary.json`, word wrap, merging when unpacking again, docs | Usable for a real translation |
 | 7 | **AI translation:** `Vnt.Translation` with one translator given rich context: golden prompt, VNDB characters and story (`vnt context`), names, glossary. Anthropic, OpenAI and local OpenAI-compatible providers, scene batching, checks, cache, `--estimate`, `--batch` | `vnt translate` fills a test script with a Claude, a GPT and a local model, placeholders survive, a re-run skips finished lines, refusals are reported, and `vnt context` gets both test games' characters right |
-| 8 | **Shiina Rio engine** *(planned)*: `Vnt.ShiinaRio` with WARC archives and archive-replacing patches. Part 1: `.TXT` story scripts; part 2: choices in `SRC_MAIN.SCN`. See [PHASE-8-SHIINA-RIO.md](PHASE-8-SHIINA-RIO.md) | The fifth test game shows translated lines, names and choices in English, and `vnt uninstall` restores its archives |
+| 8 | **Shiina Rio engine** *(part 1 done)*: `Vnt.ShiinaRio` with WARC archives and archive-replacing patches. Part 1: `.TXT` story scripts; part 2: choices in `SRC_MAIN.SCN`. See [PHASE-8-SHIINA-RIO.md](PHASE-8-SHIINA-RIO.md) | The fifth test game shows translated lines, names and choices in English, and `vnt uninstall` restores its archives |
 | Later | Per-game decryption and patch encryption ([Unsupported encryption](#unsupported-encryption-later)), our own `version.dll` replacement, CSV/PO export, strings inside `.tjs` files, more engines | |
 
 Phase 5 swaps with phase 3 if `inspect` shows the game only uses `.scn` files.
