@@ -11,7 +11,7 @@ using Vnt.Testing;
 namespace Vnt.KiriKiri.Tests;
 
 /// <summary>
-/// Checks against the real test game (docs/TEST-GAME1.md). They run only when VNT_TEST_GAME points to its folder;
+/// Checks against the real test game (dev-docs/TEST-GAME1.md). They run only when VNT_TEST_GAME points to its folder;
 /// nothing in the game folder is changed.
 /// </summary>
 [TestClass]

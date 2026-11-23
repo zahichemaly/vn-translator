@@ -1,8 +1,8 @@
 # vnt: VN Translator
 
 A command-line tool that unpacks a Japanese visual novel's text, exports it to JSON for translation, and repacks
-the translation into a patch the game loads. KiriKiri is the first engine. User docs: [README.md](README.md),
-[docs/JOURNEY.md](docs/JOURNEY.md). Plan and decisions: [docs/PLAN.md](docs/PLAN.md).
+the translation into a patch the game loads. KiriKiri is the first engine. User docs: [README.md](README.md) and
+the site in [docs/](docs/index.md). Plan and decisions: [dev-docs/PLAN.md](dev-docs/PLAN.md).
 
 ## Layout
 
@@ -12,7 +12,16 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
 - **`src/Vnt.Cli`:** the `vnt` commands.
 - **`tests/`:** MSTest projects. `tests/Shared/` is compiled into each of them. Fakes are in
   `tests/Vnt.Cli.Tests/Fakes`.
-- **`docs/`:** the plan, the Phase 7 plan, and one `TEST-GAMEn.md` per test game.
+- **`docs/`:** the user documentation, published as a public GitHub Pages site (Just the Docs theme,
+  `docs/_config.yml`). Everything in it is published, so nothing internal goes here.
+  - **Pages:** `index.md`, `getting-started.md`, `commands.md` with one page per command in `commands/`, and the
+    guides. Each page needs front matter (`title`, `nav_order`, and `parent: Commands` for command pages).
+  - **Liquid:** a page containing `{{` or `{%` must wrap its body in `<!-- {% raw %} -->` …
+    `<!-- {% endraw %} -->`, or the Pages build fails.
+  - **When a command changes,** update its page in `docs/commands/`.
+- **`dev-docs/`:** internal documents, not published: the plan (`PLAN.md`), the Phase 7 plan, the user journey
+  (`JOURNEY.md`), and one `TEST-GAMEn.md` per test game. Code comments may point here, but nothing vnt prints
+  may: users have only `vnt.exe`. Messages say what to do instead.
 - **`games/`:** a place to keep test games locally, one folder per game. Git ignores everything in it except
   `.gitkeep`: game files are gigabytes and copyrighted, and are never committed.
 
@@ -28,8 +37,8 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
 - **Commits:** commit and push only when asked. Commits go straight to `main`, as so far.
 - **Docs:**
   - **Style:** plain sentences, short bullets with bold lead-ins.
-  - **Findings:** record what a game teaches in its `docs/TEST-GAMEn.md`.
-  - **Status:** keep the "Status" section of `docs/PLAN.md` current.
+  - **Findings:** record what a game teaches in its `dev-docs/TEST-GAMEn.md`.
+  - **Status:** keep the "Status" section of `dev-docs/PLAN.md` current.
 
 ## Commands
 

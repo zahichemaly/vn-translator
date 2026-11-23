@@ -1,0 +1,59 @@
+---
+title: Troubleshooting
+nav_order: 8
+---
+
+# Troubleshooting
+
+Common messages and what to do about them. Errors start with `error:` and stop the command; warnings start with
+`warning:` and let it finish.
+
+## Projects
+
+| Message | What to do |
+|---|---|
+| `No active project. Create one with 'vnt init <game_dir>' or choose one with 'vnt use <name>'.` | Create a project with `vnt init`, or pick one from `vnt projects` with `vnt use` |
+| `No project named '…'. Run 'vnt projects' to see your projects.` | Check the name with `vnt projects` |
+| `A project named '…' already exists. Choose another name with --name <name>.` | Another game has the same folder name: `vnt init <game_dir> --name <other name>` |
+| `No supported game engine found in …` | The folder isn't a KiriKiri game, or it's the wrong folder. Use the one with the `.xp3` files |
+| `The game folder wasn't found: … If the game moved, run 'vnt config game <path>'.` | The game moved or was renamed: `vnt config game <new folder>` |
+
+## Extracting text
+
+| Message | What to do |
+|---|---|
+| `None of the game's files is a script vnt can read, so there's no text to translate.` | Run `vnt inspect` to see which script types the game uses. vnt reads `.scn` and `.ks` scripts |
+| `The … scripts hold no text vnt recognizes.` | The scripts are a kind vnt doesn't handle yet. `vnt inspect` shows which |
+| `… can't be decompressed. The archive may be encrypted.` | See [Encrypted games](encrypted-games.md) |
+| `… failed its checksum. The archive may be encrypted or damaged.` | See [Encrypted games](encrypted-games.md). If the game isn't encrypted, check its files (reinstall or verify them) |
+| `Skipped … files with the same name as a file already used …` | The `--from-folder` folder has extra copies made by other tools. Point it at a folder with only the game's own files |
+| `Nothing to export yet. Run 'vnt unpack' first.` | Run `vnt unpack` |
+
+## Translations
+
+| Message | What to do |
+|---|---|
+| `No translation files found. Run 'vnt export' first.` | Run `vnt export` |
+| `line '…' changed in the game since it was exported, so its translation was skipped.` | The game was updated: run `vnt export`, then check the line |
+| `line '…': its placeholders don't match the Japanese (…), so it wasn't imported.` | Put the `{placeholders}` back as in the Japanese ([Translation files](translation-files.md#writing-translations)) |
+| `… needs 4 lines even drawn at 80%, but the message window shows 3` | Shorten the line, or allow smaller text ([Word wrap](word-wrap.md#lines-too-long-for-the-window)) |
+| A JSON error when importing | A translation file has a typo, such as a missing comma or an unescaped `"`. The message gives the file and position |
+
+## Building and installing
+
+| Message | What to do |
+|---|---|
+| `Nothing to repack: no translations have been imported yet. Run 'vnt import' first.` | Run `vnt import` |
+| `No patch has been built yet. Run 'vnt repack' first.` | Run `vnt repack` |
+| An error that a file is in use, or access is denied, during `install` or `uninstall` | Close the game. A running game keeps its archives open |
+| `Nothing is installed for this project.` | There's no patch to remove |
+
+## In the game
+
+| What you see | What to do |
+|---|---|
+| The game still shows Japanese | Run `vnt install` after `vnt repack`, and check that the lines were imported (`vnt status`) |
+| The game crashes or says "invalid psb file" | The game decrypts the patch too. See [Encrypted games](encrypted-games.md) |
+| English runs past the right edge of the window | The width is too large. Check it with `vnt repack --wrap-test` ([Word wrap](word-wrap.md#checking-the-width-in-the-game)) |
+| Rows stop well before the right edge | The width is too small. Check it the same way |
+| A row covers the window's buttons | Lower `maxLines` in `project.json`, and allow smaller text with `vnt config wrap-min-scale 80` |

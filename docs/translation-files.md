@@ -1,0 +1,110 @@
+---
+title: Translation files
+nav_order: 4
+---
+
+<!-- {% raw %} -->
+
+# Translation files
+
+What `vnt export` writes into the project's `translation` folder, and how to fill it in. The files are plain
+JSON (UTF-8), so any text editor works.
+
+## One file per script
+
+The lines of `scenario/ch01.ks` are in `translation/scenario/ch01.ks.json`:
+
+```json
+{
+  "formatVersion": 1,
+  "script": "scenario/ch01.ks",
+  "units": [
+    {
+      "id": "scenario/ch01.ks#label12.0",
+      "kind": "dialogue",
+      "speaker": "春香",
+      "source": "おはよう！{[l]}\n今日もいい天気だね。",
+      "translation": "Morning!{[l]} What lovely weather again today.",
+      "status": "reviewed",
+      "context": { "order": 1, "label": "*label12" }
+    }
+  ]
+}
+```
+
+| Field | What it is | Edit it? |
+|---|---|---|
+| `id` | The line's ID, used to match it with the game | No |
+| `kind` | `dialogue`, `choice`, `title`, `name` or `system` | No |
+| `speaker` | Who says the line, as the game shows it | No: translate names in `names.json` |
+| `source` | The Japanese | No |
+| `translation` | Your English | **Yes** |
+| `status` | `untranslated`, `reviewed` or `machine` | No: `import` sets it |
+| `context` | Where the line is in the script | No |
+
+Lines appear in the order the game shows them.
+
+## Writing translations
+
+- **Placeholders:** text in braces, like `{[l]}`, is a code the game needs (a wait for a click, a font change,
+  a pause). Keep every one of them in your translation. You can move them, but `import` skips a translation
+  whose placeholders don't match the Japanese.
+- **Line breaks:** you don't need any. vnt breaks lines to fit the message window when it builds the patch.
+  Breaks you type (`\n` in JSON) are kept, for example in a poem.
+- **Literal braces:** to show `{` or `}` in the game, write `{{` or `}}`.
+- **Readings (ruby):** the Japanese may show a reading before a word, like `[よ]読む`. English doesn't need it;
+  just translate the word.
+- **Leave it empty** to keep a line in Japanese. Untranslated lines stay exactly as they were in the game.
+- **Quotes and backslashes:** they're JSON, so write `\"` for a double quote and `\\` for a backslash. Most
+  editors with JSON support handle this for you.
+
+## names.json
+
+Speaker names, translated once and used everywhere they appear:
+
+```json
+{
+  "formatVersion": 1,
+  "names": [
+    { "source": "春香", "translation": "Haruka", "lines": 812 },
+    { "source": "？？？", "translation": "???", "lines": 40 }
+  ]
+}
+```
+
+- **`source`** is the name as the game shows it, and **`lines`** is how many lines that speaker has.
+- **Most frequent first,** so the main characters come first.
+- **Leave a name empty** to keep it in Japanese.
+
+## The removed list
+
+When a line's Japanese changes in a game update, or the line disappears, `vnt export` moves your old
+translation to a `"removed"` list at the end of the file instead of deleting it. Copy what you can reuse into the
+new line, then delete the entry when you're done with it.
+
+## glossary.json
+
+An optional file in the project folder (next to `project.json`, not in `translation`) for terms that must always
+be translated the same way:
+
+```json
+{
+  "formatVersion": 1,
+  "terms": [
+    { "source": "魔導書", "translation": "grimoire", "note": "Never \"magic book\"." }
+  ]
+}
+```
+
+`vnt validate` warns about a translated line whose Japanese contains a term when its translation doesn't use the
+agreed English. `note` is for you; vnt doesn't read it.
+
+## Working with others
+
+- **Share the `translation` folder** (or the whole project folder). Everything is plain text, so it works with
+  Git and other version control.
+- **Don't edit the `store` folder:** that's vnt's own copy, updated by `import`.
+- **Check before importing:** `vnt validate` reads the translation files as they are, without changing the
+  project.
+
+<!-- {% endraw %} -->

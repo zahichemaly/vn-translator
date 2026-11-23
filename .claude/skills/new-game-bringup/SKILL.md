@@ -1,12 +1,12 @@
 ---
 name: new-game-bringup
-description: Bring up vnt on a visual novel it hasn't been tested with, step by step - inspect, unpack, survey the .scn or .ks scripts, round-trip checks, a few translated lines, in-game tests, and a docs/TEST-GAMEn.md write-up. Use when the user asks to test vnt on another game, or when a game gives no text, wrong text, broken codes or a patch the game rejects.
+description: Bring up vnt on a visual novel it hasn't been tested with, step by step - inspect, unpack, survey the .scn or .ks scripts, round-trip checks, a few translated lines, in-game tests, and a dev-docs/TEST-GAMEn.md write-up. Use when the user asks to test vnt on another game, or when a game gives no text, wrong text, broken codes or a patch the game rejects.
 ---
 
 # Bringing up vnt on a new game
 
-The procedure that found seven problems in the second test game (docs/TEST-GAME2.md) and five in the third
-(docs/TEST-GAME3.md). Work through it in order; each step lists what went wrong before, so look there first.
+The procedure that found seven problems in the second test game (dev-docs/TEST-GAME2.md) and five in the third
+(dev-docs/TEST-GAME3.md). Work through it in order; each step lists what went wrong before, so look there first.
 
 **Ground rules:**
 - **The game folder is read-only,** except for `vnt install`.
@@ -147,7 +147,7 @@ Ask the user before each launch, and say exactly what to look at.
 
 ## 7. Record it
 
-Write `docs/TEST-GAMEn.md` with the same sections as `docs/TEST-GAME2.md`:
+Write `dev-docs/TEST-GAMEn.md` with the same sections as `dev-docs/TEST-GAME2.md`:
 - title table
 - files in the game folder
 - archive format

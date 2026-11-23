@@ -1,0 +1,44 @@
+# GitHub Pages site for vnt: the user documentation, built from this docs/ folder on the main branch.
+# Everything in docs/ is published, so internal documents live in dev-docs/ instead.
+# Theme: Just the Docs (https://just-the-docs.com), loaded as a remote theme.
+# Every page needs front matter with a title and nav_order (and parent for child pages) to show in the sidebar.
+# Pages whose text contains {{ or {% are wrapped in <!-- {% raw %} --> … <!-- {% endraw %} --> so Liquid leaves them alone.
+
+title: vnt
+description: User documentation for vnt, a command-line tool that translates Japanese visual novels into English.
+
+remote_theme: just-the-docs/just-the-docs@v0.10.1
+
+plugins:
+  - jekyll-remote-theme
+  - jekyll-seo-tag
+  - jekyll-include-cache
+  - jekyll-relative-links
+
+# Links to other .md files, as written for reading on github.com, become links to the built pages.
+relative_links:
+  enabled: true
+  collections: false
+
+markdown: kramdown
+kramdown:
+  input: GFM
+  hard_wrap: false
+
+search_enabled: true
+heading_anchors: true
+back_to_top: true
+back_to_top_text: "Back to top"
+
+aux_links:
+  "vnt on GitHub":
+    - "https://github.com/zahichemaly/vn-translator"
+
+gh_edit_link: true
+gh_edit_link_text: "Edit this page on GitHub"
+gh_edit_repository: "https://github.com/zahichemaly/vn-translator"
+gh_edit_branch: "main"
+gh_edit_source: docs
+gh_edit_view_mode: "tree"
+
+footer_content: "vnt (VN Translator). These pages describe the code on the <code>main</code> branch."

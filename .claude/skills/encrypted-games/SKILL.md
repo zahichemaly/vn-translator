@@ -5,7 +5,7 @@ description: Working with KiriKiri games whose XP3 archives are encrypted - reco
 
 # Encrypted KiriKiri games
 
-The second test game (docs/TEST-GAME2.md) is the worked example: per-game "cxdec" encryption in
+The second test game (dev-docs/TEST-GAME2.md) is the worked example: per-game "cxdec" encryption in
 `plugin/<game>.tpm`.
 
 ## How it works

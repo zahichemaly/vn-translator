@@ -1,0 +1,152 @@
+---
+title: Getting started
+nav_order: 2
+---
+
+# Getting started
+
+A first translation from start to finish. Each step links to the command's own page for the details.
+
+## 1. Create a project
+
+Point vnt at the game's folder:
+
+```powershell
+vnt init "D:\Games\SomeVN"
+```
+
+```
+Created project 'SomeVN' (KiriKiri) in C:\Tools\vnt\projects\SomeVN
+Word wrap: 764 px with fonts/font8_24.tft at 24 px (pitch -2), up to 3 lines (detected from the game; check it with 'vnt repack --wrap-test').
+It's now the active project. Next: vnt unpack
+```
+
+- **A project** is a folder that holds everything for one game: the extracted text, your translations and the
+  patch. It's created in the `projects` folder next to `vnt.exe`.
+- **The active project:** every later command works on it, so you don't type paths again.
+- **Word wrap** is set up from the game's own settings. You check it in the game later (step 8).
+
+More: [init](commands/init.md).
+
+## 2. Check the game (optional)
+
+```powershell
+vnt inspect
+```
+
+It reports the game's archives, whether they're encrypted, which script types hold the text, and the name the
+patch will get. Nothing is changed. If it says the archives are encrypted, read
+[Encrypted games](encrypted-games.md) before going on.
+
+More: [inspect](commands/inspect.md).
+
+## 3. Extract the text
+
+```powershell
+vnt unpack
+```
+
+```
+Project: SomeVN
+Extracted 110 files from 3 archives into C:\Tools\vnt\projects\SomeVN\raw
+Found 50,504 lines in 110 scripts.
+Next: vnt export
+```
+
+More: [unpack](commands/unpack.md).
+
+## 4. Write the files to translate
+
+```powershell
+vnt export
+```
+
+```
+Project: SomeVN
+Wrote 110 translation files to C:\Tools\vnt\projects\SomeVN\translation (50,504 lines, 0 translated).
+Speaker names: 0 of 42 translated in names.json.
+Next: translate the files, then run vnt import
+```
+
+The project's `translation` folder now has one JSON file per script, plus `names.json` for speaker names.
+`vnt open` opens the project folder in Explorer.
+
+More: [export](commands/export.md).
+
+## 5. Translate
+
+Open the JSON files in any text editor and fill in each `"translation"`:
+
+```json
+{
+  "id": "scenario/ch01.ks#label12.0",
+  "speaker": "春香",
+  "source": "おはよう！{[l]}今日もいい天気だね。",
+  "translation": "Morning!{[l]} What lovely weather again today.",
+  "status": "untranslated",
+  ...
+}
+```
+
+- **Keep every `{placeholder}`.** They're the game's own codes (here a wait for a click).
+- **Don't break lines** to fit the window. vnt does that when it builds the patch.
+- **Speaker names** are translated once, in `names.json`.
+
+More: [Translation files](translation-files.md).
+
+## 6. Read the translations back
+
+```powershell
+vnt import
+vnt validate
+```
+
+`import` copies your translations into the project and skips any it can't use, with a warning. `validate` lists
+problems such as missing placeholders and lines too long for the message window. `vnt status` shows how far
+along you are.
+
+More: [import](commands/import.md), [validate](commands/validate.md), [status](commands/status.md).
+
+## 7. Build and install the patch
+
+```powershell
+vnt repack
+vnt install
+```
+
+```
+Project: SomeVN
+Patched 12 scripts with 1,200 translated lines and 42 speaker names.
+Built C:\Tools\vnt\projects\SomeVN\build\patch2.xp3
+Next: vnt install
+```
+
+Start the game: your translations show where the Japanese was.
+
+More: [repack](commands/repack.md), [install](commands/install.md).
+
+## 8. Check the word wrap once
+
+The message window's width is a starting guess. Check it once per game:
+
+```powershell
+vnt repack --wrap-test
+vnt install
+```
+
+Start a new game. The first lines show a ruler of digits and a sample paragraph. Count the digits on the
+ruler's first row and multiply by the digit width that `repack --wrap-test` printed (for example 36 digits ×
+17 px = 612). Close the game, set the width, then build the real patch again:
+
+```powershell
+vnt config wrap-width 612
+vnt repack
+vnt install
+```
+
+More: [Word wrap](word-wrap.md).
+
+## 9. Keep going
+
+Translate more lines, then run `vnt import`, `vnt repack` and `vnt install` again. To remove the patch from the
+game, close the game and run `vnt uninstall`.

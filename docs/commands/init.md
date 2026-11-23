@@ -1,0 +1,58 @@
+---
+title: init
+parent: Commands
+nav_order: 1
+---
+
+# vnt init
+
+Creates a project for a game and makes it the active project.
+
+```
+vnt init <game_dir> [--name <name>]
+```
+
+| Argument or option | Meaning |
+|---|---|
+| `<game_dir>` | The game's folder, the one with its `.xp3` archives |
+| `--name <name>` | The project's name. Defaults to the game folder's name |
+
+## What it does
+
+1. **Recognizes the engine** from the game's files. KiriKiri games are recognized by their `.xp3` archives.
+2. **Creates the project folder** `projects/<name>/` next to `vnt.exe`, with a `project.json` that remembers the
+   game folder.
+3. **Makes it the active project,** so later commands need no paths.
+4. **Detects word wrap:** reads the message window's size and font from the game and saves them. If the game
+   has its own font file, it's copied into the project's `fonts/` folder.
+
+The game folder isn't touched. Nothing is written there until [install](install.md).
+
+## Example
+
+```powershell
+vnt init "D:\Games\SomeVN"
+```
+
+```
+Created project 'SomeVN' (KiriKiri) in C:\Tools\vnt\projects\SomeVN
+Word wrap: 764 px with fonts/font8_24.tft at 24 px (pitch -2), up to 3 lines (detected from the game; check it with 'vnt repack --wrap-test').
+It's now the active project. Next: vnt unpack
+```
+
+## Good to know
+
+- **Running it again** for the same game folder doesn't create a second project. It makes the existing one
+  active:
+
+  ```
+  Project 'SomeVN' already exists for this game. It's now the active project.
+  ```
+
+- **Two games with the same folder name:** the second `init` stops with "A project named 'SomeVN' already
+  exists". Choose another name with `--name`.
+- **"No supported game engine found":** the folder isn't a KiriKiri game, or it's the wrong folder. Point it at
+  the folder that holds `data.xp3` or other `.xp3` files.
+- **"Word wrap: not detected":** common for encrypted games. It's detected again when you run
+  `vnt unpack --from-folder`, or you can set it up by hand (see [Word wrap](../word-wrap.md)).
+- **The game moved?** Use `vnt config game <path>` instead of creating a new project.

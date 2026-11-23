@@ -8,7 +8,7 @@ using Vnt.KiriKiri.Xp3;
 namespace Vnt.KiriKiri.Tests;
 
 /// <summary>
-/// Checks against the third test game (docs/TEST-GAME3.md), whose story is in KAG .ks scripts. They run only when
+/// Checks against the third test game (dev-docs/TEST-GAME3.md), whose story is in KAG .ks scripts. They run only when
 /// VNT_TEST_GAME3 points to its folder; nothing in the game folder is changed.
 /// </summary>
 [TestClass]

@@ -53,7 +53,7 @@ public sealed class RealGamePipelineTests
     }
 
     /// <summary>
-    /// The second test game (docs/TEST-GAME2.md) has encrypted archives, so it's unpacked from the files another
+    /// The second test game (dev-docs/TEST-GAME2.md) has encrypted archives, so it's unpacked from the files another
     /// tool extracted into its data folder. Runs only when VNT_TEST_GAME2 points to the game.
     /// </summary>
     [TestMethod]
@@ -125,7 +125,7 @@ public sealed class RealGamePipelineTests
     }
 
     /// <summary>
-    /// The third test game (docs/TEST-GAME3.md) keeps its story in KAG .ks scripts. Runs only when VNT_TEST_GAME3
+    /// The third test game (dev-docs/TEST-GAME3.md) keeps its story in KAG .ks scripts. Runs only when VNT_TEST_GAME3
     /// points to the game.
     /// </summary>
     [TestMethod]

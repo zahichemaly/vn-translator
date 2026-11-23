@@ -1,0 +1,75 @@
+---
+title: unpack
+parent: Commands
+nav_order: 3
+---
+
+# vnt unpack
+
+Extracts the game's scripts and reads their text into the project.
+
+```
+vnt unpack [--from-folder <dir>] [--all]
+```
+
+| Option | Meaning |
+|---|---|
+| `--from-folder <dir>` | Use files extracted by another tool instead of reading the game's archives. Needed for encrypted games |
+| `--all` | Extract every file from the archives, not just scripts |
+
+## What it does
+
+1. **Reads the game's archives** in the order the game loads them. When two archives hold a file with the same
+   name, the later one wins, as in the game. vnt's own installed patch is never read back in.
+2. **Extracts the scripts** into the project's `raw` folder. These copies are never changed.
+3. **Reads every line of text** with its speaker, ready for `vnt export`.
+4. **Keeps your translations:** if you unpack again (for example after a game update), translations you already
+   imported stay with every line whose text didn't change.
+
+If anything goes wrong along the way, the project keeps its previous text: the new copy only replaces the old
+one when everything worked.
+
+## Example
+
+```powershell
+vnt unpack
+```
+
+```
+Project: SomeVN
+Extracted 110 files from 3 archives into C:\Tools\vnt\projects\SomeVN\raw
+Found 50,504 lines in 110 scripts.
+Next: vnt export
+```
+
+When you unpack again after importing translations, it also says how many it kept:
+
+```
+Kept 1,200 imported translations.
+```
+
+## --from-folder
+
+For games whose archives vnt can't read, extract the files with another tool first, then:
+
+```powershell
+vnt unpack --from-folder "D:\Extracted\SomeVN"
+```
+
+- **The folder** should hold only the game's own files. When two files have the same name, only the first one
+  is used, with a warning.
+- **Encrypted games:** vnt compares the extracted files with the game's archives and, if it can, learns how to
+  encrypt the patch so the game accepts it. It tells you whether that worked.
+- **Word wrap:** if `init` couldn't detect it, it's detected now from the extracted files.
+
+The full procedure: [Encrypted games](../encrypted-games.md).
+
+## When it finds no text
+
+```
+warning: None of the game's files is a script vnt can read, so there's no text to translate. Run 'vnt inspect' to see which script types the game uses.
+Found 0 lines in 0 scripts.
+```
+
+The game keeps its text in a kind of file vnt doesn't read yet, or the archives are encrypted. Run
+`vnt inspect` to see which.

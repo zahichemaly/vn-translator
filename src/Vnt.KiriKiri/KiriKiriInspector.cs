@@ -47,7 +47,9 @@ internal static partial class KiriKiriInspector
                 catch (VntException ex)
                 {
                     archiveRows.Add(new InspectionRow(name, $"can't be read: {ex.Message}"));
-                    findings.Add($"{name} can't be read, so it may be encrypted. See \"Unsupported encryption\" in docs/PLAN.md.");
+                    findings.Add(
+                        $"{name} can't be read, so it may be encrypted. Extract the game's files with another tool " +
+                        "(such as GARbro or KrkrExtract) and use 'vnt unpack --from-folder'.");
                     continue;
                 }
 

@@ -1,0 +1,42 @@
+---
+title: status
+parent: Commands
+nav_order: 6
+---
+
+# vnt status
+
+Shows translation progress per script.
+
+```
+vnt status
+```
+
+## Example
+
+```
+Project: SomeVN
+Script              Lines  Translated  Reviewed  Machine
+scenario/ch01.ks      412         412       412        0
+scenario/ch02.ks      538         120       120        0
+scenario/ch03.ks      497           0         0        0
+
+Total: 532 of 1,447 lines translated (36.8%).
+Speaker names: 12 of 42 translated.
+```
+
+| Column | Meaning |
+|---|---|
+| Lines | Lines in the script |
+| Translated | Lines with a translation |
+| Reviewed | Lines written or checked by a person |
+| Machine | Lines written by AI and not checked yet |
+
+## What it counts
+
+- **The translation files,** as they are now: what you've written so far, imported or not.
+- **Before the first export,** it counts the unpacked text instead, and says so:
+
+  ```
+  Counted from the unpacked scripts; run 'vnt export' to create the translation files.
+  ```

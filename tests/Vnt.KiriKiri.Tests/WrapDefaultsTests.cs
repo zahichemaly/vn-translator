@@ -36,7 +36,7 @@ public sealed class WrapDefaultsTests
     }
 
     /// <summary>
-    /// An encrypted game, set up like the second test game (docs/TEST-GAME2.md): nothing readable in the game folder,
+    /// An encrypted game, set up like the second test game (dev-docs/TEST-GAME2.md): nothing readable in the game folder,
     /// the files extracted elsewhere, and the message face registered to a bundled OpenType font.
     /// </summary>
     [TestMethod]
@@ -76,7 +76,7 @@ public sealed class WrapDefaultsTests
         Assert.IsTrue(File.Exists(temp.Combine("project", "fonts", "SourceHanSansJP-Bold.otf")));
     }
 
-    /// <summary>Runs against the real test game when VNT_TEST_GAME points to it (see docs/TEST-GAME1.md).</summary>
+    /// <summary>Runs against the real test game when VNT_TEST_GAME points to it (see dev-docs/TEST-GAME1.md).</summary>
     [TestMethod]
     public async Task RealGame_GetsItsMessageWindowAndFont()
     {

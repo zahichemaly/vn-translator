@@ -204,7 +204,8 @@ vn-translator/
   VnTranslator.slnx
   global.json                    pins the .NET 10 SDK and the MSTest version
   Directory.Build.props          shared settings (net10.0, nullable, warnings as errors, output to artifacts/)
-  docs/                          PLAN.md, JOURNEY.md, PHASE-7-AI-TRANSLATION.md, TEST-GAME1.md … TEST-GAME3.md
+  docs/                          the user documentation, published with GitHub Pages
+  dev-docs/                      PLAN.md, JOURNEY.md, PHASE-7-AI-TRANSLATION.md, TEST-GAME1.md … TEST-GAME3.md
   src/
     Vnt.Core/                    knows nothing about KiriKiri
       Models/                    TextUnit, TextKind, TranslationStatus

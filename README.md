@@ -12,7 +12,7 @@ in a real game:
 - everything is repacked into a patch the game loads (for encrypted games, encrypted to match, so no extra DLL
   is needed)
 
-Story text in KAG `.ks` scripts is read too. AI translation comes next. See [docs/PLAN.md](docs/PLAN.md) for the
+Story text in KAG `.ks` scripts is read too. AI translation comes next. See [dev-docs/PLAN.md](dev-docs/PLAN.md) for the
 full plan.
 
 ## Using vnt
@@ -75,9 +75,11 @@ For AI coding agents:
 
 ## Documentation
 
-- [docs/JOURNEY.md](docs/JOURNEY.md): translating a game from start to finish, step by step
-- [docs/PLAN.md](docs/PLAN.md): decisions, architecture, phases and risks
-- [docs/TEST-GAME1.md](docs/TEST-GAME1.md): the game used for testing and what was found in it
-- [docs/TEST-GAME2.md](docs/TEST-GAME2.md): a second test game, with encrypted archives
-- [docs/TEST-GAME3.md](docs/TEST-GAME3.md): a third test game, whose story is in `.ks` scripts
-- [docs/PHASE-7-AI-TRANSLATION.md](docs/PHASE-7-AI-TRANSLATION.md): the plan for AI translation
+- [docs/index.md](docs/index.md): the user documentation, also published as a GitHub Pages site from `docs/`:
+  getting started, every command, translation files, word wrap, encrypted games, troubleshooting
+- [dev-docs/JOURNEY.md](dev-docs/JOURNEY.md): translating a game from start to finish, step by step
+- [dev-docs/PLAN.md](dev-docs/PLAN.md): decisions, architecture, phases and risks
+- [dev-docs/TEST-GAME1.md](dev-docs/TEST-GAME1.md): the game used for testing and what was found in it
+- [dev-docs/TEST-GAME2.md](dev-docs/TEST-GAME2.md): a second test game, with encrypted archives
+- [dev-docs/TEST-GAME3.md](dev-docs/TEST-GAME3.md): a third test game, whose story is in `.ks` scripts
+- [dev-docs/PHASE-7-AI-TRANSLATION.md](dev-docs/PHASE-7-AI-TRANSLATION.md): the plan for AI translation

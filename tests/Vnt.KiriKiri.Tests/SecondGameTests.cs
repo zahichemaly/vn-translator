@@ -11,7 +11,7 @@ using Vnt.Testing;
 namespace Vnt.KiriKiri.Tests;
 
 /// <summary>
-/// Checks against the second test game (docs/TEST-GAME2.md), whose archives are encrypted. They run only when
+/// Checks against the second test game (dev-docs/TEST-GAME2.md), whose archives are encrypted. They run only when
 /// VNT_TEST_GAME2 points to its folder, and read the original files that another tool extracted into its
 /// <c>data</c> folder, after checking them against the archive index. Nothing in the game folder is changed.
 /// </summary>
