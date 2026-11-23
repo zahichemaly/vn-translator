@@ -262,9 +262,22 @@ public sealed partial class TranslationRunner
         _setup.Model,
         _setup.Prompt.System,
         message,
-        Math.Min(_setup.Settings.ModelInfo?.MaxOutputTokens ?? 32_000, Math.Max(4_096, lineCount * 400)),
+        MaxOutputTokens(_setup.Settings, _setup.Prompt.System, message, lineCount),
         _setup.Settings.Options,
         WantsSchema(_setup.Settings) ? PromptBuilder.OutputSchema() : null);
+
+    /// <summary>
+    /// Room for the answer and the model's thinking: 400 tokens a line, at least 4,096, within the model's maximum.
+    /// When the context window is known (local models), no more than what the request leaves of it, since a local
+    /// server can't answer past its window.
+    /// </summary>
+    internal static int MaxOutputTokens(TranslationSettings settings, string system, string message, int lineCount)
+    {
+        int wanted = Math.Min(settings.ModelInfo?.MaxOutputTokens ?? 32_000, Math.Max(4_096, lineCount * 400));
+        return settings.ModelInfo?.ContextTokens is { } window
+            ? Math.Max(512, Math.Min(wanted, window - TokenEstimate.Of(system) - TokenEstimate.Of(message) - 256))
+            : wanted;
+    }
 
     /// <summary>
     /// Whether to ask for JSON-schema output: not when the project says "json", nor when the model's list entry

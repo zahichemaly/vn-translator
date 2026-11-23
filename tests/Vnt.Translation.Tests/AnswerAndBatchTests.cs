@@ -89,6 +89,19 @@ public sealed class AnswerAndBatchTests
     }
 
     [TestMethod]
+    public void AnswerRoom_StaysWithinALocalModelsWindow()
+    {
+        var cloud = new Vnt.Core.Projects.TranslationSettings { ModelInfo = new Vnt.Core.Projects.ModelInfo { MaxOutputTokens = 128_000 } };
+        var local = new Vnt.Core.Projects.TranslationSettings { ModelInfo = new Vnt.Core.Projects.ModelInfo { ContextTokens = 8192 } };
+        string system = new string('a', 4000);   // about 1,000 tokens
+        string message = new string('あ', 2000); // about 2,000 tokens
+
+        Assert.AreEqual(8000, TranslationRunner.MaxOutputTokens(cloud, system, message, 20), "400 tokens a line.");
+        Assert.AreEqual(8192 - 1000 - 2000 - 256, TranslationRunner.MaxOutputTokens(local, system, message, 20), "What the window leaves.");
+        Assert.AreEqual(512, TranslationRunner.MaxOutputTokens(local, system, new string('あ', 9000), 20), "Never less than 512.");
+    }
+
+    [TestMethod]
     public void TokenEstimate_CountsJapaneseAsAboutOneTokenACharacter()
     {
         Assert.AreEqual(5, TokenEstimate.Of("おはよう！"));
