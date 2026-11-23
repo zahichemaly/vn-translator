@@ -6,10 +6,12 @@ namespace Vnt.Translation;
 /// <summary>What an answer contained: the text for each line number, or why it couldn't be read.</summary>
 /// <param name="Error">Set when the answer as a whole couldn't be read.</param>
 /// <param name="Duplicates">Line numbers that appeared more than once.</param>
-public sealed record ParsedAnswer(IReadOnlyDictionary<int, string> Texts, string? Error, IReadOnlySet<int> Duplicates);
+/// <param name="Anchors">The start of the Japanese the model copied for each line number (<see cref="LineAnchor"/>), when it did.</param>
+public sealed record ParsedAnswer(
+    IReadOnlyDictionary<int, string> Texts, string? Error, IReadOnlySet<int> Duplicates, IReadOnlyDictionary<int, string> Anchors);
 
 /// <summary>
-/// Reads <c>{"translations": [{"n": 1, "text": "…"}]}</c> answers leniently, as local models without structured
+/// Reads <c>{"translations": [{"n": 1, "jp": "…", "text": "…"}]}</c> answers leniently, as local models without structured
 /// output may wrap them: thinking text (<c>&lt;think&gt;…&lt;/think&gt;</c>), code fences or words around the JSON.
 /// </summary>
 public static partial class AnswerReader
@@ -18,9 +20,11 @@ public static partial class AnswerReader
     {
         var texts = new Dictionary<int, string>();
         var duplicates = new HashSet<int>();
+        var anchors = new Dictionary<int, string>();
+        ParsedAnswer Failed(string error) => new(texts, error, duplicates, anchors);
         if (string.IsNullOrWhiteSpace(reply))
         {
-            return new ParsedAnswer(texts, "the answer was empty", duplicates);
+            return Failed("the answer was empty");
         }
 
         string text = Thinking().Replace(reply, "");
@@ -34,7 +38,7 @@ public static partial class AnswerReader
         int end = text.LastIndexOf('}');
         if (start < 0 || end < start)
         {
-            return new ParsedAnswer(texts, "the answer wasn't JSON", duplicates);
+            return Failed("the answer wasn't JSON");
         }
 
         try
@@ -49,7 +53,7 @@ public static partial class AnswerReader
                 || !document.RootElement.TryGetProperty("translations", out JsonElement list)
                 || list.ValueKind != JsonValueKind.Array)
             {
-                return new ParsedAnswer(texts, "the answer had no \"translations\" list", duplicates);
+                return Failed("the answer had no \"translations\" list");
             }
 
             foreach (JsonElement item in list.EnumerateArray())
@@ -67,14 +71,18 @@ public static partial class AnswerReader
                 {
                     duplicates.Add(n);
                 }
+                else if (item.TryGetProperty("jp", out JsonElement anchor) && anchor.ValueKind == JsonValueKind.String)
+                {
+                    anchors[n] = anchor.GetString() ?? "";
+                }
             }
         }
         catch (JsonException)
         {
-            return new ParsedAnswer(texts, "the answer wasn't valid JSON", duplicates);
+            return Failed("the answer wasn't valid JSON");
         }
 
-        return new ParsedAnswer(texts, null, duplicates);
+        return new ParsedAnswer(texts, null, duplicates, anchors);
     }
 
     private static bool TryGetNumber(JsonElement element, out int n)

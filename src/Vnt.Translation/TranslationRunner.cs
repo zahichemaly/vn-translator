@@ -244,6 +244,10 @@ public sealed partial class TranslationRunner
             {
                 problem = $"line {i + 1} was missing from the answer";
             }
+            else if (answer.Anchors.GetValueOrDefault(i + 1) is { } anchor && !LineAnchor.Matches(lines[i].Source, anchor))
+            {
+                problem = $"line {i + 1}'s entry was for another line (its \"jp\" was \"{anchor}\")";
+            }
             else if (!Placeholders.Match(lines[i].Source, text))
             {
                 problem = $"line {i + 1} lost its placeholder ({Placeholders.DescribeDifference(lines[i].Source, text)})";
@@ -538,6 +542,12 @@ public sealed partial class TranslationRunner
             return;
         }
 
+        // Entries whose copied start ("jp") isn't their line's: the model slipped onto another line, usually after
+        // splitting a long one in two.
+        bool[] slipped = lines
+            .Select((line, i) => answer.Anchors.TryGetValue(i + 1, out string? anchor) && !LineAnchor.Matches(line.Source, anchor))
+            .ToArray();
+
         var problems = new List<(TextUnit Line, string Problem)>();
         var tooLong = new List<TextUnit>();
         for (int i = 0; i < lines.Count; i++)
@@ -553,8 +563,25 @@ public sealed partial class TranslationRunner
             {
                 problem = "it was missing from the answer";
             }
+            else if (problem is null && slipped[i])
+            {
+                problem = $"the entry for it translated another line (its \"jp\" was \"{answer.Anchors[i + 1]}\", but the line " +
+                    $"starts \"{LineAnchor.Start(line.Source)}\"). Give one entry per line, with all its sentences";
+            }
+            else if (problem is null && i + 1 < lines.Count && slipped[i + 1])
+            {
+                // The slip usually starts here: the model split this line, so its entry may hold only part of it.
+                problem = "the entries after it were for other lines, so its own entry may hold only part of it. " +
+                    "Translate the whole line in one entry";
+            }
 
             string text = OneLine(found ?? "");
+            if (text.Length > 0 && _setup.Prompt.IsQuoted(line))
+            {
+                // Sent without its 「」: vnt puts the project's quotation marks around the English.
+                text = _setup.Prompt.Quotes!.Wrap(text);
+            }
+
             problem ??= Check(batch.Script, line, text);
             if (problem is not null)
             {

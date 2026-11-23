@@ -169,4 +169,5 @@ The `translation` section has more settings for `vnt translate`:
 | `contextLines` | Earlier lines sent with each request, for continuity | 8 |
 | `concurrency` | Requests sent at once | 4, or 1 for a local model |
 | `maxCost` | Stop a run before its cost goes over this many dollars | none |
+| `quotes` | The quotation marks vnt puts around spoken lines: `straight` ("…"), `curly` (“…”, if the game's font has them) or `off` (the model writes its own) | `straight` |
 | `prices` | `input` and `output` dollars per million tokens, for models vnt has no price for | from vnt's table |

@@ -33,7 +33,7 @@ public sealed class PromptTests
         StringAssert.Contains(system, "- 魔導書: grimoire (Never \"magic book\".)");
         StringAssert.Contains(system, "within about 150 characters: the message window shows 3 rows");
         StringAssert.Contains(system, "- Don't use '['.");
-        StringAssert.Contains(system, "{\"translations\": [{\"n\": 1, \"text\": \"...\"}");
+        StringAssert.Contains(system, "{\"translations\": [{\"n\": 1, \"jp\": \"...\", \"text\": \"...\"}");
     }
 
     [TestMethod]

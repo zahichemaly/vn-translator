@@ -592,7 +592,8 @@ internal static class TranslationCommands
             .ToList();
         List<string> rules = formats.SelectMany(f => f.TranslationRules).Distinct(StringComparer.Ordinal).ToList();
 
-        var prompt = new PromptBuilder(inputs, rules, LengthBudget.Characters(wrap, fitter?.Measurer), wrap?.MaxLines ?? 3);
+        var prompt = new PromptBuilder(
+            inputs, rules, LengthBudget.Characters(wrap, fitter?.Measurer), wrap?.MaxLines ?? 3, SpeechQuotes.For(project.Config.Translation));
         Func<string, TextUnit, string, bool>? fits = fitter is null || wrap is null
             ? null
             : (script, unit, text) => !wrap.Applies(unit.Kind)

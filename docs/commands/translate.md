@@ -53,11 +53,18 @@ vnt translate [options]
 2. **Sends a scene at a time,** up to 60 lines per request, with the 8 lines before them for continuity. Local
    models with small context windows get fewer.
 3. **Checks every answer:** each line is there once, isn't empty, keeps its `{placeholders}`, follows the game's
-   rules, and fits the message window.
+   rules, and fits the message window. The model also copies the start of each line's Japanese before its
+   English, which keeps it on the right line. If it drifts onto the next line anyway (usually after splitting a
+   long line in two), vnt sees it.
 4. **Asks again** with the reason when a line fails a check, up to two times. A line too long for the window gets
    one request for a shorter version.
 5. **Saves after every request,** so stopping it (Ctrl+C) loses at most the requests in flight. Running it again
    carries on with the lines still empty.
+
+**Quotation marks:** a line that is one 「…」 or 『…』 quotation is sent without the brackets, and vnt puts
+quotation marks around the English itself. Every spoken line gets the same style, and the model never has to
+write them. Choose the style with `quotes` in the `translation` section of `project.json`: `straight` ("…", the
+default), `curly` (“…”, if the game's font has them) or `off`.
 
 Each filled line gets the status `machine` and records which model wrote it. When you edit one and run
 `vnt import`, it becomes `reviewed`.

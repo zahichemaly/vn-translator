@@ -63,12 +63,17 @@ public sealed class PromptBuilder
     /// <param name="formatRules">The script formats' own rules (<c>IScriptFormat.TranslationRules</c>).</param>
     /// <param name="lengthBudget">About how many characters fit in the message window, or null without word wrap.</param>
     /// <param name="maxLines">How many rows the message window shows, for the length rule.</param>
-    public PromptBuilder(PromptInputs inputs, IReadOnlyList<string> formatRules, int? lengthBudget, int maxLines)
+    /// <param name="quotes">The quotation marks vnt adds around quoted lines; null when the model writes its own.</param>
+    public PromptBuilder(PromptInputs inputs, IReadOnlyList<string> formatRules, int? lengthBudget, int maxLines, SpeechQuotes? quotes = null)
     {
-        System = BuildSystem(inputs, formatRules, lengthBudget, maxLines);
+        Quotes = quotes;
+        System = BuildSystem(inputs, formatRules, lengthBudget, maxLines, quotes is not null);
         Hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(System)))[..8];
         LengthBudget = lengthBudget;
     }
+
+    /// <summary>The quotation marks vnt adds around quoted lines; null when the model writes its own.</summary>
+    public SpeechQuotes? Quotes { get; }
 
     /// <summary>The fixed instructions, sent as the system prompt.</summary>
     public string System { get; }
@@ -93,9 +98,10 @@ public sealed class PromptBuilder
                     ["properties"] = new JsonObject
                     {
                         ["n"] = new JsonObject { ["type"] = "integer" },
+                        ["jp"] = new JsonObject { ["type"] = "string" },
                         ["text"] = new JsonObject { ["type"] = "string" },
                     },
-                    ["required"] = new JsonArray("n", "text"),
+                    ["required"] = new JsonArray("n", "jp", "text"),
                     ["additionalProperties"] = false,
                 },
             },
@@ -123,10 +129,10 @@ public sealed class PromptBuilder
             AppendArray(message, context.Select(u => Line(writer =>
             {
                 WriteSpeaker(writer, u);
-                writer.WriteString("source", u.Source);
+                bool quoted = WriteSource(writer, u);
                 if (u.IsTranslated)
                 {
-                    writer.WriteString("translation", u.Translation);
+                    writer.WriteString("translation", quoted ? Quotes!.Unwrap(u.Translation) : u.Translation);
                 }
             })));
         }
@@ -142,9 +148,29 @@ public sealed class PromptBuilder
                 writer.WriteString("kind", u.Kind.ToString().ToLowerInvariant());
             }
 
-            writer.WriteString("source", u.Source);
+            WriteSource(writer, u);
         })));
         return message.ToString();
+    }
+
+    /// <summary>Whether vnt adds the quotation marks around this line's translation (see <see cref="SpeechQuotes"/>).</summary>
+    public bool IsQuoted(TextUnit unit) => Quotes is not null && SpeechQuotes.Inside(unit.Source) is not null;
+
+    /// <summary>
+    /// The line's Japanese. A line that is one 「…」 quotation is sent without the brackets and marked quoted, when
+    /// vnt adds the quotation marks itself. Returns whether it was.
+    /// </summary>
+    private bool WriteSource(Utf8JsonWriter writer, TextUnit unit)
+    {
+        if (Quotes is not null && SpeechQuotes.Inside(unit.Source) is { } inside)
+        {
+            writer.WriteBoolean("quoted", true);
+            writer.WriteString("source", inside);
+            return true;
+        }
+
+        writer.WriteString("source", unit.Source);
+        return false;
     }
 
     /// <summary>The user message for translating speaker names (<c>vnt translate --names</c>).</summary>
@@ -154,7 +180,7 @@ public sealed class PromptBuilder
         message.Append(
             "Translate these speaker names, shown in the game's name box. Romanize personal names (Hepburn, " +
             "without macrons), and translate titles and descriptions such as メイド or 謎の男 into short English. " +
-            "\"lines\" is how often the name appears.\n");
+            "\"lines\" is how often the name appears. In your answer, \"jp\" is the start of the Japanese name.\n");
         AppendNotes(message, notes);
         message.Append("\nTranslate these names:\n");
         AppendArray(message, names.Select((name, i) => Line(writer =>
@@ -166,7 +192,7 @@ public sealed class PromptBuilder
         return message.ToString();
     }
 
-    private static string BuildSystem(PromptInputs inputs, IReadOnlyList<string> formatRules, int? lengthBudget, int maxLines)
+    private static string BuildSystem(PromptInputs inputs, IReadOnlyList<string> formatRules, int? lengthBudget, int maxLines, bool quotes)
     {
         var system = new StringBuilder();
         system.Append(GoldenPrompt.ForModel(inputs.Golden)).Append("\n\n");
@@ -234,15 +260,31 @@ public sealed class PromptBuilder
             system.Append("- ").Append(rule).Append('\n');
         }
 
+        if (quotes)
+        {
+            system.Append(
+                "- Lines marked \"quoted\": true are spoken lines that the game shows in quotation marks. Translate only " +
+                "the words: vnt adds the quotation marks. If the words themselves quote something, use single quotes " +
+                "('like this').\n");
+        }
+
         system.Append(
             "- Translate every numbered line, including short ones, sound effects and lines of only punctuation.\n" +
+            "- Each numbered line gets exactly one entry, even when it holds several sentences: all of them go in that " +
+            "entry's \"text\". Never split a line into two entries or join two lines into one.\n" +
             "- \"Readings\" in square brackets before a word, as in [よ]読む, show how to read it. Don't copy them; " +
             "just translate the word.\n" +
             "- Earlier lines are given for context only. Don't translate them again.\n\n" +
             "# Answer format\n\n" +
             "Answer with JSON only, in this form:\n" +
-            "{\"translations\": [{\"n\": 1, \"text\": \"...\"}, {\"n\": 2, \"text\": \"...\"}]}\n" +
-            "Give exactly one entry for every numbered line, with its number as \"n\" and your English as \"text\".\n");
+            "{\"translations\": [{\"n\": 1, \"jp\": \"...\", \"text\": \"...\"}, {\"n\": 2, \"jp\": \"...\", \"text\": \"...\"}]}\n" +
+            "Give exactly one entry for every numbered line, in order:\n" +
+            "- \"n\": the line's number.\n" +
+            "- \"jp\": the first few characters (3 to 5) of that line's \"source\", copied exactly. Write it before the " +
+            "English, so you know which line you are translating.\n" +
+            "- \"text\": your English for the whole line, and nothing else. A double quote inside it is written \\\".\n" +
+            "For example, for the lines {\"n\": 1, \"source\": \"またか。\"} and {\"n\": 2, \"source\": \"看板には『休業』とあった。だから帰った。\"}:\n" +
+            "{\"translations\": [{\"n\": 1, \"jp\": \"またか\", \"text\": \"Not again.\"}, {\"n\": 2, \"jp\": \"看板には\", \"text\": \"The sign said \\\"Closed\\\", so we went home.\"}]}\n");
         return system.ToString();
     }
 

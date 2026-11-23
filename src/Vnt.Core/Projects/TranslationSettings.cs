@@ -32,6 +32,13 @@ public sealed record TranslationSettings
     /// </summary>
     public string? StructuredOutput { get; init; }
 
+    /// <summary>
+    /// The quotation marks vnt puts around lines that are one 「…」 or 『…』 quotation, so the model never writes them:
+    /// <c>straight</c> ("…", the default), <c>curly</c> (“…”, for fonts that have them) or <c>off</c> (the model writes
+    /// its own).
+    /// </summary>
+    public string? Quotes { get; init; }
+
     /// <summary>For local servers that want a key: the environment variable that holds it.</summary>
     public string? ApiKeyEnv { get; init; }
 

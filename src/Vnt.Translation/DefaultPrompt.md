@@ -45,8 +45,8 @@ Give each character a consistent voice that fits their personality, as shown by 
   matter (あ、あの… → "U-um...").
 - Translate sound effects into English sound words when the line is only a sound.
 - Use "..." for 「…」 and "……", and an em dash (—) for 「――」.
-- Use English double quotes for speech inside narration; the game's own 「」 quotes around a spoken line become
-  plain English quotes or are dropped, matching the other lines.
+- Quotation marks around a whole spoken line are added for you. For speech quoted inside narration, use English
+  double quotes; for a quote inside someone's speech, use single quotes.
 
 ## Mature content
 

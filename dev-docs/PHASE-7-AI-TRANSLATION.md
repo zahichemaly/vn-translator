@@ -727,6 +727,26 @@ job) and saves the job in `cache/batches.json`. Running it again collects once e
 2,245 requests for 2,251 lines. A label now starts a new request only when the current one is half full: 79
 requests.
 
+**Found in the live test with LM Studio** (Qwen3.6 35B, thinking off): a line came back as `"True."}, {`. The
+model had to escape the quotation marks of 「確かに」 inside its JSON answer (`\"True.\"`), lost track, and wrote
+part of the format into the text, which is still valid JSON. The fix removes the cause rather than detecting it:
+- **vnt adds the quotation marks:** a line that is one 「…」 or 『…』 quotation is sent without the brackets and
+  marked `"quoted": true`, and vnt wraps the English in the project's quotes (`quotes`: `straight`, `curly`,
+  `off`). Quotes the model adds anyway aren't doubled.
+- **A worked example** in the answer format shows a quotation mark written correctly inside `text`, for quotes
+  within a line. The brief template now says quotes inside speech are single quotes.
+
+**Also found in that test:** in one 45-line request, the model split a two-sentence line into two entries, then
+numbered its entries 1–45 to match the request, so every line after the split got the previous line's English and
+the last two were lost. Every number was there and none was empty, so the answer passed the checks. Two changes:
+- **A rule:** each numbered line gets exactly one entry, whatever it holds; never split or join lines.
+- **An anchor:** each entry copies the first few characters of its line's Japanese as `"jp"`, before the English.
+  Writing it makes the model look at the line it's about to translate. `LineAnchor` compares it loosely (letters
+  and digits only, readings and placeholders left out, the first two letters must agree). An entry that doesn't
+  fit is asked again, and so is the entry before the first one that slipped, since that's usually the split line
+  holding only part of its text. A model that leaves `jp` out isn't failed for it. Cost: a few output tokens a
+  line.
+
 **Not yet tried live:** Anthropic, OpenAI and LM Studio were tested against recorded answers only. The live check
 needs a key or a running server: `vnt translate --check`.
 
