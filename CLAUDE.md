@@ -1,0 +1,73 @@
+# vnt: VN Translator
+
+A command-line tool that unpacks a Japanese visual novel's text, exports it to JSON for translation, and repacks
+the translation into a patch the game loads. KiriKiri is the first engine. User docs: [README.md](README.md),
+[docs/JOURNEY.md](docs/JOURNEY.md). Plan and decisions: [docs/PLAN.md](docs/PLAN.md).
+
+## Layout
+
+- **`src/Vnt.Core`:** engine-agnostic: models, the unpack/export/import/repack/install pipeline, storage, word wrap
+  (`Text/`).
+- **`src/Vnt.KiriKiri`:** XP3 archives (`Xp3/`), PSB and `.scn` scenarios (`Psb/`, `Scn/`), KAG text decoding, fonts.
+- **`src/Vnt.Cli`:** the `vnt` commands.
+- **`tests/`:** MSTest projects. `tests/Shared/` is compiled into each of them. Fakes are in
+  `tests/Vnt.Cli.Tests/Fakes`.
+- **`docs/`:** the plan, the Phase 7 plan, and one `TEST-GAMEn.md` per test game.
+
+## Rules
+
+- **Standard library only:** the shipped program uses only the .NET standard library, with no NuGet packages in
+  `src/`. Calling Windows DLLs directly (P/Invoke) is fine.
+- **Tests:** MSTest (`MSTest.Sdk`) is allowed in tests only.
+- **Build settings:**
+  - warnings are errors
+  - nullable is on
+  - the trim analyzer runs on every `src/` project, because `vnt.exe` is published trimmed and single-file
+- **Commits:** commit and push only when asked. Commits go straight to `main`, as so far.
+- **Docs:**
+  - **Style:** plain sentences, short bullets with bold lead-ins.
+  - **Findings:** record what a game teaches in its `docs/TEST-GAMEn.md`.
+  - **Status:** keep the "Status" section of `docs/PLAN.md` current.
+
+## Commands
+
+`dotnet` isn't on Git Bash's PATH on this machine; use the full path (PowerShell shown):
+
+```powershell
+& "C:\Program Files\dotnet\dotnet.exe" build
+& "C:\Program Files\dotnet\dotnet.exe" test
+& "C:\Program Files\dotnet\dotnet.exe" publish src/Vnt.Cli -c Release -r win-x64
+```
+
+- **Published exe:** `artifacts/publish/Vnt.Cli/release_win-x64/vnt.exe`.
+- **Manual runs:** copy the exe into a scratch folder. Its projects go to `projects/` next to it, and
+  `vnt.settings.json` remembers the active project.
+- **Real-game tests:** set the game folders first. They're skipped otherwise:
+
+  ```powershell
+  $env:VNT_TEST_GAME = "C:\Users\ZC-PC\Documents\Repos\vn-game"; $env:VNT_TEST_GAME2 = "C:\Users\ZC-PC\Documents\Repos\vn-game2"
+  ```
+
+  The second game's tests read the extracted files in `vn-game2\data`, checked against `data.xp3`'s index.
+
+## Pitfalls
+
+- **Clean game folders:** real-game tests expect each game folder to hold only the game's own archives.
+  - **After in-game checks:** run `vnt uninstall`. An installed test patch changes the patch name the tests
+    expect, and they fail.
+  - **Close the game first:** a running game locks `patch.xp3`.
+- **Line endings:** the working copy mixes CRLF and LF files.
+  - **The Edit tool:** keeps each file's line endings.
+  - **Scripts that rewrite files:** keep the file's line endings too (read the bytes, replace, write them back).
+- **No code in shell heredocs:** inline heredocs altered backslash escapes (`\n`, `\\`, `\r`) and broke C# test
+  strings. Write scripts and code with the file tool, then run them.
+- **Python for probes:** Python is used only for the probe scripts in `.claude/skills/`. Run it with
+  `python -I -X utf8 …`, because the console is cp932 and Japanese otherwise fails to print.
+- **Test expectations:** counts in real-game tests come from independent probes. When a number disagrees,
+  re-measure with a second method before changing either side.
+
+## Skills
+
+- **`new-game-bringup`:** testing vnt on a game it hasn't seen, or a game where vnt finds no text or the patch
+  misbehaves.
+- **`encrypted-games`:** archives that fail their checksums, `--from-folder`, the patch key, "invalid psb file".

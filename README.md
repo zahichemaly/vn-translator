@@ -68,6 +68,10 @@ dotnet publish src/Vnt.Cli -c Release -r win-x64
 
 The shipped program uses only the .NET standard library. MSTest is used for tests only.
 
+For AI coding agents:
+- **`CLAUDE.md`:** the project's rules, commands and known pitfalls.
+- **`.claude/skills/`:** step-by-step procedures, such as bringing up a new game and handling encrypted games.
+
 ## Documentation
 
 - [docs/JOURNEY.md](docs/JOURNEY.md): translating a game from start to finish, step by step
