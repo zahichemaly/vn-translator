@@ -201,6 +201,12 @@ internal static class PipelineCommands
                 $"{Count(result.ShrunkLines, "line")} too long for the message window at the normal size will be drawn smaller to fit.");
         }
 
+        if (result.SplitLines > 0)
+        {
+            context.Out.WriteLine(
+                $"{Count(result.SplitLines, "line")} too long for the message window will be split into several messages, one click each.");
+        }
+
         return result.Errors > 0 ? ExitCodes.Error : ExitCodes.Success;
     }
 
@@ -225,6 +231,13 @@ internal static class PipelineCommands
             context.Out.WriteLine(
                 $"{Count(result.ShrunkLines, "line")} too long for the message window at the normal size " +
                 $"{(result.ShrunkLines == 1 ? "is" : "are")} drawn smaller to fit (down to {result.SmallestScale}%).");
+        }
+
+        if (result.SplitLines > 0)
+        {
+            context.Out.WriteLine(
+                $"{Count(result.SplitLines, "line")} too long for the message window " +
+                $"{(result.SplitLines == 1 ? "is" : "are")} split into several messages, one click each.");
         }
 
         context.Out.WriteLine($"Built {result.PatchPath}{EncryptionNote(result)}");

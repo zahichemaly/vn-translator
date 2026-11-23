@@ -23,7 +23,10 @@ internal sealed class FakeEngine : IEngine
 
     public IArchiveFormat? Archive { get; } = new FakeArchiveFormat();
 
-    public IReadOnlyList<IScriptFormat> ScriptFormats { get; } = [new FakeScriptFormat()];
+    /// <summary>The engine's one script format, so tests can change how it behaves.</summary>
+    public FakeScriptFormat Format { get; } = new();
+
+    public IReadOnlyList<IScriptFormat> ScriptFormats => [Format];
 
     public double Detect(string gameDirectory) => File.Exists(Path.Combine(gameDirectory, MarkerFile)) ? 1 : 0;
 
@@ -190,6 +193,12 @@ internal sealed class FakeScriptFormat : IScriptFormat
 {
     public string Id => "fakescript";
 
+    /// <summary>When set, a translation too long for the window is split into messages, written " || " apart.</summary>
+    public bool CanSplitMessages { get; set; }
+
+    /// <summary>A name with '#' would start a comment.</summary>
+    public IReadOnlyList<string> CheckName(string name) => name.Contains('#') ? ["'#' would start a comment"] : [];
+
     public bool CanHandle(string path) => path.EndsWith(".fakescript", StringComparison.OrdinalIgnoreCase);
 
     public IReadOnlyList<TextUnit> Extract(string path, byte[] data, GameProfile profile) =>
@@ -206,7 +215,9 @@ internal sealed class FakeScriptFormat : IScriptFormat
             if (translated || speaker != unit.Speaker)
             {
                 string lineEnd = lines[index].EndsWith('\r') ? "\r" : "";
-                string text = translated ? translation!.Replace("\n", " / ", StringComparison.Ordinal) : unit.Source;
+                string text = translated
+                    ? translation!.Replace("\n", " / ", StringComparison.Ordinal).Replace("\f", " || ", StringComparison.Ordinal)
+                    : unit.Source;
                 lines[index] = (speaker is not null ? $"{speaker}: " : "") + text + lineEnd;
             }
         }

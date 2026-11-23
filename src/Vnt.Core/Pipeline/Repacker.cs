@@ -18,9 +18,10 @@ public sealed record RepackOptions(bool WrapTest = false, string? WrapTestScript
 /// <param name="Encryption">How the patch was encrypted to match the game, or null when it wasn't.</param>
 /// <param name="ShrunkLines">Lines drawn smaller to fit the message window.</param>
 /// <param name="SmallestScale">The smallest size used for those lines, in percent.</param>
+/// <param name="SplitLines">Lines too long for the message window, split into several messages.</param>
 public sealed record RepackResult(
     string PatchPath, int ScriptCount, int LineCount, int NameCount, WrapTestInfo? WrapTest = null, string? Encryption = null,
-    int ShrunkLines = 0, int SmallestScale = 100);
+    int ShrunkLines = 0, int SmallestScale = 100, int SplitLines = 0);
 
 /// <param name="Script">The script whose first lines were replaced.</param>
 /// <param name="DigitWidth">Width of one ruler digit: pixels in proportional mode, columns otherwise.</param>
@@ -71,17 +72,25 @@ public sealed class Repacker
 
         WrapSettings wrap = project.Config.Wrap ?? new WrapSettings();
         TextFitter? fitter = wrap.Mode == WrapMode.Off ? null : new TextFitter(wrap, project.Root, engine.LoadFont);
-        int shrunk = 0, smallestScale = 100;
+        int shrunk = 0, smallestScale = 100, split = 0;
 
-        // Wraps a translation to the window, and draws it smaller when it needs more lines than the window shows.
+        // Wraps a translation to the window. When it needs more lines than the window shows, it's drawn smaller, or
+        // split into several messages by formats that can do that.
         string Fit(TextUnit unit, IScriptFormat? format)
         {
+            string translation = format?.PrepareTranslation(unit.Translation) ?? unit.Translation;
             if (fitter is null || !wrap.Applies(unit.Kind))
             {
-                return unit.Translation;
+                return translation;
             }
 
-            TextFit fit = fitter.Fit(unit.Translation, canShrink: CanShrink(fitter, format));
+            TextFit fit = fitter.Fit(translation, canShrink: CanShrink(fitter, format));
+            if (fit.Lines > wrap.MaxLines && format is { CanSplitMessages: true })
+            {
+                split++;
+                return SplitIntoMessages(fit.Text, wrap.MaxLines);
+            }
+
             if (fit.Scale == 100)
             {
                 return fit.Text;
@@ -205,8 +214,16 @@ public sealed class Repacker
             ? Installer.FindOriginal(project.Config.GameDirectory, patchFileName)
             : null;
         ArchiveBuildResult built = await archive.BuildAsync(patchPath, packFiles, original, project.Root, cancellationToken);
-        return new RepackResult(patchPath, packFiles.Count, lineCount, names.Count, testInfo, built.Encryption, shrunk, smallestScale);
+        return new RepackResult(patchPath, packFiles.Count, lineCount, names.Count, testInfo, built.Encryption, shrunk, smallestScale, split);
     }
+
+    /// <summary>
+    /// Wrapped rows in parts of <paramref name="rowsPerMessage"/>, joined with <see cref="IScriptFormat.MessageBreak"/>.
+    /// </summary>
+    public static string SplitIntoMessages(string wrapped, int rowsPerMessage) =>
+        string.Join(
+            IScriptFormat.MessageBreak,
+            wrapped.Split('\n').Chunk(Math.Max(1, rowsPerMessage)).Select(rows => string.Join('\n', rows)));
 
     /// <summary>
     /// The script whose first lines the wrap test replaces: the one asked for, or else the first story script, one

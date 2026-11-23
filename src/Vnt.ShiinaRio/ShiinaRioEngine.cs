@@ -133,10 +133,21 @@ public sealed class ShiinaRioEngine : IEngine
     public Task<InspectionReport> InspectAsync(string gameDirectory, string? ownPatchFileName, CancellationToken cancellationToken) =>
         Task.FromResult(ShiinaRioInspector.Inspect(this, gameDirectory, _registry, cancellationToken));
 
-    /// <summary>Not detected yet: the game's layout (48 columns, 3 rows) is known from the test game only.</summary>
+    /// <summary>
+    /// The engine draws messages in ＭＳ ゴシック, which is monospaced, and breaks rows itself after 48 columns (24
+    /// full-width characters); it shows 3 rows. So translations are wrapped in columns, at most 48 to a row, and
+    /// never drawn smaller: the format has no size code, and long ones are split into more messages instead. Measured
+    /// in the test game (dev-docs/TEST-GAME5.md); <c>vnt repack --wrap-test</c> checks it for another game.
+    /// </summary>
     public Task<WrapSettings?> SuggestWrapAsync(
         string gameDirectory, string projectDirectory, string? extractedFolder, CancellationToken cancellationToken) =>
-        Task.FromResult<WrapSettings?>(null);
+        Task.FromResult<WrapSettings?>(new WrapSettings { Mode = WrapMode.Fixed, Width = RowColumns, MaxLines = MessageRows });
+
+    /// <summary>The engine's own row width, in columns (half-width characters).</summary>
+    public const int RowColumns = 48;
+
+    /// <summary>Rows a message window shows; a fourth pushes the first out of sight.</summary>
+    public const int MessageRows = 3;
 
     public IFontMetrics? LoadFont(string fileName, byte[] data) => null;
 

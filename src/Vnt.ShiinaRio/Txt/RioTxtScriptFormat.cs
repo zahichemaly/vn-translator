@@ -68,15 +68,24 @@ public sealed class RioTxtScriptFormat : IScriptFormat
         foreach (RioMessage message in messages)
         {
             string id = UnitId(path, message);
-            if (content.Translations.TryGetValue(id, out string? translation) && translation != message.Source)
+            string? speakerLine = null;
+            if (message.Speaker is { } speaker)
             {
-                replacements[message.FirstLine] = (message.LastLine, Encode(ToGameText(translation, id), id));
+                speakerLine = lines[speaker.Line].Text;
+                if (content.Names.TryGetValue(speaker.Name, out string? english) && english != speaker.Name)
+                {
+                    speakerLine = RenameSpeaker(speakerLine, english, speaker.Name);
+                    replacements[speaker.Line] = (speaker.Line, Encode(speakerLine, id));
+                }
             }
 
-            if (message.Speaker is { } speaker && !replacements.ContainsKey(speaker.Line)
-                && content.Names.TryGetValue(speaker.Name, out string? english) && english != speaker.Name)
+            if (content.Translations.TryGetValue(id, out string? translation) && translation != message.Source)
             {
-                replacements[speaker.Line] = (speaker.Line, RenameSpeaker(lines[speaker.Line].Text, english, speaker.Name));
+                // A translation split into several messages (IScriptFormat.MessageBreak) gets a blank line and the
+                // speaker line again before each further part, so the name plate stays.
+                string newline = LineBreakAfter(data, lines[message.LastLine]);
+                string between = newline + newline + (speakerLine is null ? "" : speakerLine + newline);
+                replacements[message.FirstLine] = (message.LastLine, Encode(string.Join(between, ToGameText(translation, id)), id));
             }
         }
 
@@ -142,8 +151,19 @@ public sealed class RioTxtScriptFormat : IScriptFormat
         "Don't start a line with ';' or '【'.",
     ];
 
+    /// <summary>Curly quotes, the ellipsis and the dash become ASCII before word wrap measures the line.</summary>
+    public string PrepareTranslation(string translation) => ReplaceTypography(translation);
+
+    /// <summary>
+    /// A translation longer than the window becomes several messages: the game has no size code to draw it smaller,
+    /// and shows at most 3 rows (a fourth pushes the first out of the window).
+    /// </summary>
+    public bool CanSplitMessages => true;
+
+    public IReadOnlyList<string> CheckName(string name) => NameProblems(name);
+
     /// <summary>Checks a translated speaker name for the game: its length and its characters.</summary>
-    public static IReadOnlyList<string> CheckName(string name)
+    public static IReadOnlyList<string> NameProblems(string name)
     {
         var problems = new List<string>();
         if (!name.All(CanEncode))
@@ -167,10 +187,11 @@ public sealed class RioTxtScriptFormat : IScriptFormat
         $"{path}#{message.Index.ToString(CultureInfo.InvariantCulture)}";
 
     /// <summary>
-    /// A translation as the game reads it: typographic punctuation in ASCII, rows joined with <c>_r</c>. Characters
-    /// the game can't take make <c>repack</c> stop, naming the line.
+    /// A translation as the game reads it, one line per message: typographic punctuation in ASCII, rows joined with
+    /// <c>_r</c>. There is more than one message when <c>repack</c> split a long translation. Characters the game
+    /// can't take make <c>repack</c> stop, naming the line.
     /// </summary>
-    internal static string ToGameText(string translation, string id)
+    internal static IReadOnlyList<string> ToGameText(string translation, string id)
     {
         string text = ReplaceTypography(translation.Replace("\r", "", StringComparison.Ordinal)).Trim();
         foreach ((char character, string reason) in Forbidden)
@@ -181,12 +202,29 @@ public sealed class RioTxtScriptFormat : IScriptFormat
             }
         }
 
-        if (text.StartsWith(';') || text.StartsWith('【'))
+        var messages = new List<string>();
+        foreach (string part in text.Split(IScriptFormat.MessageBreak))
         {
-            throw new VntException($"The translation of {id} starts with '{text[0]}', which the game would misread.");
+            string message = string.Join(LineBreak, part.Trim().Split('\n').Select(row => row.Trim()));
+            if (message.StartsWith(';') || message.StartsWith('【'))
+            {
+                throw new VntException($"The translation of {id} starts a line with '{message[0]}', which the game would misread.");
+            }
+
+            if (message.Length > 0)
+            {
+                messages.Add(message);
+            }
         }
 
-        return string.Join(LineBreak, text.Split('\n').Select(row => row.Trim()));
+        return messages;
+    }
+
+    /// <summary>The line break after a line, as the file writes it; CRLF for the last line of a file without one.</summary>
+    private static string LineBreakAfter(byte[] data, RioLine line)
+    {
+        int end = line.Start + line.Length;
+        return line.End > end ? RioText.LenientShiftJis.GetString(data, end, line.End - end) : "\r\n";
     }
 
     /// <summary>
@@ -211,16 +249,17 @@ public sealed class RioTxtScriptFormat : IScriptFormat
         }
     }
 
-    private static byte[] RenameSpeaker(string line, string english, string name)
+    /// <summary>The speaker line with the English name between the brackets; anything after them is kept.</summary>
+    private static string RenameSpeaker(string line, string english, string name)
     {
-        if (CheckName(english) is { Count: > 0 } problems)
+        if (NameProblems(english) is { Count: > 0 } problems)
         {
             throw new VntException($"The speaker name '{english}' (for {name}) can't be used: {string.Join("; ", problems)}.");
         }
 
         int open = line.IndexOf('【', StringComparison.Ordinal);
         int close = line.IndexOf('】', open + 1);
-        return RioText.ShiftJis.GetBytes(string.Concat(line.AsSpan(0, open + 1), english, line.AsSpan(close)));
+        return string.Concat(line.AsSpan(0, open + 1), english, line.AsSpan(close));
     }
 
     private static bool CanEncode(char c)

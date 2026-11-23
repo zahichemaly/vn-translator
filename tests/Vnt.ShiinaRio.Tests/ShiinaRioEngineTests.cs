@@ -142,6 +142,17 @@ public sealed class ShiinaRioEngineTests
     }
 
     [TestMethod]
+    public async Task SuggestWrap_Is48ColumnsAnd3Rows_WithoutShrinking()
+    {
+        Vnt.Core.Text.WrapSettings? wrap = await Engine().SuggestWrapAsync("game", "project", null, CancellationToken.None);
+
+        Assert.AreEqual(Vnt.Core.Text.WrapMode.Fixed, wrap!.Mode);
+        Assert.AreEqual(48, wrap.Width);
+        Assert.AreEqual(3, wrap.MaxLines);
+        Assert.AreEqual(100, wrap.MinScale);
+    }
+
+    [TestMethod]
     public void CheckGameFolder_NamesTheRegisteredInstall_WhenItIsElsewhere()
     {
         using var temp = new TempDirectory();

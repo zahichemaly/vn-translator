@@ -101,6 +101,27 @@ public sealed class RioTxtScriptFormatTests
     }
 
     [TestMethod]
+    public void Inject_SplitMessages_RepeatTheSpeakerLine()
+    {
+        byte[] data = Bytes("$VOICE,v\\A.ogv,0\r\n【ルナ】,1\r\n「長い台詞」\r\n\r\n短い\r\n");
+        var translations = new Dictionary<string, string>
+        {
+            ["A.TXT#0"] = "Row one\nrow two\nrow three\frow four",
+            ["A.TXT#1"] = "First part.\fSecond part.",
+        };
+        var names = new Dictionary<string, string> { ["ルナ"] = "Luna" };
+
+        byte[] result = _format.Inject("A.TXT", data, new PatchContent(translations, names), Profile);
+
+        Assert.AreEqual(
+            "$VOICE,v\\A.ogv,0\r\n【Luna】,1\r\nRow one_rrow two_rrow three\r\n\r\n【Luna】,1\r\nrow four\r\n\r\n" +
+            "First part.\r\n\r\nSecond part.\r\n",
+            RioText.ShiftJis.GetString(result));
+        Assert.IsTrue(_format.CanSplitMessages);
+        Assert.AreEqual("\"It's...\" -- 'ok'", _format.PrepareTranslation("“It’s…” — ‘ok’"));
+    }
+
+    [TestMethod]
     public void Inject_KeepsUntouchedLinesItCantDecode()
     {
         // 0xFA 0x54 (IBM ¬) isn't in .NET's code page 932. The line is read leniently and written back as it was.
@@ -143,9 +164,9 @@ public sealed class RioTxtScriptFormatTests
     [TestMethod]
     public void CheckName_LimitsLengthAndCharacters()
     {
-        Assert.AreEqual(0, RioTxtScriptFormat.CheckName("Thirty-One Byte Name, Really 31").Count);
-        Assert.AreEqual(1, RioTxtScriptFormat.CheckName("A Rather Long English Speaker Name").Count);
-        Assert.AreEqual(1, RioTxtScriptFormat.CheckName("Ren_2").Count);
+        Assert.AreEqual(0, _format.CheckName("Thirty-One Byte Name, Really 31").Count);
+        Assert.AreEqual(1, _format.CheckName("A Rather Long English Speaker Name").Count);
+        Assert.AreEqual(1, _format.CheckName("Ren_2").Count);
     }
 
     [TestMethod]
