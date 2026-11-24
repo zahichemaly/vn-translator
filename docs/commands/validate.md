@@ -19,6 +19,28 @@ there are any.
 
 - **Placeholders that don't match the Japanese:** a `{placeholder}` is missing, added or changed.
 - **Text the game would misread,** such as characters it treats as formatting.
+- **Speaker names the game can't show,** in `names.json`, for example names too long for the game.
+
+## Shiina Rio games
+
+These games can't show some characters, so `validate` reports each one as an error, and `repack` refuses the line:
+
+| Characters | Why |
+|---|---|
+| `{` `}` | The game crashes |
+| `$` | The game reads it as a code and loses the rest of the line |
+| `_` | It starts the game's codes |
+| The vertical bar | It isn't drawn correctly |
+| `\` | It's drawn as `¥` |
+| `*` `+` `@` `~` `[` `]` | The game leaves them out |
+| `é` and other letters outside Shift-JIS | The game reads only Shift-JIS |
+
+- **Line starts:** a line can't start with `;` (a comment) or `【` (a speaker name).
+- **Converted for you:** curly quotes, `…` and `—` become `"`, `'`, `...` and `--`. In the game's font they would be
+  drawn twice as wide as the letters around them.
+- **Speaker names** must be 31 bytes at most (31 plain letters, or 15 Japanese ones): longer ones crash the game.
+- **Long lines** aren't warnings: `repack` splits them into more messages (see
+  [Word wrap](../word-wrap.md#shiina-rio-games)), and `validate` counts them.
 
 ## Warnings
 
@@ -39,6 +61,12 @@ warning: scenario/ch02.ks#label40.3: needs 4 lines even drawn at 80%, but the me
 Checked 1,200 translated lines: 1 error, 1 warning.
 Not translated yet: 49,304 lines and 30 speaker names.
 5 lines too long for the message window at the normal size will be drawn smaller to fit.
+```
+
+For a game whose long lines are split into more messages, the last line reads instead:
+
+```
+1 line too long for the message window will be split into several messages, one click each.
 ```
 
 Each problem names the line by its `id`, so you can search for it in the translation files.

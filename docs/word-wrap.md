@@ -14,8 +14,8 @@ that fit the game's message window when it builds the patch, so you never have t
 - **Keeps your own line breaks.**
 - **Ignores placeholders:** they take no space and a row never breaks inside one.
 - **Wraps dialogue only,** by default. Choices and names are short and left as they are.
-- **Fits long lines:** when a line needs more rows than the window shows, it's drawn smaller so it fits (see
-  below).
+- **Fits long lines:** when a line needs more rows than the window shows, it's drawn smaller so it fits, or, in
+  Shiina Rio games, split into more messages (see below).
 
 ## Set up for you
 
@@ -62,6 +62,34 @@ Some games draw extra rows over the window's buttons instead of starting a new p
 
 Shrinking needs a font the game draws at any size. Games that use fixed-size pre-rendered fonts don't shrink
 lines, and vnt sets that up for you.
+
+## Shiina Rio games
+
+vnt breaks these games' rows itself, counted in columns, and `vnt init` sets up their word wrap from the game's
+window size:
+
+```
+Word wrap: 48 columns, up to 3 lines (detected from the game; check it with 'vnt repack --wrap-test').
+```
+
+| Window | Rows | Why |
+|---|---|---|
+| 800×600 | 48 columns, 3 rows | A fixed-width font. The game breaks rows after 57 columns, even inside words; a fourth row pushes the first out |
+| 1280 wide | 52 columns, 4 rows | A proportional font. The game breaks rows between words, after about 56 characters; a fifth row runs into the buttons |
+
+- **Columns:** a letter, digit or space is one column; a Japanese character takes two.
+- **Under the game's own width:** vnt's rows end before the game would break them, so the game never breaks them
+  again.
+- **Long lines become more messages:** these games can't draw text smaller. A translation that needs more rows
+  than the window shows is split into more messages, one click each, with the speaker's name shown again. That
+  also keeps every message short enough: in 1280-wide games, a message far longer than the window crashes the
+  game. `repack` and `validate` count them:
+
+  ```
+  1 line too long for the message window is split into several messages, one click each.
+  ```
+
+- **Punctuation:** curly quotes, `…` and `—` are written as `"`, `'`, `...` and `--`, and measured that way.
 
 ## The settings
 

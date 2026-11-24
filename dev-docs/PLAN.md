@@ -94,6 +94,52 @@ other engines can be added later without changing the core.
   - **Tested** offline against the APIs' documented answers; not yet run against the live services.
   - **Next:** a live `--check` with each provider, then the real-game trial (7.6): the first scenario translated
     and read in the game.
+- **Phase 8 (Shiina Rio engine): part 1 and native decryption done** (2026-11-24), planned in [PHASE-8-SHIINA-RIO.md](PHASE-8-SHIINA-RIO.md), from
+  probes of a fifth test game ([TEST-GAME5.md](TEST-GAME5.md)).
+  - **Archives:** WARC. Every index reads with the engine's built-in key; entry contents need per-game keys,
+    which vnt finds in the game's executable (8.6). GARbro through `--from-folder` is the fallback.
+  - **Part 1, the story:** Shift-JIS `.TXT` scripts, 32,709 messages in 88 files.
+  - **Part 2, the choices:** strings in the compiled `SRC_MAIN.SCN`.
+  - **The patch:** a rebuilt copy of the script archive with the translated scripts stored unencrypted, which
+    `install` moves into the game folder after renaming the original to `BR_T.WAR.BAK`.
+  - **Checks in the game (8.0, 2026-11-24):**
+    - **The patch works:** a rebuilt `BR_T.WAR` with an unencrypted script loads, raw or zlib.
+    - **Layout:** rows of 48 columns broken with `_r`, at most 3 rows per message.
+    - **Limits:** speaker names up to 31 bytes; no `{ } $ | _ \ * + @ ~` in translations.
+    - **Where the game looks:** it reads the install named in the registry, not its own folder.
+  - **8.1, reading (done 2026-11-24):** the new `Vnt.ShiinaRio` project. `vnt init` recognizes the game, and
+    `vnt inspect` reads all ten WARC indexes and reports the scripts, the encrypted files and the folder the
+    registry names.
+  - **8.2, scripts (done 2026-11-24):** the `.TXT` format. `vnt unpack --from-folder` checks the extracted
+    scripts against the archive index and finds 32,709 messages in 80 scripts, with 145 speaker names; every
+    script round-trips byte for byte.
+  - **8.3, patches (done 2026-11-24):**
+    - **`repack`** builds `BR_T.WAR` from the original with the translated scripts swapped in, stored
+      unencrypted.
+    - **`install`** renames the original to `BR_T.WAR.BAK` (keeping one already there), moves the patch in, and
+      refuses a folder the game doesn't read.
+    - **`uninstall`** puts the original back.
+  - **8.4, in the game (done 2026-11-24): part 1 is complete.** A patch built and installed by `vnt.exe` showed 24
+    translated opening lines and 3 speaker names in the game, wrapped between words. A long line came as two
+    messages.
+    - **Word wrap:** 48 columns and 3 rows for Shiina Rio.
+    - **Long lines:** split into more messages, with the speaker repeated.
+    - **`validate`:** checks speaker names.
+    - **Docs:** the user docs cover the engine.
+  - **8.6, native decryption (done 2026-11-24, ahead of 8.5 by choice):**
+    - **The keys:** taken from `BR.EXE` on disk. Its loader's XOR is undone by a majority vote over `.data`;
+      the image, the region PNG and the helper numbers follow the key string there, and test decryptions pick
+      their exact bounds.
+    - **`unpack`** reads all 88 scripts without GARbro, identical to its copies; `inspect` says where the keys
+      were found.
+    - **A second game (v2.50, [TEST-GAME6.md](TEST-GAME6.md)):** unpacks and patches end to end, checked in the
+      game.
+      - **Its keys:** from its exe.
+      - **Its 2.50 steps and decode table:** from a list of known games built into vnt, imported from GARbro's
+        database (`THIRD-PARTY-NOTICES.md`).
+      - **Its patch:** replaces two archives, the first that does; vnt builds one patch per archive.
+      - **Its layout:** 52 columns × 4 rows.
+  - **Next:** 8.5, the choices in `SRC_MAIN.SCN`.
 - **Also open:** phase 3's remaining UI text (`.tjs`).
 
 ## Decisions
@@ -202,7 +248,7 @@ Every command starts by printing which project it is working on, so it's always 
 | `vnt status` | Translation progress per file (translated, reviewed, machine), totals and names |
 | `vnt validate` | Errors: placeholders that don't match, text the game would misread. Warnings: rows that don't fit the window, unused glossary terms. Exits with 1 on errors |
 | `vnt repack` | Puts translations into the scripts and builds `build/patchN.xp3` |
-| `vnt install` / `vnt uninstall` | Copies the patch (and `version.dll` if needed) into the game folder with a backup, or removes it |
+| `vnt install` / `vnt uninstall` | Copies the patch (and `version.dll` if needed) into the game folder with a backup, or removes it. Shiina Rio: renames the game's archive to `NAME.BAK` and moves the patch in; `uninstall` renames it back |
 
 ## Architecture
 
@@ -214,7 +260,7 @@ vn-translator/
   global.json                    pins the .NET 10 SDK and the MSTest version
   Directory.Build.props          shared settings (net10.0, nullable, warnings as errors, output to artifacts/)
   docs/                          the user documentation, published with GitHub Pages
-  dev-docs/                      PLAN.md, JOURNEY.md, PHASE-7-AI-TRANSLATION.md, TEST-GAME1.md … TEST-GAME3.md
+  dev-docs/                      PLAN.md, JOURNEY.md, PHASE-7-AI-TRANSLATION.md, PHASE-8-SHIINA-RIO.md, TEST-GAMEn.md
   src/
     Vnt.Core/                    knows nothing about KiriKiri
       Models/                    TextUnit, TextKind, TranslationStatus
@@ -233,6 +279,7 @@ vn-translator/
       Psb/                       PsbReader, PsbWriter, PsbValue, PsbNameTree, PsbDocument (MDF)
       Scn/                       ScnScriptFormat, ScnText (placeholders)
       Profiles/                  default.json (embedded in the exe)
+    Vnt.ShiinaRio/               phase 8: RIO.INI, WARC archives, inspect; .TXT scripts next (PHASE-8-SHIINA-RIO.md)
     Vnt.Translation/             phase 7; knows nothing about game engines or the console
       Providers.cs               ITranslationProvider, the provider registry
       ApiKeyStore.cs             API keys, DPAPI-encrypted in %LOCALAPPDATA%\vnt\keys.json
@@ -269,7 +316,11 @@ public interface IEngine
     IReadOnlyList<IScriptFormat> ScriptFormats { get; }
     double Detect(string gameDirectory);            // confidence 0..1
     IReadOnlyList<string> FindArchives(string gameDirectory, string? ownPatchFileName);  // load order
-    string ChoosePatchFileName(string gameDirectory);   // e.g. patch2.xp3
+    string ChoosePatchFileName(string gameDirectory);   // e.g. patch2.xp3, or BR_T.WAR for a replacing patch
+    PatchKind Patch { get; }                        // NewArchive (KiriKiri) or ReplacesArchive (Shiina Rio)
+    IReadOnlyDictionary<string, string> AssignPatchArchives(string gameDirectory, IReadOnlyCollection<string> entryPaths);
+                                                    // replacing patches: the archive each file goes into
+    string? CheckGameFolder(string gameDirectory);  // why a patch here wouldn't reach the game, or null
     string GetOverrideKey(string entryPath);        // entries with the same key replace each other
     bool IsReplaceable(string archivePath, string entryPath);  // KiriKiri: data.xp3 root files can't be
     string GetPatchEntryPath(string scriptPath);    // KiriKiri: file name only (patches are read flat)
@@ -279,7 +330,8 @@ public interface IEngine
 public interface IArchiveFormat
 {
     IArchiveReader Open(string archivePath);        // Entries + ExtractAsync(entry, stream)
-    Task BuildAsync(string outputPath, IReadOnlyList<PackFile> files, CancellationToken ct);
+    Task BuildAsync(string outputPath, IReadOnlyList<PackFile> files,
+                    string? originalArchive, string projectDirectory, CancellationToken ct);  // original: replacing patches
 }
 
 public interface IScriptFormat
@@ -579,7 +631,8 @@ Built in phase 7. Only the parts listed under "Prepared now" are built earlier. 
 | 5 | **`.scn` scenarios** *(done)*: PSB reader/writer, compressed wrapper, extraction and reinsertion | Reading then writing every `.scn` gives an identical value tree (byte-for-byte copies aren't practical, see above), and a test line shows up in the game |
 | 6 | **Polish** *(done)*: `status`, `validate`, `names.json`, `glossary.json`, word wrap, merging when unpacking again, docs | Usable for a real translation |
 | 7 | **AI translation:** `Vnt.Translation` with one translator given rich context: golden prompt, VNDB characters and story (`vnt context`), names, glossary. Anthropic, OpenAI and local OpenAI-compatible providers, scene batching, checks, cache, `--estimate`, `--batch` | `vnt translate` fills a test script with a Claude, a GPT and a local model, placeholders survive, a re-run skips finished lines, refusals are reported, and `vnt context` gets both test games' characters right |
-| Later | Per-game decryption and patch encryption ([Unsupported encryption](#unsupported-encryption-later)), our own `version.dll` replacement, CSV/PO export, strings inside `.tjs` files, other engines | |
+| 8 | **Shiina Rio engine** *(part 1 and native decryption done)*: `Vnt.ShiinaRio` with WARC archives and archive-replacing patches. Part 1: `.TXT` story scripts; part 2: choices in `SRC_MAIN.SCN`. See [PHASE-8-SHIINA-RIO.md](PHASE-8-SHIINA-RIO.md) | The fifth test game shows translated lines, names and choices in English, and `vnt uninstall` restores its archives |
+| Later | Per-game decryption and patch encryption ([Unsupported encryption](#unsupported-encryption-later)), our own `version.dll` replacement, CSV/PO export, strings inside `.tjs` files, more engines | |
 
 Phase 5 swaps with phase 3 if `inspect` shows the game only uses `.scn` files.
 
@@ -641,7 +694,9 @@ Documentation only. No code from these projects is linked into ours.
 |---|---|---|---|
 | [KirikiriTools](https://github.com/arcusmaximus/KirikiriTools) | C# / C++ | MIT | Xp3Pack format, descrambler, `version.dll` (used as-is by `install`) |
 | [VNTranslationTools (VNTextPatch)](https://github.com/arcusmaximus/VNTranslationTools) | C# | MIT | `.ks` rules, `.scn` formatting codes, word wrap ideas |
-| [GARbro](https://github.com/morkt/GARbro) | C# | MIT | XP3 reading, encryption schemes |
+| [GARbro](https://github.com/morkt/GARbro) | C# | MIT | XP3 reading, encryption schemes; Shiina Rio's WARC archives. Its game database is the source of vnt's list of known Shiina Rio games (`THIRD-PARTY-NOTICES.md`) |
+| [Niflheim](https://github.com/Yggdrasill-Moe/Niflheim) (`RioShiina`) | C / Python | None stated | Writing WARC archives, the fifth test game's scheme. **Do not copy code.** |
+| [Shiina-Rio-TL-Tools](https://github.com/MishaIac/Shiina-Rio-TL-Tools) | C++ | None stated | How Shiina Rio English patches are delivered, `.TXT` samples. **Do not copy code.** |
 | [scn-tool](https://github.com/storycraft/scn-tool) | Rust | MIT | `.scn` scenario layout |
 | [emote-psb-rs](https://github.com/storycraft/emote-psb-rs) | Rust | MIT | PSB / MDF format |
 | [xp3-rs](https://github.com/storycraft/xp3-rs) | Rust | Apache-2.0 | XP3 format |

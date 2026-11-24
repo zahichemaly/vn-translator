@@ -76,7 +76,7 @@ public sealed class Xp3PatchKeyTests
         string source = temp.WriteFile("build/a.scn", "");
         File.WriteAllBytes(source, patched);
         string patch = temp.Combine("build", "patch.xp3");
-        ArchiveBuildResult built = await _engine.Archive!.BuildAsync(patch, [new PackFile("a.scn", source)], project, CancellationToken.None);
+        ArchiveBuildResult built = await _engine.Archive!.BuildAsync(patch, [new PackFile("a.scn", source)], null, project, CancellationToken.None);
 
         StringAssert.Contains(built.Encryption, "image/big.bin");
         using Xp3Reader reader = Xp3Reader.Open(patch);

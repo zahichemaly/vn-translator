@@ -23,18 +23,56 @@ internal sealed class FakeEngine : IEngine
 
     public IArchiveFormat? Archive { get; } = new FakeArchiveFormat();
 
-    public IReadOnlyList<IScriptFormat> ScriptFormats { get; } = [new FakeScriptFormat()];
+    /// <summary>The engine's one script format, so tests can change how it behaves.</summary>
+    public FakeScriptFormat Format { get; } = new();
+
+    public IReadOnlyList<IScriptFormat> ScriptFormats => [Format];
 
     public double Detect(string gameDirectory) => File.Exists(Path.Combine(gameDirectory, MarkerFile)) ? 1 : 0;
 
+    /// <summary>
+    /// When set, the patch replaces data.fakearc, like Shiina Rio's: it's built from the original, installed after
+    /// renaming the original to data.fakearc.BAK, and the .BAK is read instead while it's there.
+    /// </summary>
+    public bool ReplacesArchive { get; init; }
+
+    public PatchKind Patch => ReplacesArchive ? PatchKind.ReplacesArchive : PatchKind.NewArchive;
+
+    /// <summary>What CheckGameFolder returns.</summary>
+    public string? GameFolderProblem { get; set; }
+
+    public string? CheckGameFolder(string gameDirectory) => GameFolderProblem;
+
     public IReadOnlyList<string> FindArchives(string gameDirectory, string? ownPatchFileName) =>
         Directory.EnumerateFiles(gameDirectory, "*" + Extension)
-            .Where(p => !string.Equals(Path.GetFileName(p), ownPatchFileName, StringComparison.OrdinalIgnoreCase))
+            .Where(p => Path.GetExtension(p) == Extension)
+            .Where(p => ReplacesArchive || !string.Equals(Path.GetFileName(p), ownPatchFileName, StringComparison.OrdinalIgnoreCase))
             .OrderBy(p => PatchNumber(Path.GetFileNameWithoutExtension(p)))
+            .Select(p => ReplacesArchive && File.Exists(p + ".BAK") ? p + ".BAK" : p)
             .ToList();
+
+    /// <summary>For a patch that replaces archives: each file goes into the last archive holding it, as Shiina Rio's do.</summary>
+    public IReadOnlyDictionary<string, string> AssignPatchArchives(string gameDirectory, IReadOnlyCollection<string> entryPaths)
+    {
+        var holders = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (string path in FindArchives(gameDirectory, null))
+        {
+            foreach (string entry in FakeGame.ReadArchive(path).Keys)
+            {
+                holders[GetOverrideKey(entry)] = Path.GetFileName(path).Replace(".BAK", "", StringComparison.Ordinal);
+            }
+        }
+
+        return entryPaths.ToDictionary(p => p, p => holders[GetOverrideKey(p)], StringComparer.OrdinalIgnoreCase);
+    }
 
     public string ChoosePatchFileName(string gameDirectory)
     {
+        if (ReplacesArchive)
+        {
+            return "data" + Extension;
+        }
+
         int highest = Directory.EnumerateFiles(gameDirectory, "*" + Extension)
             .Select(p => PatchNumber(Path.GetFileNameWithoutExtension(p)))
             .DefaultIfEmpty(0)
@@ -111,12 +149,24 @@ internal sealed class FakeArchiveFormat : IArchiveFormat
     /// <summary>A file in the project's folder named <see cref="KeyFile"/> stands in for a learned patch key.</summary>
     public const string KeyFile = "fake-patch.key";
 
+    /// <summary>With an original, the patch is a copy of it with the files swapped in.</summary>
     public Task<ArchiveBuildResult> BuildAsync(
-        string outputPath, IReadOnlyList<PackFile> files, string projectDirectory, CancellationToken cancellationToken)
+        string outputPath, IReadOnlyList<PackFile> files, string? originalArchive, string projectDirectory, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
         File.Delete(outputPath);
         using ZipArchive zip = ZipFile.Open(outputPath, ZipArchiveMode.Create);
+        if (originalArchive is not null)
+        {
+            using ZipArchive original = ZipFile.OpenRead(originalArchive);
+            foreach (ZipArchiveEntry entry in original.Entries.Where(e => files.All(f => f.EntryPath != e.FullName)))
+            {
+                using Stream source = entry.Open();
+                using Stream target = zip.CreateEntry(entry.FullName).Open();
+                source.CopyTo(target);
+            }
+        }
+
         foreach (PackFile file in files)
         {
             zip.CreateEntryFromFile(file.SourcePath, file.EntryPath);
@@ -158,6 +208,12 @@ internal sealed class FakeScriptFormat : IScriptFormat
 {
     public string Id => "fakescript";
 
+    /// <summary>When set, a translation too long for the window is split into messages, written " || " apart.</summary>
+    public bool CanSplitMessages { get; set; }
+
+    /// <summary>A name with '#' would start a comment.</summary>
+    public IReadOnlyList<string> CheckName(string name) => name.Contains('#') ? ["'#' would start a comment"] : [];
+
     public bool CanHandle(string path) => path.EndsWith(".fakescript", StringComparison.OrdinalIgnoreCase);
 
     public IReadOnlyList<TextUnit> Extract(string path, byte[] data, GameProfile profile) =>
@@ -174,7 +230,9 @@ internal sealed class FakeScriptFormat : IScriptFormat
             if (translated || speaker != unit.Speaker)
             {
                 string lineEnd = lines[index].EndsWith('\r') ? "\r" : "";
-                string text = translated ? translation!.Replace("\n", " / ", StringComparison.Ordinal) : unit.Source;
+                string text = translated
+                    ? translation!.Replace("\n", " / ", StringComparison.Ordinal).Replace("\f", " || ", StringComparison.Ordinal)
+                    : unit.Source;
                 lines[index] = (speaker is not null ? $"{speaker}: " : "") + text + lineEnd;
             }
         }

@@ -14,7 +14,7 @@ vnt unpack [--from-folder <dir>] [--all]
 
 | Option | Meaning |
 |---|---|
-| `--from-folder <dir>` | Use files extracted by another tool instead of reading the game's archives. Needed for encrypted games |
+| `--from-folder <dir>` | Use files extracted by another tool instead of reading the game's archives. Needed for encrypted KiriKiri games |
 | `--all` | Extract every file from the archives, not just scripts |
 
 ## What it does
@@ -28,6 +28,10 @@ vnt unpack [--from-folder <dir>] [--all]
 
 If anything goes wrong along the way, the project keeps its previous text: the new copy only replaces the old
 one when everything worked.
+
+**Shiina Rio games** encrypt their scripts with keys kept in the game's program. vnt finds them there and
+decrypts the scripts itself; if it can't, it says to use `--from-folder` (see
+[Encrypted games](../encrypted-games.md#shiina-rio-games)).
 
 ## Example
 
@@ -60,6 +64,8 @@ vnt unpack --from-folder "D:\Extracted\SomeVN"
   is used, with a warning.
 - **Encrypted games:** vnt compares the extracted files with the game's archives and, if it can, learns how to
   encrypt the patch so the game accepts it. It tells you whether that worked.
+- **Shiina Rio games,** when vnt can't find their keys: vnt checks each extracted script against the archive's
+  list of files, by name and size, and warns about any that don't match. The patch needs nothing else from them.
 - **Word wrap:** if `init` couldn't detect it, it's detected now from the extracted files.
 
 The full procedure: [Encrypted games](../encrypted-games.md).

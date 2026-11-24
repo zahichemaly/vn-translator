@@ -10,7 +10,10 @@ namespace Vnt.Core.Pipeline;
 /// <param name="WrapTestScript">The script for the wrap test; by default the first story script (one with speakers).</param>
 public sealed record RepackOptions(bool WrapTest = false, string? WrapTestScript = null);
 
-/// <param name="PatchPath">The built patch archive in the project's <c>build/</c> folder.</param>
+/// <param name="PatchPaths">
+/// The built patch archives in the project's <c>build/</c> folder: one, or for engines whose patch replaces
+/// archives, one per game archive it replaces.
+/// </param>
 /// <param name="ScriptCount">Scripts put into the patch.</param>
 /// <param name="LineCount">Translated lines in those scripts.</param>
 /// <param name="NameCount">Translated speaker names applied.</param>
@@ -18,9 +21,14 @@ public sealed record RepackOptions(bool WrapTest = false, string? WrapTestScript
 /// <param name="Encryption">How the patch was encrypted to match the game, or null when it wasn't.</param>
 /// <param name="ShrunkLines">Lines drawn smaller to fit the message window.</param>
 /// <param name="SmallestScale">The smallest size used for those lines, in percent.</param>
+/// <param name="SplitLines">Lines too long for the message window, split into several messages.</param>
 public sealed record RepackResult(
-    string PatchPath, int ScriptCount, int LineCount, int NameCount, WrapTestInfo? WrapTest = null, string? Encryption = null,
-    int ShrunkLines = 0, int SmallestScale = 100);
+    IReadOnlyList<string> PatchPaths, int ScriptCount, int LineCount, int NameCount, WrapTestInfo? WrapTest = null,
+    string? Encryption = null, int ShrunkLines = 0, int SmallestScale = 100, int SplitLines = 0)
+{
+    /// <summary>The first built patch archive (the only one, except when a patch replaces several archives).</summary>
+    public string PatchPath => PatchPaths[0];
+}
 
 /// <param name="Script">The script whose first lines were replaced.</param>
 /// <param name="DigitWidth">Width of one ruler digit: pixels in proportional mode, columns otherwise.</param>
@@ -71,17 +79,25 @@ public sealed class Repacker
 
         WrapSettings wrap = project.Config.Wrap ?? new WrapSettings();
         TextFitter? fitter = wrap.Mode == WrapMode.Off ? null : new TextFitter(wrap, project.Root, engine.LoadFont);
-        int shrunk = 0, smallestScale = 100;
+        int shrunk = 0, smallestScale = 100, split = 0;
 
-        // Wraps a translation to the window, and draws it smaller when it needs more lines than the window shows.
+        // Wraps a translation to the window. When it needs more lines than the window shows, it's drawn smaller, or
+        // split into several messages by formats that can do that.
         string Fit(TextUnit unit, IScriptFormat? format)
         {
+            string translation = format?.PrepareTranslation(unit.Translation) ?? unit.Translation;
             if (fitter is null || !wrap.Applies(unit.Kind))
             {
-                return unit.Translation;
+                return translation;
             }
 
-            TextFit fit = fitter.Fit(unit.Translation, canShrink: CanShrink(fitter, format));
+            TextFit fit = fitter.Fit(translation, canShrink: CanShrink(fitter, format));
+            if (fit.Lines > wrap.MaxLines && format is { CanSplitMessages: true })
+            {
+                split++;
+                return SplitIntoMessages(fit.Text, wrap.MaxLines);
+            }
+
             if (fit.Scale == 100)
             {
                 return fit.Text;
@@ -153,15 +169,16 @@ public sealed class Repacker
             throw new VntException("Nothing to repack: no translations have been imported yet. Run 'vnt import' first.");
         }
 
-        string patchFileName = project.Config.PatchFileName ?? engine.ChoosePatchFileName(project.Config.GameDirectory);
-        if (!SafePaths.IsPlainFileName(patchFileName))
+        bool replaces = engine.Patch == PatchKind.ReplacesArchive;
+        string? patchFileName = null;
+        if (!replaces)
         {
-            throw new VntException($"'{patchFileName}' isn't a valid patch file name. Check patchFileName in {project.ConfigPath}.");
-        }
-
-        if (project.Config.PatchFileName is null)
-        {
-            await project.UpdateAsync(c => c with { PatchFileName = patchFileName }, cancellationToken);
+            patchFileName = project.Config.PatchFileName ?? engine.ChoosePatchFileName(project.Config.GameDirectory);
+            RequirePatchFileName(project, patchFileName);
+            if (project.Config.PatchFileName is null)
+            {
+                await project.UpdateAsync(c => c with { PatchFileName = patchFileName }, cancellationToken);
+            }
         }
 
         string filesDirectory = Path.Combine(project.BuildDirectory, "files");
@@ -200,10 +217,59 @@ public sealed class Repacker
             lineCount += translations.Count;
         }
 
-        string patchPath = Path.Combine(project.BuildDirectory, patchFileName);
-        ArchiveBuildResult built = await archive.BuildAsync(patchPath, packFiles, project.Root, cancellationToken);
-        return new RepackResult(patchPath, packFiles.Count, lineCount, names.Count, testInfo, built.Encryption, shrunk, smallestScale);
+        if (!replaces)
+        {
+            string patchPath = Path.Combine(project.BuildDirectory, patchFileName!);
+            ArchiveBuildResult built = await archive.BuildAsync(patchPath, packFiles, null, project.Root, cancellationToken);
+            return new RepackResult([patchPath], packFiles.Count, lineCount, names.Count, testInfo, built.Encryption, shrunk, smallestScale, split);
+        }
+
+        // A patch that replaces archives: one per game archive the patched files come from, each built from its original.
+        IReadOnlyDictionary<string, string> owners =
+            engine.AssignPatchArchives(project.Config.GameDirectory, [.. packFiles.Select(f => f.EntryPath)]);
+        List<IGrouping<string, PackFile>> groups = [.. packFiles
+            .GroupBy(f => owners[f.EntryPath], StringComparer.OrdinalIgnoreCase)
+            .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase)];
+        foreach (string stale in project.Config.ReplacedArchives().Where(n => !groups.Any(g => string.Equals(g.Key, n, StringComparison.OrdinalIgnoreCase))))
+        {
+            if (SafePaths.IsPlainFileName(stale))
+            {
+                File.Delete(Path.Combine(project.BuildDirectory, stale)); // An archive this patch no longer replaces.
+            }
+        }
+
+        var patchPaths = new List<string>(groups.Count);
+        string? encryption = null;
+        foreach (IGrouping<string, PackFile> group in groups)
+        {
+            RequirePatchFileName(project, group.Key);
+            string patchPath = Path.Combine(project.BuildDirectory, group.Key);
+            string original = Installer.FindOriginal(project.Config.GameDirectory, group.Key);
+            ArchiveBuildResult built = await archive.BuildAsync(patchPath, [.. group], original, project.Root, cancellationToken);
+            encryption ??= built.Encryption;
+            patchPaths.Add(patchPath);
+        }
+
+        List<string> replaced = [.. groups.Select(g => g.Key)];
+        await project.UpdateAsync(c => c with { PatchFileNames = replaced }, cancellationToken);
+        return new RepackResult(patchPaths, packFiles.Count, lineCount, names.Count, testInfo, encryption, shrunk, smallestScale, split);
     }
+
+    private static void RequirePatchFileName(Project project, string patchFileName)
+    {
+        if (!SafePaths.IsPlainFileName(patchFileName))
+        {
+            throw new VntException($"'{patchFileName}' isn't a valid patch file name. Check patchFileName in {project.ConfigPath}.");
+        }
+    }
+
+    /// <summary>
+    /// Wrapped rows in parts of <paramref name="rowsPerMessage"/>, joined with <see cref="IScriptFormat.MessageBreak"/>.
+    /// </summary>
+    public static string SplitIntoMessages(string wrapped, int rowsPerMessage) =>
+        string.Join(
+            IScriptFormat.MessageBreak,
+            wrapped.Split('\n').Chunk(Math.Max(1, rowsPerMessage)).Select(rows => string.Join('\n', rows)));
 
     /// <summary>
     /// The script whose first lines the wrap test replaces: the one asked for, or else the first story script, one

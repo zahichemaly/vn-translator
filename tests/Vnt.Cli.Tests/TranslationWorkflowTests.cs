@@ -299,4 +299,43 @@ public sealed class TranslationWorkflowTests
         AssertMentions(import.Err, "placeholders don't match the Japanese (missing {%D500})");
         AssertMentions(import.Out, "0 of 4 lines translated");
     }
+
+    [TestMethod]
+    public async Task LongLines_AreSplitIntoMessages_ByFormatsThatCan()
+    {
+        var engine = new FakeEngine();
+        engine.Format.CanSplitMessages = true;
+        (TestCli cli, string game, string project) = await ExportedAsync(engine);
+        using TestCli owned = cli;
+        SetWrap(project, new WrapSettings { Mode = WrapMode.Fixed, Width = 10, MaxLines = 2 });
+        FakeGame.Translate(TranslationFile(project, Ch01), new()
+        {
+            [$"{Ch01}#0001"] = "one two three four five six",
+            [$"{Ch01}#0003"] = "short",
+        });
+
+        CliResult validate = await cli.RunOkAsync("validate");
+        AssertMentions(validate.Out, "0 warnings");
+        AssertMentions(validate.Out, "1 line too long for the message window will be split into several messages");
+
+        await cli.RunOkAsync("import");
+        AssertMentions((await cli.RunOkAsync("repack")).Out, "1 line too long for the message window is split into several messages");
+        await cli.RunOkAsync("install");
+        string chapter = FakeGame.ReadArchive(Path.Combine(game, "patch2.fakearc"))[Ch01];
+        AssertMentions(chapter, "ハル: one two / three four || five six\n");
+        AssertMentions(chapter, "ハル: short\n");
+    }
+
+    [TestMethod]
+    public async Task Validate_ReportsNamesTheFormatCantShow()
+    {
+        (TestCli cli, _, string project) = await ExportedAsync();
+        using TestCli owned = cli;
+        TranslateName(project, "ハル", "Haru #1");
+
+        CliResult validate = await cli.RunAsync("validate");
+
+        Assert.AreEqual(1, validate.Code);
+        AssertMentions(validate.Out + validate.Err, "the name 'Haru #1': '#' would start a comment");
+    }
 }

@@ -1,0 +1,317 @@
+# Fifth test game
+
+The first game on the Shiina Rio engine (椎名里緒), which vnt doesn't support yet. Findings come from probes of
+the game files on 2026-11-23; the game folder wasn't modified. They are the basis of the plan in
+[PHASE-8-SHIINA-RIO.md](PHASE-8-SHIINA-RIO.md).
+
+| | |
+|---|---|
+| Title | BLOODY†RONDO (3rdEye, 2011), updated to 1.01b |
+| Location | `games/vn-game5` in this repo (git ignores it; game files are never committed) |
+| Engine | Shiina Rio v2.48 (`BR.EXE`; `RIO.INI` starts with `[椎名里緒 v2.48]`) |
+| Archives | WARC 1.7 (`*.WAR`) |
+| Script system | Shift-JIS text scripts (`.TXT`) for the story, compiled `.SCN` files for the system |
+| Main difference from the KiriKiri games | Everything: archives, encryption, scripts and how the game finds its files |
+
+## Files in the game folder
+
+| File | Size | Contents (from the archive index) |
+|---|---|---|
+| `BR.EXE` | 0.7 MB | Game executable; its code and data are encrypted on disk (see [Encryption](#encryption)) |
+| `RIO.INI` | | Engine settings: `Scn=start.scn`, `Arc=BR_S.WAR`, 800×600 window |
+| `BR_S.WAR` | 0.1 MB | 6 compiled system scripts (`START.SCN`, `SRC_MAIN.SCN`, `TOPMENU.SCN`, …) |
+| `BR_T.WAR` | 1.2 MB | **The story:** 88 `.TXT` scripts and 4 `.BIN` tables |
+| `BR_D.WAR` | 34 MB | 75 rows: sounds and images |
+| `BR_U1.WAR` | 43 MB | The 1.01 update: 120 rows of images and sounds |
+| `BR_M.WAR`, `BR_G.WAR`, `BR_E1.WAR`, `BR_E2.WAR` | 0.3–0.9 GB | Music (`.ogv`) and images (`.s25`) |
+| `BR_V1.WAR`, `BR_V2.WAR` | 0.7 GB each | Voices: 13,577 `.ogv` files |
+| `BR_OP.mpg` | 149 MB | Opening movie |
+| `BACKUP/` | | `BR.EXE.bak`, `BR.OLD` and an older `BR_T.WAR` (see [The folder's state](#the-folders-state)) |
+| `BLOODY_RONDO_UPDATE_101*.exe`, NoDVD patch | | Official updaters and a NoDVD patch |
+| `savedata/` | | Save files |
+
+## WARC archives
+
+- **Header:** `WARC 1.7`, then the index offset XOR `0xF182AD82`.
+- **Index:** at the end of the file. It is encrypted only with the engine's built-in key string, which depends on
+  the WARC version but not on the game, so **vnt can read every index without per-game keys.** Every archive of
+  this game reads this way.
+  - **Decrypting:** the key-string cipher over the first 1 KB (seeded by the engine's fixed index size,
+    `0x38 × 16384` bytes here), then XOR with the index offset and with the inverted version byte.
+  - **Contents:** 8 header bytes, then a zlib stream of rows: name (32 bytes, Shift-JIS), offset, stored size,
+    unpacked size, file time, flags.
+- **Leftover rows:** `BR_T.WAR` has 103 rows for 92 files. The other 11 rows repeat a file's name with its first
+  byte changed (`ﾉRH001C.TXT`) and look like deleted entries. GARbro skips names that start with a byte of 0x80 or
+  more, and repeated names.
+- **Entries:** 8 bytes (compression tag XOR the unpacked size, then the unpacked size), then the data.
+  - **Compression:** every compressed `.TXT` is YPK (zlib), with its data XORed with `KMKM` (byte 3 of the tag
+    says so). `MOVTBL.BIN` is YH1 (Huffman). GARbro also knows YLZ (LZ), used by other games.
+  - **Flags:** `0x80000000` means the contents are encrypted. The low bits are 3 on every YPK entry and 2 on raw
+    and YH1 entries. `BR_T.WAR` has 92 rows `0x80000003`, 3 rows `0x80000002` and 8 rows `0x00000002`: **some
+    entries are stored unencrypted**, so the engine reads unencrypted entries.
+  - **Position-independent:** an entry's encryption depends on its bytes and length, not its offset, so entries
+    can be copied byte for byte into a rebuilt archive.
+
+## Encryption
+
+- **Entry contents** use a per-game scheme. Decrypting needs:
+  - **The engine's key string**, as for the index.
+  - **An image the exe carries:** the engine's mascot picture, as a JPEG. One byte of it, chosen by the entry's
+    length, seeds each entry's key.
+  - **A 48×48 region of another image,** whose CRC goes into the key.
+  - **Five helper numbers per game** for a SHA-1-like step over bytes 52–116 of each entry (scheme versions
+    above 2.35). For this game, Niflheim's notes give three of them; the other two are 0.
+- **Only the first 1 KB** of each entry's stored data is encrypted; the rest is compressed data XORed with `KMKM`.
+- **The images can't be read from `BR.EXE` on disk:** its `.text` and `.data` sections have an entropy of 8.0
+  bits per byte, and a small `.riox` section holds the loader that decrypts them at start.
+- **GARbro** has a scheme for this game in its database (`Bloody Rondo`, version 2480), so it extracts every
+  archive.
+- **Checked with a probe:** a throwaway decryptor, written from GARbro's description and given the images from
+  Niflheim's repository, extracts all 92 files of `BR_T.WAR` with the sizes the index gives. The probe and its
+  inputs stay outside the repo.
+- **Floating point matters:** the cipher draws its starting position with doubles and casts negative values to
+  32-bit integers with wrap-around, as MSVC does. C# on .NET 9 and later saturates such casts instead.
+
+## Scripts
+
+### Story scripts (`.TXT` in `BR_T.WAR`)
+
+- **Form:** Shift-JIS, CRLF, one statement per line. `SRC_MAIN.SCN` lists them as `p\op001.txt` and so on.
+- **Counts** (from the original copy, `BACKUP/BR_T.WAR`):
+
+  | Line kind | Count | Form |
+  |---|---|---|
+  | Message | 33,119 | Any other line; 12,426 narration lines, 20,431 starting with `「` |
+  | Speaker | 20,682 | `【名前】`, on the line before the message; 5 have `,1` after the name |
+  | Command | 57,554 | `$NAME,arg,…` (`$DRAW_EX`, `$VOICE`, `$L_MONT`, `$L_CHR`, `$MUSIC`, …) |
+  | Comment | 7,306 | `;` or `;;` |
+  | Blank | 55,320 | |
+
+- **Messages:** the 33,119 message lines form 32,709 messages, since a run of lines is one message. 80 of the
+  88 scripts have text, and 20,682 messages have a speaker, whose line always comes right before them.
+- **Speakers:** 145 names. `【？？？】` is used 295 times.
+- **Inline code:** only ruby, 462 times: `_t!250,2,2,りさ/里紗` draws `りさ` over `里紗`. 44 messages start
+  with it.
+  - **The two numbers** are the reading's and the base's lengths in characters.
+  - **Four codes break the rule:** two state a reading one character short (`_t!250,5,4,クリーニング/…`,
+    `_t!250,7,3,シルバーバレット/…`), and two have an empty reading (`_t!250,4,1,/ブレード刀`). vnt reads the
+    reading up to the `/`.
+  - **One ruby sits inside another's base:** `_t!250,2,2,モン/_t!250,5,2,デュナミス/異能`.
+- **Extracted copies** for the real-game tests are in `games/vn-game5/data` (88 `.TXT` files). They were decrypted
+  from the original `BR_T.WAR` by the research probe. Each file's zlib checksum confirms its contents, and its
+  size matches the index, so GARbro gives the same bytes.
+- **Message length:** up to 89 characters, median 24.
+- **Messages in a row:** 410 messages follow another message line directly; the rest are separated by blank lines
+  or commands. Whether two such lines are one message or two is still to be checked in the game.
+- **ASCII in messages:** rare (`『Like』`, `.700NE`).
+- **No choices here:** there are no choice commands in the `.TXT` files, and only one `$LABEL`. The route files
+  (`OP001A.TXT`, `OP001B.TXT`, …) are tiny; branching is driven by the `.SCN` system scripts.
+
+### System scripts (`.SCN` in `BR_S.WAR`)
+
+- **Compiled bytecode** with Shift-JIS strings.
+- **`START.SCN` loads the archives** in this order: `br_d`, `br_t`, `br_u1`, `br_m`, `br_g`, `br_e1`, `br_e2`,
+  `br_e3`, `br_v1`, `br_v2`. `br_e3.war` isn't in the folder, so the engine tolerates missing archives.
+- **Choices are in `SRC_MAIN.SCN`:** about 30 short Shift-JIS strings such as `実は彼女なんだ` / `ただの従妹だ`.
+  Translating them means changing strings inside compiled bytecode.
+- **Font:** `ＭＳ ゴシック`, which is monospaced: half-width characters take one column and full-width ones two.
+- **The engine wraps lines itself:** `START.SCN` holds the usual Japanese line-breaking lists (characters that
+  can't start a line, such as `。」』`, and ones that can't end one, such as `「『（`). So it breaks lines by
+  character, and English words will be split unless vnt prevents it.
+- **Text codes** the engine knows (from strings): `_t!` and `_t/`, `_w0`. Only `_t!` appears in the story.
+- **Menus and titles are images** (`.S25`): `TOPMENU.SCN` holds no Japanese text.
+- **Disc check:** `START.SCN` asks for the game disc when it's missing; the folder also holds the official NoDVD patch.
+
+## The folder's state
+
+- **The current `BR_T.WAR` isn't the original.** Dated 2025-03-08, it was rebuilt by another tool, and its
+  `OP001.TXT` has an English test line in place of the 19th line. Decrypted, no other script differs from
+  `BACKUP/BR_T.WAR` (one, `OP010B.TXT`, couldn't be read back from that copy), and `BACKUP/BR_T.WAR` is the copy
+  surveyed above. That it's the untouched 1.01b file is likely but unconfirmed.
+- **What it shows:** some tool rebuilt this archive with full entry encryption: flags kept, every small file
+  recompressed (stored sizes grew past the unpacked ones), every entry re-encrypted. Whether the game showed the
+  English line isn't recorded.
+- **Restored** (2026-11-24): the user put the original back; the game folder's `BR_T.WAR` is now identical to
+  `BACKUP/BR_T.WAR`.
+
+## Where the game reads its files
+
+- **The registry, not the exe's folder:** `RIO.INI`'s `Reg=software\3rdEye\BLOODY RONDO` names a key under
+  `HKEY_CURRENT_USER` with `InstPath`, `DataPath` and `InstMode` (four zero bytes here), written by the installer.
+- **Seen on 2026-11-24:**
+  - **The setup:** `BR.EXE` was started from `games/vn-game5`, but the key points at another install of the game,
+    on `D:`.
+  - **Saves:** the game wrote its system save into `D:`'s `savedata`, not the repo's.
+  - **Archives:** it showed the original first line, not the check archive installed in `games/vn-game5`, so it
+    most likely read `D:`'s `BR_T.WAR` too.
+- **What it means for vnt:** a copied or moved game keeps reading the registered install. `init`, `inspect` and
+  `install` have to read this key and use, or at least warn about, the folder it names.
+- **Confirmed:** copied into the `D:` install, the same check archive showed. The game reads its archives from
+  `InstPath`.
+
+## Unencrypted entries work
+
+- **What ran:** `OP001.TXT` stored raw and unencrypted (flags `0x00000002`, no compression tag) in an otherwise
+  unchanged `BR_T.WAR`, with a new index encrypted by the built-in key.
+- **Result** (2026-11-24): the game showed the changed script. Patches don't need the per-game keys.
+
+## In-game checks, round 1 (2026-11-24)
+
+From screenshots of the check messages (`rio_check_lines.py`). The game ran at 800×600, scaled up in the window.
+
+- **Row width: 48 columns.** The engine breaks rows by itself after 48 half-width or 24 full-width characters,
+  splitting words (`win` / `dow`). A full-width character is exactly twice as wide as a half-width one.
+- **The last row isn't broken:** after two rows, the rest of a long message stays on the third row (52 and 59
+  columns were seen), and the window shows no fourth row.
+- **Layout:** each message is centered in the window, horizontally and vertically, as a block. Its rows start
+  at the same x, and the widest row decides where.
+- **Line breaks:**
+  - **`_r` breaks the row.** It's the code vnt will use.
+  - **Two message lines in a row** showed as two rows of one message, and the first (54 columns) wasn't broken
+    at 48.
+  - **`\n`** shows as `¥n`, since this font draws a backslash as a yen sign.
+  - **`_n` disappears** without a break: `_` followed by a letter is read as a code.
+- **Spaces:** kept inside a message, also at the start of a row the engine broke. Spaces at the very start of a
+  message are dropped.
+- **Punctuation:**
+  - **Fine:** `, / ! : ? ' ( ) [ ] # % &`. The straight double quote `"` is drawn as `″`, which is this font's
+    glyph for it.
+  - **Full width:** `“ ” ‘ ’ …` and `―` are drawn full width, with wide gaps around them in English text.
+  - **Unclear:** in the punctuation line, `{braces}` and `*` didn't show, and nothing after `star` did, although
+    the row's width counted it. The screenshot may have been taken before the line finished appearing.
+- **Speaker names:** `【Shinkuro】` showed in the name plate above the window. **The game crashed on a 34-byte
+  name** (`【A Rather Long English Speaker Name】`). The game's own longest name is 18 bytes (`サラリーマン風の男`),
+  so name plates likely have a length limit.
+- **Not reached** because of the crash: the `,1` speaker line and the line-start checks.
+
+## In-game checks, round 2 (2026-11-24)
+
+The same `OP001.TXT` approach, stored with zlib and without encryption (flags `0x00000003`, no `KMKM` mask).
+
+- **Compressed scripts work:** the first check message showed, so vnt may store scripts either way.
+- **Rows broken by vnt with `_r` at 48 columns** show as written: no split words, every row starting at the
+  same x.
+- **A fourth row** is drawn, but the message stays vertically centered, so the first row is pushed above the
+  window and cut off. **Three rows is the limit.**
+- **The game crashed on R4:** two 60-column rows and a third row, joined with `_r`, 176 bytes in all.
+  - **Lengths that worked:** English messages up to 148 bytes, rows up to 54 columns, and one 155-byte message
+    (C7a) that was cut short, maybe by its symbols.
+  - **The game's own lengths:** at most 156 bytes on one line, and 166 bytes in a message of two lines.
+  - **Not yet known:** whether rows wider than about 54 columns or messages longer than the game's own crash it.
+    Either way, rows of 48 columns and at most 3 rows (148 bytes) stay inside what the game itself uses.
+- **Not reached** because of the crash: the symbols, the `,1` line, the names and the line-start checks.
+
+## In-game checks, round 3 (2026-11-24)
+
+- **S1–S6 (`* + = @ ~ -`)** didn't crash. Round 5 showed that `*`, `+`, `@` and `~` are silently dropped.
+- **Braces crash the game:** S7 (`S7 braces: {x} end`) crashed it. This also explains round 1's punctuation line,
+  where everything from `{braces}` on went wrong. Translations must never contain `{` or `}`.
+- **Not reached:** the other symbols, the split line, the names and the line-start checks (round 4).
+
+## In-game checks, round 4 (2026-11-24)
+
+The game reached the last check without crashing.
+
+- **Speaker names of 24 and 31 bytes work;** round 1's 34-byte name crashed. The name is probably copied into a
+  32-byte buffer, so **31 bytes is the limit.**
+- **A hard row limit of 57 columns:** a 60-column row that vnt broke with `_r` was still broken by the engine
+  after 57 columns (`…1234567` / `890`).
+  - **Round 2's crash, explained:** R4's two 60-column rows became five rows in all, and the game crashed.
+    Four rows (R3) didn't crash.
+  - **For vnt:** rows of 48 columns and 3 rows stay well inside both limits.
+- **Symbols:**
+  - **Fine:** `;` `^`, the backquote, `<` and `>`.
+  - **Wrong:** `_` followed by a space (S8), `$` (S9) and `|` (S12) looked wrong.
+- **`$` is a code anywhere:** E2, a line starting with a space and `$`, lost most of its text. Only `s` showed,
+  and `ign` on a second row.
+- **Not reported:**
+  - **E1:** whether the line starting with a space and `;` showed.
+  - **P1 and P2:** whether the split line came as two clicks with the name kept.
+  - **The `,1` line:** whether it looked or sounded different.
+  - **The 31-byte name:** whether it fit in the name plate.
+
+## In-game checks, round 5 (2026-11-24)
+
+S1–S6 again, each symbol alone and between two letters (`S1 asterisk: * and a*b end`).
+
+- **Dropped:** `*`, `+`, `@` and `~` aren't drawn, and the rest of the line is fine (`S1 asterisk:  and ab end`).
+  Round 3's "fine" for these was a misreading.
+- **Fine:** `=` and `-`.
+- **Round 6** tried ways to write the dropped four: doubled, tripled, after a backslash, full width, and after
+  `_`. **None showed them properly,** so translations can't use `*`, `+`, `@` or `~`.
+
+## Installing with `.BAK` (2026-11-24)
+
+The install rule of the plan, tried in the registered install on `D:` with `patch_install.py` and two one-line
+patches.
+
+- **First install:** `BR_T.WAR` was renamed to `BR_T.WAR.BAK` and the patch moved in. The game showed the
+  patch's line: a `.BAK` file next to the archive doesn't disturb it.
+- **Installing again:** with `BR_T.WAR.BAK` already there, it was kept unchanged (same contents and time) and
+  only `BR_T.WAR` was replaced. The game showed the new patch's line.
+- **Uninstall:** renaming `BR_T.WAR.BAK` back gave the original file, byte for byte, with no `.BAK` or temporary
+  file left. The `D:` install is back to its original state.
+- **An underscore hides a whole message:** the first try's test line named `BR_T.WAR.BAK`. The line showed only
+  in the backlog, with an empty dialogue box; without the underscore it showed. `_T` is read as a code even in
+  upper case.
+
+## First patch built by vnt (2026-11-24)
+
+The whole pipeline, with the published `vnt.exe`, on the registered install on `D:`.
+- **Steps:** `unpack --from-folder` (the 88 scripts in `games/vn-game5/data`), then 24 opening lines of `OP001.TXT`
+  translated by hand, and 3 speaker names (`男１`, `男２`, `女１`). Then `config game` pointing at `D:`,
+  `config wrap auto`, `import`, `validate`, `repack` and `install`.
+- **What `vnt` reported:** 48-column fixed word wrap with 3 rows, no errors or warnings, one line split into two
+  messages, 4 scripts patched (the names occur in 3 more), and `BR_T.WAR` renamed to `BR_T.WAR.BAK`.
+- **In the game, all as intended:**
+  - **Wrapping:** English shows wrapped between words.
+  - **Names:** "Man 1", "Man 2" and "Woman 1" are in the name plates.
+  - **The split:** the long narration line comes as three rows, then its last row after one more click.
+
+## The keys inside BR.EXE (2026-11-24)
+
+How the game's own executable gives everything the content cipher needs, so no reference files are needed.
+
+- **Found in the running game first:** a probe read the running `BR.EXE`'s image (`ReadProcessMemory`), and the
+  keys sat together in `.data`: the key string at `+0x16BA4`, then the mascot JPEG at `+0x16FFC` (33,438
+  bytes). The region PNG (992 bytes, 48×48 RGBA) is at `+0x1F29C`, and the five helper numbers (`FBFBF8F6
+  FBE6EDF0 00FBF0FA 0 0`) are 4 bytes after the PNG.
+- **The loader's encryption is weak:**
+  - **How:** `.text` and `.data` are XORed with a key that repeats every 256 bytes (`.data`'s is `.text`'s
+    shifted by 16). `.rdata`, `.rsrc` and `.riox` aren't encrypted.
+  - **Getting the key from the file:** `.data` is mostly zeros before encryption, so the most common encrypted
+    byte at each of the 256 positions is the key. It matched all 256 bytes, for `.text` too.
+  - **Decrypted with it,** `.data` equals the running game's, except for values the game changes as it runs.
+- **Finding the keys in the decrypted `.data`:**
+  - **Markers:** the key string marks the area, then the JPEG starts (`FF D8 FF`), then the PNG.
+  - **The key string differs:** `BR.EXE`'s reads "Crypt Type Yoshikun - Copyright(C) 2000 Y.Yamada/STUDIO よしくん",
+    while the index's key reads "Crypt Type 20011002 - …". vnt's first search for the full index string found
+    nothing; it now looks for "Crypt Type " only.
+  - **The JPEG's length:** its end marker comes 68 bytes before the end of the image the engine uses. Those 68
+    bytes are Shift-JIS text: a notice forbidding use of the picture by anyone but its owners. A zero byte ends
+    it, a second one pads to 4 bytes, and the PNG follows. So the image is the JPEG plus the notice, without
+    its zero.
+  - **The helper numbers:** where they start after the PNG isn't fixed either.
+  - **Settled by decrypting:** each candidate (image length, helper position) is tried on the archive's
+    encrypted entries. Exactly one decrypts all 71 YPK entries of `BR_T.WAR`: 33,438 bytes, and 4 bytes after
+    the PNG.
+  - **Weak per entry:** the image only picks the cipher's first key byte, through one image byte, so a wrong
+    length still decrypts about one entry in ten, and a length one byte short about half. With twelve entries
+    in a unit test, a shorter image passed them all. vnt now tries the notice's end first.
+- **Result:** with keys taken only from `BR.EXE`, all 88 scripts decrypt identical to the extracted copies.
+- **In vnt (8.6, 2026-11-24):**
+  - **`vnt inspect`** shows `Keys  found in BR.EXE`.
+  - **`vnt unpack`** without `--from-folder` gives the same 88 files in about a second.
+  - **The search order:** the smallest executable first (the NoDVD patch, then `UNINST.EXE`, then `BR.EXE`), so
+    the 47 MB update installers are never read.
+
+## Still to check in the game
+
+These decide the design and are milestone 8.0 of the plan:
+
+1. **Unencrypted entries:** does the game read a `.TXT` stored without encryption?
+2. **English text:** how many columns a row holds, whether half-width letters are drawn at half width, whether
+   spaces at the start of a row are kept, and whether the engine has a line-break code.
+3. **Message grouping:** are two message lines in a row one message or two?
+4. **Special characters:** `,`, `/` and `_` in messages; lines starting with `;`, `$` or `【`.
+5. **Names:** whether an English name fits the name box, and what `【名前】,1` means.

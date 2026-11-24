@@ -21,8 +21,9 @@ public sealed record ValidationIssue(IssueSeverity Severity, string Script, stri
 /// <param name="Untranslated">Lines without a translation.</param>
 /// <param name="NamesUntranslated">Speaker names without a translation.</param>
 /// <param name="ShrunkLines">Lines too long for the window at the normal size that repack will draw smaller.</param>
+/// <param name="SplitLines">Lines too long for the window that repack will split into several messages.</param>
 public sealed record ValidationResult(
-    IReadOnlyList<ValidationIssue> Issues, int CheckedLines, int Untranslated, int NamesUntranslated, int ShrunkLines = 0)
+    IReadOnlyList<ValidationIssue> Issues, int CheckedLines, int Untranslated, int NamesUntranslated, int ShrunkLines = 0, int SplitLines = 0)
 {
     public int Errors => Issues.Count(i => i.Severity == IssueSeverity.Error);
 
@@ -54,7 +55,7 @@ public sealed class Validator
         IEngine engine = _engines.Get(project.Config.Engine);
         WrapSettings wrap = project.Config.Wrap ?? new WrapSettings();
         TextFitter? fitter = wrap.Mode == WrapMode.Off ? null : new TextFitter(wrap, project.Root, engine.LoadFont);
-        int shrunk = 0;
+        int shrunk = 0, split = 0;
         GlossaryFile? glossary = await StatusReporter.ReadOptionalAsync(
             Path.Combine(project.Root, GlossaryFile.FileName), VntJson.Context.GlossaryFile, cancellationToken);
         IReadOnlyList<GlossaryTerm> terms = glossary?.Terms.Where(t => t.Source.Length > 0 && t.Translation.Length > 0).ToList() ?? new List<GlossaryTerm>();
@@ -90,8 +91,12 @@ public sealed class Validator
                 if (fitter is not null && wrap.Applies(unit.Kind))
                 {
                     bool canShrink = Repacker.CanShrink(fitter, format);
-                    TextFit fit = fitter.Fit(unit.Translation, canShrink);
-                    if (fit.Lines > wrap.MaxLines)
+                    TextFit fit = fitter.Fit(format?.PrepareTranslation(unit.Translation) ?? unit.Translation, canShrink);
+                    if (fit.Lines > wrap.MaxLines && format is { CanSplitMessages: true })
+                    {
+                        split++;
+                    }
+                    else if (fit.Lines > wrap.MaxLines)
                     {
                         string size = canShrink ? $" even drawn at {fitter.MinScale}%" : "";
                         Add(IssueSeverity.Warning, $"needs {fit.Lines} lines{size}, but the message window shows {wrap.MaxLines}");
@@ -116,7 +121,15 @@ public sealed class Validator
         NamesFile? names = await StatusReporter.ReadOptionalAsync(
             Path.Combine(project.TranslationDirectory, NamesFile.FileName), VntJson.Context.NamesFile, cancellationToken);
         int namesUntranslated = names?.Names.Count(n => n.Lines > 0 && string.IsNullOrEmpty(n.Translation)) ?? 0;
-        return new ValidationResult(issues, checkedLines, untranslated, namesUntranslated, shrunk);
+        foreach (NameEntry name in names?.Names.Where(n => !string.IsNullOrEmpty(n.Translation)) ?? [])
+        {
+            foreach (string problem in engine.ScriptFormats.SelectMany(f => f.CheckName(name.Translation)).Distinct(StringComparer.Ordinal))
+            {
+                issues.Add(new ValidationIssue(IssueSeverity.Error, NamesFile.FileName, name.Source, $"the name '{name.Translation}': {problem}"));
+            }
+        }
+
+        return new ValidationResult(issues, checkedLines, untranslated, namesUntranslated, shrunk, split);
     }
 
     /// <summary>The script's format, taken from the project's own copy of the script.</summary>

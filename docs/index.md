@@ -10,18 +10,25 @@ description: "User documentation for vnt, a command-line tool that translates Ja
 
 `vnt` is a command-line tool for translating Japanese visual novels into English. It extracts a game's text
 into JSON files for translation, then builds the translated text into a patch that the game loads. The game's
-own files are never modified: the patch is a separate file that `vnt install` adds and `vnt uninstall` removes.
+own files are never lost: `vnt install` adds the patch, keeping any game file it replaces, and `vnt uninstall`
+puts everything back.
 
 ## What it supports
 
-- **Engine:** KiriKiri (KiriKiri 2 and KiriKiri Z) games, which use `.xp3` archives.
-- **Story text:** compiled `.scn` scenarios and KAG `.ks` scripts, with speaker names.
-- **Encrypted games:** supported with files extracted by another tool (see [Encrypted games](encrypted-games.md)).
-- **Word wrap:** English lines are broken to fit the game's message window, and lines too long for it are drawn
-  smaller.
+- **Engines:**
+  - **KiriKiri** (KiriKiri 2 and KiriKiri Z) games, which use `.xp3` archives.
+  - **Shiina Rio** games, which use `.WAR` archives.
+- **Story text:**
+  - **KiriKiri:** compiled `.scn` scenarios and KAG `.ks` scripts.
+  - **Shiina Rio:** `.TXT` scripts.
+  - **Both:** speaker names too.
+- **Encrypted games:** KiriKiri games are supported with files extracted by another tool; Shiina Rio games are
+  decrypted with the keys in the game's program (see [Encrypted games](encrypted-games.md)).
+- **Word wrap:** English lines are broken to fit the game's message window. A line too long for it is drawn
+  smaller (KiriKiri) or split into more messages (Shiina Rio).
 - **AI translation:** `vnt translate` fills empty lines with Claude, GPT or a model on your own machine, guided by
   a translation brief you edit and the game's story and characters from VNDB.
-- **Not yet:** menu and UI text in `.tjs` files.
+- **Not yet:** menu and UI text in KiriKiri's `.tjs` files, and the choices in Shiina Rio games.
 
 ## What you need
 

@@ -48,6 +48,11 @@ internal static class ProjectCommands
         Project project = await workspace.CreateProjectAsync(name, engine.Id, gameDirectory, ct);
         await workspace.SetActiveProjectAsync(project.Name, ct);
         context.Out.WriteLine($"Created project '{project.Name}' ({engine.DisplayName}) in {project.Root}");
+        if (engine.CheckGameFolder(gameDirectory) is { } problem)
+        {
+            context.Error.WriteLine($"warning: {problem}");
+        }
+
         await SetUpWrapAsync(engine, project, context, ct);
         context.Out.WriteLine("It's now the active project. Next: vnt unpack");
         return ExitCodes.Success;

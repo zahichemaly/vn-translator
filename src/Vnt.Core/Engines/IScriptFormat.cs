@@ -37,6 +37,25 @@ public interface IScriptFormat
     /// <param name="fontSize">The normal text size in pixels (<see cref="Text.WrapSettings.FontSize"/>), for formats
     /// that set sizes in pixels rather than in percent.</param>
     string? ScaleText(string translation, int percent, double fontSize) => null;
+
+    /// <summary>
+    /// The translation as the game will draw it, before word wrap measures it: for example typographic punctuation a
+    /// format writes as ASCII, which changes the width. <see cref="Inject"/> gets the result.
+    /// </summary>
+    string PrepareTranslation(string translation) => translation;
+
+    /// <summary>
+    /// Whether a translation too long for the message window can be shown as several messages, one click each. If so,
+    /// <c>repack</c> splits the wrapped rows into parts of <see cref="Text.WrapSettings.MaxLines"/> rows and joins them
+    /// with <see cref="MessageBreak"/>, which <see cref="Inject"/> turns into the format's own message boundaries.
+    /// </summary>
+    bool CanSplitMessages => false;
+
+    /// <summary>Separates the messages a long translation is split into (see <see cref="CanSplitMessages"/>).</summary>
+    const char MessageBreak = '\f';
+
+    /// <summary>Problems that would make the game show a translated speaker name wrong, or crash on it.</summary>
+    IReadOnlyList<string> CheckName(string name) => [];
 }
 
 /// <summary>What to put into a script.</summary>

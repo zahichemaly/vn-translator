@@ -34,6 +34,28 @@ Run 'vnt uninstall' to remove it again.
 - **After every `repack`,** run `install` again to put the new patch in.
 - **"No patch has been built yet":** run `vnt repack` first.
 
+### Shiina Rio games
+
+The patch is a copy of the game's archive that holds the scripts (for example `BR_T.WAR`), with the translated
+scripts swapped in. Installing it replaces that archive:
+
+```
+Renamed the game's own BR_T.WAR to BR_T.WAR.BAK, which keeps the original
+Installed BR_T.WAR into D:\Games\SomeVN
+Run 'vnt uninstall' to put the original back. Installing again needs a new 'vnt repack': the patch was moved, not copied.
+```
+
+- **The original stays next to it,** as `BR_T.WAR.BAK`. vnt reads the original from there while the patch is
+  installed.
+- **Installing an updated patch** keeps the `.BAK` as it is and only replaces `BR_T.WAR`:
+  `Kept BR_T.WAR.BAK, the original from an earlier install`.
+- **A patch of several archives** (when the scripts come from more than one) installs each the same way, each
+  with its own `.BAK`. If an updated patch no longer needs one of them, its original is put back.
+- **The patch is moved,** not copied, so run `vnt repack` before installing again.
+- **"The game reads its files from …":** the game uses the folder its registry entry names, not the folder you
+  gave `vnt init`, so a patch installed there wouldn't show. Run `vnt config game "<that folder>"` and install
+  again.
+
 ## vnt uninstall
 
 Removes the patch from the game folder and puts back any game file it replaced.
@@ -51,3 +73,6 @@ Removed patch2.xp3 from D:\Games\SomeVN
 - **Close the game first,** for the same reason as `install`.
 - **"Nothing is installed for this project":** there's nothing to remove.
 - **Already deleted by hand?** It says "The patch was already gone" and forgets it.
+- **Shiina Rio games:** the `.BAK` is renamed back, replacing the patch:
+  `Put the game's own BR_T.WAR back from BR_T.WAR.BAK, replacing the patch`. Without a `.BAK`, the archive is
+  left as it is, with a warning, since it may be the original.

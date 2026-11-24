@@ -19,6 +19,17 @@ public sealed record ProjectConfig : IVersionedFile
     /// <summary>Our patch's file name in the game folder, chosen at the first repack and kept from then on.</summary>
     public string? PatchFileName { get; init; }
 
+    /// <summary>
+    /// For engines whose patch replaces archives: the game archives the last repack built a patch for, one file each
+    /// in <c>build/</c>. Projects built before a patch could replace several archives have only
+    /// <see cref="PatchFileName"/>, which then names the one.
+    /// </summary>
+    public IReadOnlyList<string>? PatchFileNames { get; init; }
+
+    /// <summary>The archives a patch that replaces archives (re)places: <see cref="PatchFileNames"/>, or the one older projects name.</summary>
+    public IReadOnlyList<string> ReplacedArchives() =>
+        PatchFileNames ?? (PatchFileName is { } one ? [one] : []);
+
     /// <summary>What <c>vnt install</c> put into the game folder; null when nothing is installed.</summary>
     public InstallRecord? Installed { get; init; }
 
@@ -39,6 +50,10 @@ public sealed record InstallRecord(DateTimeOffset InstalledAt, IReadOnlyList<Ins
 
 /// <summary>
 /// A file installed into the game folder. <see cref="BackupFileName"/> is set when a game file of the same name
-/// was there first; it is kept in the project's <c>backup/</c> folder and put back by <c>vnt uninstall</c>.
+/// was there first; <c>vnt uninstall</c> puts it back.
 /// </summary>
-public sealed record InstalledFile(string FileName, string? BackupFileName);
+/// <param name="BackupInGameFolder">
+/// The backup is <see cref="BackupFileName"/> (<c>NAME.BAK</c>) in the game folder, as for patches that replace an
+/// archive; otherwise it's in the project's <c>backup/</c> folder.
+/// </param>
+public sealed record InstalledFile(string FileName, string? BackupFileName, bool BackupInGameFolder = false);

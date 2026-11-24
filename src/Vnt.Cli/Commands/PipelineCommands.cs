@@ -201,6 +201,12 @@ internal static class PipelineCommands
                 $"{Count(result.ShrunkLines, "line")} too long for the message window at the normal size will be drawn smaller to fit.");
         }
 
+        if (result.SplitLines > 0)
+        {
+            context.Out.WriteLine(
+                $"{Count(result.SplitLines, "line")} too long for the message window will be split into several messages, one click each.");
+        }
+
         return result.Errors > 0 ? ExitCodes.Error : ExitCodes.Success;
     }
 
@@ -227,7 +233,18 @@ internal static class PipelineCommands
                 $"{(result.ShrunkLines == 1 ? "is" : "are")} drawn smaller to fit (down to {result.SmallestScale}%).");
         }
 
-        context.Out.WriteLine($"Built {result.PatchPath}{EncryptionNote(result)}");
+        if (result.SplitLines > 0)
+        {
+            context.Out.WriteLine(
+                $"{Count(result.SplitLines, "line")} too long for the message window " +
+                $"{(result.SplitLines == 1 ? "is" : "are")} split into several messages, one click each.");
+        }
+
+        foreach (string patchPath in result.PatchPaths)
+        {
+            context.Out.WriteLine($"Built {patchPath}{EncryptionNote(result)}");
+        }
+
         context.Out.WriteLine("Next: vnt install");
         return ExitCodes.Success;
     }
@@ -263,15 +280,28 @@ internal static class PipelineCommands
         CommandServices services, Invocation invocation, CommandContext context, CancellationToken ct)
     {
         Project project = await OpenProjectAsync(services, invocation, context, ct);
-        InstallResult result = await Installer.InstallAsync(project, ct);
+        IEngine engine = services.Engines.Get(project.Config.Engine);
+        InstallResult result = await Installer.InstallAsync(project, engine, ct);
 
         foreach (string file in result.BackedUp)
         {
             context.Out.WriteLine($"Backed up the game's own {file} to {project.BackupDirectory}");
         }
 
+        foreach (string file in result.RenamedToBak)
+        {
+            context.Out.WriteLine($"Renamed the game's own {file} to {file}{Installer.BakSuffix}, which keeps the original");
+        }
+
+        foreach (string bak in result.KeptBak)
+        {
+            context.Out.WriteLine($"Kept {bak}, the original from an earlier install");
+        }
+
         context.Out.WriteLine($"Installed {string.Join(", ", result.Installed)} into {result.GameDirectory}");
-        context.Out.WriteLine("Run 'vnt uninstall' to remove it again.");
+        context.Out.WriteLine(engine.Patch == PatchKind.ReplacesArchive
+            ? "Run 'vnt uninstall' to put the original back. Installing again needs a new 'vnt repack': the patch was moved, not copied."
+            : "Run 'vnt uninstall' to remove it again.");
         return ExitCodes.Success;
     }
 
@@ -281,12 +311,29 @@ internal static class PipelineCommands
         Project project = await OpenProjectAsync(services, invocation, context, ct);
         UninstallResult result = await Installer.UninstallAsync(project, ct);
 
-        context.Out.WriteLine(result.Removed.Count > 0
-            ? $"Removed {string.Join(", ", result.Removed)} from {result.GameDirectory}"
-            : $"The patch was already gone from {result.GameDirectory}");
+        foreach (string file in result.RestoredFromBak)
+        {
+            context.Out.WriteLine($"Put the game's own {file} back from {file}{Installer.BakSuffix}, replacing the patch");
+        }
+
+        if (result.Removed.Count > 0)
+        {
+            context.Out.WriteLine($"Removed {string.Join(", ", result.Removed)} from {result.GameDirectory}");
+        }
+        else if (result.RestoredFromBak.Count == 0 && result.LeftAlone.Count == 0)
+        {
+            context.Out.WriteLine($"The patch was already gone from {result.GameDirectory}");
+        }
+
         foreach (string file in result.Restored)
         {
             context.Out.WriteLine($"Restored the game's own {file}");
+        }
+
+        foreach (string file in result.LeftAlone)
+        {
+            context.Error.WriteLine(
+                $"warning: {file}{Installer.BakSuffix} isn't in {result.GameDirectory}, so {file} was left as it is: it may be the original.");
         }
 
         return ExitCodes.Success;

@@ -21,7 +21,8 @@ vnt repack [--wrap-test [--script <path>]]
 ## What it does
 
 1. **Wraps each translation** to fit the game's message window, breaking lines at spaces. Lines too long for
-   the window are drawn smaller when the project allows it. See [Word wrap](../word-wrap.md).
+   the window are drawn smaller when the project allows it, or, in Shiina Rio games, split into more messages.
+   See [Word wrap](../word-wrap.md).
 2. **Patches the scripts:** only the translated lines and speaker names change. Everything else in a script
    stays exactly as it was, and scripts with nothing translated aren't included.
 3. **Builds the patch archive,** such as `build/patch.xp3`. For encrypted games it's encrypted to match the
@@ -49,6 +50,24 @@ Next: vnt install
 The name is chosen at the first `repack` so the game loads the patch after its own archives: `patch.xp3`, or
 the next free number (`patch2.xp3`, `patch3.xp3`, …) if the game already has patches. It's saved in the
 project and stays the same from then on.
+
+**Shiina Rio games:**
+- **The name:** the patch has the name of the game's archive that holds the scripts, such as `BR_T.WAR`.
+- **Several archives:** when the translated scripts come from more than one archive, `repack` builds one patch
+  for each, such as `LIBRAES_T.WAR` and `LIBRAES_P1.WAR`. Each script goes into the archive the game reads it
+  from.
+- **What's in it:** a copy of that archive, built from the original, with the translated scripts swapped in.
+  Every other file in it stays exactly as the game shipped it.
+- **Installing it:** `vnt install` keeps the original as `BR_T.WAR.BAK` (see [install](install.md#shiina-rio-games)).
+- **Engine 2.49 and later:** the game's extra encryption steps reach the patch's files too, so `repack` applies
+  them in reverse, for the games in vnt's list (see [Encrypted games](../encrypted-games.md#version-249-and-later)).
+  For other games it stops and says why.
+
+```
+Patched 4 scripts with 24 translated lines and 3 speaker names.
+1 line too long for the message window is split into several messages, one click each.
+Built C:\Tools\vnt\projects\SomeVN\build\BR_T.WAR
+```
 
 ## --wrap-test
 

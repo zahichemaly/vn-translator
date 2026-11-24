@@ -14,12 +14,13 @@ vnt init <game_dir> [--name <name>]
 
 | Argument or option | Meaning |
 |---|---|
-| `<game_dir>` | The game's folder, the one with its `.xp3` archives |
+| `<game_dir>` | The game's folder, the one with its `.xp3` (KiriKiri) or `.WAR` (Shiina Rio) archives |
 | `--name <name>` | The project's name. Without it, `init` asks for one in a terminal, and uses the game folder's name in a script |
 
 ## What it does
 
-1. **Recognizes the engine** from the game's files. KiriKiri games are recognized by their `.xp3` archives.
+1. **Recognizes the engine** from the game's files. KiriKiri games are recognized by their `.xp3` archives,
+   Shiina Rio games by their `RIO.INI` or `.WAR` archives.
 2. **Asks for the project's name** in a terminal; press Enter to keep the game folder's name. A name already in
    use is asked for again, and characters a folder name can't have are replaced with `_`.
 3. **Creates the project folder** `projects/<name>/` next to `vnt.exe`, with a `project.json` that remembers the
@@ -56,6 +57,9 @@ It's now the active project. Next: vnt unpack
   with "A project named 'SomeVN' already exists"; choose another name with `--name`.
 - **"No supported game engine found":** the folder isn't a KiriKiri game, or it's the wrong folder. Point it at
   the folder that holds `data.xp3` or other `.xp3` files.
+- **"warning: The game reads its files from …":** a Shiina Rio game reads the folder its registry entry names,
+  which isn't the one you gave. This happens with a copied or moved game. Run `vnt config game "<that folder>"`
+  so the patch goes where the game looks.
 - **"Word wrap: not detected":** common for encrypted games. It's detected again when you run
   `vnt unpack --from-folder`, or you can set it up by hand (see [Word wrap](../word-wrap.md)).
 - **The game moved?** Use `vnt config game <path>` instead of creating a new project.

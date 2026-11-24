@@ -3,6 +3,7 @@ using System.Text;
 using Vnt.Core.Engines;
 using Vnt.Core.Projects;
 using Vnt.KiriKiri;
+using Vnt.ShiinaRio;
 using Vnt.Translation;
 using Vnt.Translation.Context;
 using Vnt.Translation.Http;
@@ -36,7 +37,7 @@ public sealed record CommandServices(VntPaths Paths, EngineRegistry Engines, ISh
             System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData),
             System.Environment.GetFolderPath(System.Environment.SpecialFolder.MyDocuments),
             System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData)),
-        new EngineRegistry([new KiriKiriEngine()]),
+        new EngineRegistry([new KiriKiriEngine(), new ShiinaRioEngine()]),
         new SystemShell());
 }
 
