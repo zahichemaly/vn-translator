@@ -11,6 +11,9 @@ the site in [docs/](docs/index.md). Plan and decisions: [dev-docs/PLAN.md](dev-d
 - **`src/Vnt.KiriKiri`:** XP3 archives (`Xp3/`), PSB and `.scn` scenarios (`Psb/`, `Scn/`), KAG text decoding, fonts.
 - **`src/Vnt.ShiinaRio`:** Shiina Rio (phase 8): `RIO.INI`, the registry's install folder, WARC archives (`Warc/`),
   `.TXT` story scripts (`Txt/`), inspect. Plan: [dev-docs/PHASE-8-SHIINA-RIO.md](dev-docs/PHASE-8-SHIINA-RIO.md).
+  - **`Warc/KnownSchemes.json`:** known games' 2.49+ extra steps and decode tables, built into `vnt.exe`. It is
+    imported from GARbro's database by `.claude/skills/new-game-bringup/scripts/garbro_schemes.py`; regenerate it
+    with that script, never edit it by hand. Credited in `THIRD-PARTY-NOTICES.md`.
 - **`src/Vnt.Translation`:** AI translation (phase 7), with no engine or console code:
   - `Providers/`: Anthropic, OpenAI and local servers, over our own HTTP code (`Http/JsonHttp.cs`)
   - `Context/`: VNDB
@@ -36,7 +39,8 @@ the site in [docs/](docs/index.md). Plan and decisions: [dev-docs/PLAN.md](dev-d
 ## Rules
 
 - **Standard library only:** the shipped program uses only the .NET standard library, with no NuGet packages in
-  `src/`. Calling Windows DLLs directly (P/Invoke) is fine.
+  `src/`. Calling Windows DLLs directly (P/Invoke) is fine. Third-party data that ships (GARbro's, so far) is
+  credited in `THIRD-PARTY-NOTICES.md`.
 - **Tests:** MSTest (`MSTest.Sdk`) is allowed in tests only.
 - **Build settings:**
   - warnings are errors
@@ -64,11 +68,12 @@ the site in [docs/](docs/index.md). Plan and decisions: [dev-docs/PLAN.md](dev-d
 - **Real-game tests:** set the game folders first, from the repo root. The tests are skipped otherwise:
 
   ```powershell
-  $env:VNT_TEST_GAME = "$PWD\games\vn-game1"; $env:VNT_TEST_GAME2 = "$PWD\games\vn-game2"; $env:VNT_TEST_GAME3 = "$PWD\games\vn-game3"; $env:VNT_TEST_GAME5 = "$PWD\games\vn-game5"
+  $env:VNT_TEST_GAME = "$PWD\games\vn-game1"; $env:VNT_TEST_GAME2 = "$PWD\games\vn-game2"; $env:VNT_TEST_GAME3 = "$PWD\games\vn-game3"; $env:VNT_TEST_GAME5 = "$PWD\games\vn-game5"; $env:VNT_TEST_GAME6 = "D:\VNs\Libra"
   ```
 
   The second game's tests read the extracted files in `vn-game2\data`, checked against `data.xp3`'s index; the fifth
-  game's read the 88 scripts extracted from `BR_T.WAR` in `vn-game5\data`.
+  game's read the 88 scripts extracted from `BR_T.WAR` in `vn-game5\data`. The sixth game (Shiina Rio 2.50) is an
+  installed copy outside the repo.
 
 ## Pitfalls
 

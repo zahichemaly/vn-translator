@@ -35,7 +35,7 @@ public sealed class ShiinaRioEngine : IEngine
     internal ShiinaRioEngine(Func<string?, RegisteredInstall?> registry)
     {
         _registry = registry;
-        Archive = new WarcArchiveFormat(FindKeys);
+        Archive = new WarcArchiveFormat(FindKeys, directory => RioIni.Load(directory)?.SchemeVersion);
     }
 
     public string Id => "shiinario";
@@ -46,7 +46,8 @@ public sealed class ShiinaRioEngine : IEngine
 
     /// <summary>
     /// The game's own keys for encrypted entries, from its executable, checked by decrypting entries of
-    /// <paramref name="archive"/> (see <see cref="ExecutableKeys"/>). Null when none of its executables gives them.
+    /// <paramref name="archive"/> and the game's other archives (see <see cref="ExecutableKeys"/>). Null when none of
+    /// its executables gives them.
     /// </summary>
     internal WarcScheme? FindKeys(string gameDirectory, WarcReader archive)
     {
@@ -56,13 +57,46 @@ public sealed class ShiinaRioEngine : IEngine
             return known;
         }
 
-        WarcScheme? found = ExecutableKeys.Find(gameDirectory, RioIni.Load(gameDirectory)?.SchemeVersion, archive);
-        if (found is not null || archive.WarcEntries.Any(e => e.Row.IsEncrypted))
+        var others = new List<WarcReader>();
+        try
         {
-            _schemes[key] = found;
-        }
+            string opened = Path.GetFullPath(archive.ArchivePath);
+            foreach (string path in FindArchives(gameDirectory, null))
+            {
+                if (!Path.GetFullPath(path).Equals(opened, StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        others.Add(WarcReader.Open(path));
+                    }
+                    catch (Exception ex) when (ex is VntException or IOException or UnauthorizedAccessException)
+                    {
+                        // An archive vnt can't read gives no samples.
+                    }
+                }
+            }
 
-        return found;
+            List<WarcReader> archives = [archive, .. others];
+            WarcScheme? found = ExecutableKeys.Find(gameDirectory, RioIni.Load(gameDirectory)?.SchemeVersion, archives);
+            if (found is not null)
+            {
+                found = found with { Known = KnownSchemes.Find(found.Helper, found.Executable, found.Version) };
+            }
+
+            if (found is not null || archives.Any(a => a.WarcEntries.Any(e => e.Row.IsEncrypted)))
+            {
+                _schemes[key] = found;
+            }
+
+            return found;
+        }
+        finally
+        {
+            foreach (WarcReader other in others)
+            {
+                other.Dispose();
+            }
+        }
     }
 
     public IReadOnlyList<IScriptFormat> ScriptFormats { get; } = [new RioTxtScriptFormat()];

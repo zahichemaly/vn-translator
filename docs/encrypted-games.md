@@ -96,6 +96,34 @@ error: AR001.TXT in BR_T.WAR is encrypted, and vnt didn't find the game's keys i
 - **Some games** keep their keys in another way, or add an encryption step vnt doesn't support. For those, use
   another tool, as below.
 
+### Version 2.49 and later
+
+These versions of the engine (`inspect` shows it, such as `Engine: Shiina Rio 2.50`) add encryption steps that
+differ from game to game, and some files also need a decode table. Neither is in the game's program, so vnt
+carries both for the games it knows: about 130, taken from the game database of
+[GARbro](https://github.com/morkt/GARbro) (MIT license). You don't need GARbro for this.
+
+- **A known game:** `inspect` names it, and `vnt unpack` works as usual:
+
+  ```
+  Keys                 found in LIBRAeS.exe
+  Known game           Libra of the Vampire Princess: extra steps (YuruPlusCrypt), decode table
+  ```
+
+- **A known game with steps vnt can't undo yet:** a few games use their own code for these steps. `inspect` says
+  `not supported yet`, and `vnt unpack` stops at the first script they change.
+- **A game vnt doesn't know:** the findings say how many scripts it can't read, and `vnt unpack` stops at the
+  first:
+
+  ```
+  error: SCRIPT.TXT in GAME_T.WAR uses the extra encryption of Shiina Rio 2.49 and later, and vnt doesn't know this game's. Extract the game's files with GARbro and use 'vnt unpack --from-folder'.
+  ```
+
+  Extract the scripts with GARbro, as below.
+
+**Patches** for these versions aren't supported yet: `vnt repack` says so. The game may apply its extra steps to
+the patch's files too, which hasn't been checked in a game.
+
 ### Extract the scripts with GARbro
 
 GARbro knows the keys of many Shiina Rio games. Open the archive that holds the `.TXT` scripts (`inspect` names

@@ -23,8 +23,21 @@ internal static class WarcFormat
     /// <summary>Contents encrypted with the game's own keys.</summary>
     public const uint EncryptedFlag = 0x80000000;
 
-    /// <summary>Contents scrambled with a table from the game's executable, before or after compression.</summary>
-    public const uint DecodeTableFlags = 0x60000000;
+    /// <summary>Contents scrambled with the decode table (<see cref="WarcDecodeTable"/>), before or after unpacking.</summary>
+    public const uint DecodeTableFlags = DecodeBeforeUnpacking | DecodeAfterUnpacking;
+
+    public const uint DecodeBeforeUnpacking = 0x20000000;
+
+    public const uint DecodeAfterUnpacking = 0x40000000;
+
+    /// <summary>
+    /// The first engine version (2.49) with per-game extra encryption steps (<see cref="WarcExtraStep"/>): a second
+    /// XOR of large entries before unpacking, and a seed XORed into large files after (dev-docs/TEST-GAME6.md).
+    /// </summary>
+    public const int ExtraStepsVersion = 2490;
+
+    /// <summary>The extra steps change only data of this many bytes or more.</summary>
+    public const int ExtraStepLength = 0x400;
 
     /// <summary>Stored entries start with a tag (XOR the unpacked size's low 24 bits with this) and the unpacked size.</summary>
     public const uint TagKey = 0x82AD82;
@@ -53,6 +66,14 @@ internal static class WarcFormat
         uint unpacked = BinaryPrimitives.ReadUInt32LittleEndian(stored[4..]);
         return (tag ^ (unpacked ^ TagKey)) & 0xFFFFFF;
     }
+
+    /// <summary>
+    /// Whether the extra steps of engine 2.49 and later change this entry: stored data of 0x400 bytes or more after
+    /// the tag, encrypted or not, or a compressed file that unpacks to 0x400 bytes or more.
+    /// </summary>
+    public static bool ReachedByExtraSteps(WarcRow row, uint tag) =>
+        row.StoredSize >= EntryHeaderSize + ExtraStepLength
+        || (tag is TagYpk or TagYh1 && row.UnpackedSize >= ExtraStepLength);
 
     public static string DescribeTag(uint tag) => tag switch
     {

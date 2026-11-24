@@ -93,6 +93,7 @@ public sealed class FifthGameTests
         Assert.AreEqual(33438, scheme.Image.Length, "The image runs 68 bytes past the JPEG's end marker.");
         CollectionAssert.AreEqual(new uint[] { 0xFBFBF8F6, 0xFBE6EDF0, 0x00FBF0FA, 0, 0 }, scheme.Helper);
         Assert.AreEqual(WarcScheme.RegionBytes, scheme.Region.Length);
+        Assert.AreEqual("Bloody Rondo", scheme.Known?.Title, "Found in vnt's list by its helper numbers.");
         Assert.IsTrue(search < TimeSpan.FromSeconds(10), $"The key search took {search}.");
 
         int decrypted = 0;

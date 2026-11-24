@@ -16,7 +16,7 @@ internal static class WarcKeyCipher
     private const int CoveredLength = 1024;
 
     /// <summary>Entries longer than this get the SHA-1-like step; the stream cipher then starts this far in.</summary>
-    private const int HelperLength = 0x80;
+    internal const int HelperLength = 0x80;
 
     /// <summary>"Crypt Type 20011002 - Copyright(C) 2000 Y.Yamada/STUDIO " and よしくん, in Shift-JIS.</summary>
     private static readonly byte[] Key = BuildKey();
@@ -37,6 +37,15 @@ internal static class WarcKeyCipher
     /// <summary>The inverse of <see cref="DecryptEntry"/>.</summary>
     public static void EncryptEntry(Span<byte> payload, WarcScheme scheme) => Apply(payload, (uint)payload.Length, encrypt: true, scheme);
 
+    /// <summary>The generator's first value for an entry whose payload is <paramref name="payloadLength"/> bytes.</summary>
+    internal static uint FirstRandom(uint payloadLength) => new Lcg(payloadLength).Next();
+
+    /// <summary>
+    /// The image byte an entry's cipher uses: where <paramref name="random"/>, the generator's first value, points
+    /// in an image of <paramref name="imageLength"/> bytes. The key search uses it to try image lengths.
+    /// </summary>
+    internal static int ImageIndex(uint random, int imageLength) => (int)(random * (imageLength / 4294967296.0));
+
     private static void Apply(Span<byte> data, uint seedLength, bool encrypt, WarcScheme? scheme)
     {
         if (seedLength < 3 || data.Length < 3)
@@ -54,7 +63,7 @@ internal static class WarcKeyCipher
         if (scheme is not null)
         {
             // One byte of the image, at a place chosen by the generator, moves the starting point.
-            int index = (int)(random.Next() * (scheme.Image.Length / 4294967296.0));
+            int index = ImageIndex(random.Next(), scheme.Image.Length);
             factor = WarcEntryKey.Spread(unchecked(random.State + scheme.Image[index])) & 0xFFFFFFF;
             if (end > HelperLength && scheme.Version > 2350)
             {

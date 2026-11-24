@@ -38,6 +38,21 @@ public sealed class ShiinaRioEngineTests
     }
 
     [TestMethod]
+    public void RioIni_ReadsTheEnglishSectionOfEnglishReleases()
+    {
+        using var temp = new TempDirectory();
+        string game = temp.CreateDirectory("game");
+        WriteIni(game, "[Rio Shiina v2.50]\r\nWindowWidth=1280\r\nWindowHeight=720\r\nArc=LIBRAeS_S.WAR\r\n");
+
+        RioIni ini = RioIni.Load(game)!;
+
+        Assert.IsTrue(ini.IsShiinaRio);
+        Assert.AreEqual("2.50", ini.Version);
+        Assert.AreEqual(2500, ini.SchemeVersion);
+        Assert.AreEqual(1.0, Engine().Detect(game));
+    }
+
+    [TestMethod]
     [DataRow("[椎名里緒 v2.5]", "2.5", 2500)]
     [DataRow("[椎名里緒 v2.50]", "2.50", 2500)]
     [DataRow("[椎名里緒]", null, null)]

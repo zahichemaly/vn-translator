@@ -56,6 +56,8 @@ project and stays the same from then on.
 - **What's in it:** a copy of that archive, built from the original, with the translated scripts swapped in.
   Every other file in it stays exactly as the game shipped it.
 - **Installing it:** `vnt install` keeps the original as `BR_T.WAR.BAK` (see [install](install.md#shiina-rio-games)).
+- **Engine 2.49 and later:** not supported yet. `repack` stops with `vnt can't build patches for Shiina Rio 2.49
+  and later yet`, because the game may apply its extra encryption steps to the patch's files too.
 
 ```
 Patched 4 scripts with 24 translated lines and 3 speaker names.

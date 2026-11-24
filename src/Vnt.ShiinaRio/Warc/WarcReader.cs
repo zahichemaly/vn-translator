@@ -124,6 +124,53 @@ public sealed class WarcReader : IArchiveReader
     /// <summary>The game's own keys for encrypted entries, when the engine found them; null otherwise.</summary>
     public WarcScheme? Scheme { get; internal set; }
 
+    /// <summary>
+    /// The engine version (2500 for 2.50), when known. From 2.49, a game may use extra steps; when vnt's list of
+    /// known games doesn't say which, entries they would change are refused rather than read wrong (see
+    /// <see cref="WarcFormat.ReachedByExtraSteps"/>).
+    /// </summary>
+    public int? EngineVersion { get; internal set; }
+
+    /// <summary>
+    /// Whether vnt can't read the entry even with the game's keys: it needs a decode table vnt doesn't have, or
+    /// extra steps vnt doesn't know or has no code for.
+    /// </summary>
+    internal bool NeedsUnsupportedSteps(WarcRow row) => Unsupported(row, () => ReadTag(row)) is not null;
+
+    /// <summary>Why vnt can't read the entry (see <see cref="NeedsUnsupportedSteps"/>), or null when it can.</summary>
+    private string? Unsupported(WarcRow row, Func<uint> tag)
+    {
+        KnownScheme? known = Scheme?.Known;
+        if (row.UsesDecodeTable && known?.DecodeTable is null)
+        {
+            return $"{row.Name} in {_name} uses an extra encryption step vnt doesn't support.";
+        }
+
+        if (known?.Extra is { IsSupported: false } extra && WarcFormat.ReachedByExtraSteps(row, tag()))
+        {
+            return $"{row.Name} in {_name} uses an extra encryption step of {known.Title} ({extra.Variant}) that vnt " +
+                   "doesn't support yet.";
+        }
+
+        if (known is null && EngineVersion >= WarcFormat.ExtraStepsVersion && WarcFormat.ReachedByExtraSteps(row, tag()))
+        {
+            return $"{row.Name} in {_name} uses the extra encryption of Shiina Rio 2.49 and later, and vnt doesn't " +
+                   "know this game's.";
+        }
+
+        return null;
+    }
+
+    /// <summary>The entry's compression tag, read from its first 8 bytes; 0 when it has none.</summary>
+    private uint ReadTag(WarcRow row)
+    {
+        Span<byte> header = stackalloc byte[WarcFormat.EntryHeaderSize];
+        int length = (int)Math.Min(CheckPlacement(row), (uint)header.Length);
+        _stream.Position = row.Offset;
+        _stream.ReadExactly(header[..length]);
+        return WarcFormat.ReadTag(header[..length]);
+    }
+
     /// <summary>The entry's bytes as stored in the archive, tag included.</summary>
     public async Task<byte[]> ReadStoredAsync(WarcRow row, CancellationToken cancellationToken)
     {
@@ -147,13 +194,6 @@ public sealed class WarcReader : IArchiveReader
         WarcRow row = entry is WarcEntry warc
             ? warc.Row
             : throw new ArgumentException("The entry doesn't come from a WARC archive.", nameof(entry));
-        if (row.UsesDecodeTable)
-        {
-            throw new VntException(
-                $"{row.Name} in {_name} uses an extra encryption step vnt doesn't support. Extract the game's files " +
-                "with GARbro and use 'vnt unpack --from-folder'.");
-        }
-
         if (row.IsEncrypted && Scheme is null)
         {
             throw new VntException(
@@ -162,13 +202,48 @@ public sealed class WarcReader : IArchiveReader
         }
 
         byte[] stored = await ReadStoredAsync(row, cancellationToken);
-        if (row.IsEncrypted && stored.Length > WarcFormat.EntryHeaderSize)
+        if (Unsupported(row, () => WarcFormat.ReadTag(stored)) is { } reason)
         {
-            WarcKeyCipher.DecryptEntry(stored.AsSpan(WarcFormat.EntryHeaderSize), Scheme!);
+            throw new VntException($"{reason} Extract the game's files with GARbro and use 'vnt unpack --from-folder'.");
+        }
+
+        await destination.WriteAsync(Decode(stored, row), cancellationToken);
+    }
+
+    /// <summary>
+    /// The entry's contents, in the engine's order: the game's keys, the first extra step and the decode table
+    /// before unpacking; after it (compressed entries only), the decode table and the second extra step.
+    /// </summary>
+    private byte[] Decode(byte[] stored, WarcRow row)
+    {
+        KnownScheme? known = Scheme?.Known;
+        if (stored.Length > WarcFormat.EntryHeaderSize)
+        {
+            Span<byte> payload = stored.AsSpan(WarcFormat.EntryHeaderSize);
+            if (row.IsEncrypted)
+            {
+                WarcKeyCipher.DecryptEntry(payload, Scheme!);
+            }
+
+            known?.Extra?.BeforeUnpacking(payload);
+            if ((row.Flags & WarcFormat.DecodeBeforeUnpacking) != 0)
+            {
+                WarcDecodeTable.Apply(payload, known!.DecodeTable!);
+            }
         }
 
         byte[] contents = Unpack(stored, row);
-        await destination.WriteAsync(contents, cancellationToken);
+        if (stored.Length > WarcFormat.EntryHeaderSize && WarcFormat.ReadTag(stored) == WarcFormat.TagYpk)
+        {
+            if ((row.Flags & WarcFormat.DecodeAfterUnpacking) != 0)
+            {
+                WarcDecodeTable.Apply(contents, known!.DecodeTable!);
+            }
+
+            known?.Extra?.AfterUnpacking(contents);
+        }
+
+        return contents;
     }
 
     private uint CheckPlacement(WarcRow row) =>
@@ -202,14 +277,19 @@ public sealed class WarcReader : IArchiveReader
 /// <paramref name="findKeys"/>; a patch is a copy of the original archive (see <see cref="WarcWriter"/>).
 /// </summary>
 /// <param name="findKeys">The game's keys for an archive's folder, checked against the open archive; null to skip.</param>
-public sealed class WarcArchiveFormat(Func<string, WarcReader, WarcScheme?>? findKeys = null) : IArchiveFormat
+/// <param name="engineVersion">The engine version for an archive's folder (from RIO.INI), when known.</param>
+public sealed class WarcArchiveFormat(
+    Func<string, WarcReader, WarcScheme?>? findKeys = null, Func<string, int?>? engineVersion = null) : IArchiveFormat
 {
     public IArchiveReader Open(string archivePath)
     {
         WarcReader reader = WarcReader.Open(archivePath);
+        string directory = Path.GetDirectoryName(Path.GetFullPath(archivePath))!;
+        reader.EngineVersion = engineVersion?.Invoke(directory);
         if (findKeys is not null && reader.WarcEntries.Any(e => e.Row.IsEncrypted))
         {
-            reader.Scheme = findKeys(Path.GetDirectoryName(Path.GetFullPath(archivePath))!, reader);
+            reader.Scheme = findKeys(directory, reader);
+            reader.EngineVersion ??= reader.Scheme?.Version;
         }
 
         return reader;
@@ -221,6 +301,15 @@ public sealed class WarcArchiveFormat(Func<string, WarcReader, WarcScheme?>? fin
         if (originalArchive is null)
         {
             throw new VntException("A Shiina Rio patch is built from the game's original archive, and none was given.");
+        }
+
+        // These games may apply their extra steps to the patch's files too, which a patch would have to undo; that
+        // hasn't been checked in a game yet (dev-docs/TEST-GAME6.md).
+        if (engineVersion?.Invoke(Path.GetDirectoryName(Path.GetFullPath(originalArchive))!) >= WarcFormat.ExtraStepsVersion)
+        {
+            throw new VntException(
+                "vnt can't build patches for Shiina Rio 2.49 and later yet: these versions add encryption steps a " +
+                "patch has to allow for, and that hasn't been tried in a game.");
         }
 
         await WarcWriter.WriteAsync(originalArchive, outputPath, files, cancellationToken);

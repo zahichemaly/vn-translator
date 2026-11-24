@@ -19,11 +19,20 @@ internal static class FakeRioExecutable
     /// <summary>Our own text in the place of BR.EXE's notice: "this picture is for tests".</summary>
     public const string Notice = "この画像はテスト用です";
 
-    /// <summary>Keys made from <paramref name="seed"/>: the image is a JPEG plus <paramref name="notice"/>, if any.</summary>
-    public static WarcScheme Scheme(int seed, int version = 2480, string? notice = Notice, string executable = "GAME.EXE")
+    /// <summary>
+    /// Keys made from <paramref name="seed"/>: the image is a JPEG plus <paramref name="notice"/>, if any, and then,
+    /// as in version 2.50 (dev-docs/TEST-GAME6.md), the notice's zero byte and an extra block of
+    /// <paramref name="extra"/> random bytes.
+    /// </summary>
+    public static WarcScheme Scheme(int seed, int version = 2480, string? notice = Notice, int extra = 0, string executable = "GAME.EXE")
     {
         var random = new Random(seed);
         byte[] image = [.. Jpeg(random), .. RioText.ShiftJis.GetBytes(notice ?? "")];
+        if (extra > 0)
+        {
+            image = [.. image, 0, .. Bytes(random, extra)];
+        }
+
         byte[] region = Bytes(random, WarcScheme.RegionBytes);
         uint[] helper = Enumerable.Range(0, 5).Select(_ => (uint)random.NextInt64(1, uint.MaxValue)).ToArray();
         return new WarcScheme(version, image, region, helper, executable);
@@ -31,9 +40,11 @@ internal static class FakeRioExecutable
 
     /// <summary>
     /// Writes the executable holding <paramref name="scheme"/>'s keys, with <paramref name="helperSkip"/> bytes between
-    /// the PNG and the helper numbers (the test game has none; the search tries up to 28).
+    /// the PNG and the helper numbers (the test games have 0 and 4; the search tries up to 28). Without
+    /// <paramref name="filler"/>, the image is followed by a zero byte and padding, as in BR.EXE; with it, by that
+    /// many random bytes, as the v2.50 game's extra block is.
     /// </summary>
-    public static void Write(string path, WarcScheme scheme, int helperSkip = 0, int seed = 1)
+    public static void Write(string path, WarcScheme scheme, int helperSkip = 0, int seed = 1, int filler = 0)
     {
         var data = new byte[DataSize];
         int at = KeyStringAt;
@@ -41,7 +52,15 @@ internal static class FakeRioExecutable
         at += Copy([0x82, 0xE6, 0x82, 0xB5, 0x82, 0xAD, 0x82, 0xF1], data, at); // よしくん
         at += 0x40;
         at += Copy(scheme.Image, data, at);
-        at = (at + 1 + 3) & ~3; // the text's zero byte, then padding
+        if (filler > 0)
+        {
+            at += Copy(Bytes(new Random(seed + 1), filler), data, at);
+        }
+        else
+        {
+            at = (at + 1 + 3) & ~3; // the text's zero byte, then padding
+        }
+
         at += Copy(Png(scheme.Region), data, at);
         at += Copy(Enumerable.Repeat((byte)0xCC, helperSkip).ToArray(), data, at);
         foreach (uint word in scheme.Helper)

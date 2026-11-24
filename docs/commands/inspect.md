@@ -71,6 +71,9 @@ Scripts:
 - **Keys:** where vnt found those keys, checked by decrypting some of the scripts. When they aren't found, the
   findings say to extract the scripts with GARbro (see
   [Encrypted games](../encrypted-games.md#shiina-rio-games)).
+- **Known game:** for games in vnt's list (engine 2.49 and later, or with a decode table), its name and what the
+  list adds. The findings count any scripts vnt still can't read (see
+  [Encrypted games](../encrypted-games.md#version-249-and-later)).
 - **Leftover rows:** entries the archive's list still names but that aren't files any more; vnt skips them.
 - **While a patch is installed,** the original archive is read from its `.BAK`, and the archive is listed as
   `BR_T.WAR (original: BR_T.WAR.BAK)`.

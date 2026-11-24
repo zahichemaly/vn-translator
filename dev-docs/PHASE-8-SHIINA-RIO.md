@@ -85,7 +85,7 @@ Details are in [TEST-GAME5.md](TEST-GAME5.md). In short:
 |---|---|
 | Code | Written from scratch, like the KiriKiri code. The references below are read, never copied or linked. |
 | Project | A new `src/Vnt.ShiinaRio` project; engine ID `shiinario`, shown as "Shiina Rio". |
-| Engine data | Nothing from the engine ships in `vnt.exe`: no images, no tables. Anything a scheme needs comes from the user's own game. |
+| Engine data | **Keys** come from the user's own game: vnt reads them from its executable. **Exception (2026-11-24, by choice):** what an executable doesn't hold, the extra steps of 2.49+ and the decode tables, ships in `vnt.exe` as a list of known games imported from GARbro's database (MIT, `THIRD-PARTY-NOTICES.md`), so users never need GARbro. The pictures and regions stay out: vnt finds those in the executable. |
 | Reading contents | **Native decryption** (8.6, done): the keys come from the game's own executable. **Fallback:** files extracted by GARbro through `unpack --from-folder`, checked against the index, as for encrypted KiriKiri games. |
 | Writing the patch | Translated scripts are stored **unencrypted**; only the index is encrypted, with the built-in key. No per-game keys are needed. To be confirmed in 8.0. |
 | Delivering the patch | **Replace the archive that holds the scripts** (`BR_T.WAR`). All its other entries are copied byte for byte. `install` renames the original to `BR_T.WAR.BAK` in the game folder and moves the patch in; `uninstall` renames it back (see [Installing](#installing-original-renamed-to-bak)). |
@@ -469,13 +469,16 @@ next to it, renamed. There's no backup folder. For each patch file, `BR_T.WAR` f
     "Yoshikun", not "20011002" like the index's), then the JPEG (`FF D8 FF`), then the PNG (parsed to `IEND`). The
     image runs from the JPEG's start to between its end marker and the PNG; the helper numbers are 5 words just
     after the PNG.
-  - **Choosing among candidates:** each candidate (image length, helper position) decrypts 4 encrypted YPK
-    entries of the script archive, then up to 32, and zlib's checksum decides (`Ypk` reads on to the stream's end
-    so the checksum is checked). Exactly one passes for the test game, and it passes all 71 entries.
+  - **Choosing among candidates:** encrypted YPK entries decrypt or not, and zlib's checksum decides (`Ypk` reads
+    on to the stream's end so the checksum is checked).
+    - **First version:** each candidate (image length, helper position) decrypted 4 entries of the script
+      archive, then up to 32. Exactly one passed for the test game, and it passed all 71 entries.
+    - **Since the sixth game:** the 32 smallest entries of all the game's archives settle the version and the
+      helper position. Each entry's allowed image bytes are found once (a one-byte image makes the cipher use
+      that byte), then every length is checked against them, with more entries, up to 256, while lengths tie.
   - **Which image length first:** each entry tests only one byte of the image, and a wrong byte still decrypts
-    about one entry in ten, so a length close to the right one can pass a dozen entries. The likeliest ends go
-    first: the image is the JPEG plus a Shift-JIS notice after it, up to the notice's zero byte; then the JPEG
-    alone; then every other length.
+    many entries, so lengths can tie. The likeliest ends go first: the image is the JPEG plus a Shift-JIS notice
+    after it, up to the notice's zero byte; then the JPEG alone; then the PNG's start; then every other length.
   - **The region:** the PNG, decoded with our own small reader (8-bit RGBA, zlib and the 5 filters).
   - **The cipher:** `WarcKeyCipher.DecryptEntry` and `WarcEntryKey`: the index cipher plus the image factor, the
     SHA-1-like step over bytes 52–116, the region CRC and the FILETIME date fields (our own calendar code: the
@@ -494,6 +497,15 @@ next to it, renamed. There's no backup folder. For each patch file, `BR_T.WAR` f
   - **Tests:** the real-game test checks the keys found (a 33,438-byte image, the helper numbers) and every
     script. Unit tests build a made-up executable and archive, and check the cipher and `Spread` against answers
     from the independent Python probe.
+- **A second game (v2.50, 2026-11-24, [TEST-GAME6.md](TEST-GAME6.md)):** all 132 scripts unpack; patches not yet.
+  - **Base keys:** found in its exe after small fixes. `RIO.INI` is in English there, and the picture runs 13 KB
+    further than in BR.EXE, through an extra block.
+  - **Choosing the picture's length** changed: each sample's allowed picture bytes are found once, then every
+    length is checked against them, with samples from all archives, added while more than one length fits.
+  - **v2.50's extra steps and the decode table** come from vnt's list of known games (`Warc/KnownSchemes.json`),
+    imported from GARbro's database by choice (see Engine data above). 14 of its 35 games with extra steps use
+    variants vnt has code for. Unknown games and other variants are refused with a message, never read wrong.
+  - **Patches for 2.49+:** `repack` refuses them until one is checked in the game.
 
 ### Later
 

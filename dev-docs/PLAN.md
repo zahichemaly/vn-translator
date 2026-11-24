@@ -132,6 +132,9 @@ other engines can be added later without changing the core.
       their exact bounds.
     - **`unpack`** reads all 88 scripts without GARbro, identical to its copies; `inspect` says where the keys
       were found.
+    - **A second game (v2.50, [TEST-GAME6.md](TEST-GAME6.md)):** all 132 scripts unpack. The keys come from its
+      exe; v2.50's extra steps and the decode table come from a list of known games built into vnt, imported
+      from GARbro's database (`THIRD-PARTY-NOTICES.md`). Patches for 2.49+ are refused until checked in a game.
   - **Next:** 8.5, the choices in `SRC_MAIN.SCN`.
 - **Also open:** phase 3's remaining UI text (`.tjs`).
 
@@ -685,7 +688,7 @@ Documentation only. No code from these projects is linked into ours.
 |---|---|---|---|
 | [KirikiriTools](https://github.com/arcusmaximus/KirikiriTools) | C# / C++ | MIT | Xp3Pack format, descrambler, `version.dll` (used as-is by `install`) |
 | [VNTranslationTools (VNTextPatch)](https://github.com/arcusmaximus/VNTranslationTools) | C# | MIT | `.ks` rules, `.scn` formatting codes, word wrap ideas |
-| [GARbro](https://github.com/morkt/GARbro) | C# | MIT | XP3 reading, encryption schemes; Shiina Rio's WARC archives |
+| [GARbro](https://github.com/morkt/GARbro) | C# | MIT | XP3 reading, encryption schemes; Shiina Rio's WARC archives. Its game database is the source of vnt's list of known Shiina Rio games (`THIRD-PARTY-NOTICES.md`) |
 | [Niflheim](https://github.com/Yggdrasill-Moe/Niflheim) (`RioShiina`) | C / Python | None stated | Writing WARC archives, the fifth test game's scheme. **Do not copy code.** |
 | [Shiina-Rio-TL-Tools](https://github.com/MishaIac/Shiina-Rio-TL-Tools) | C++ | None stated | How Shiina Rio English patches are delivered, `.TXT` samples. **Do not copy code.** |
 | [scn-tool](https://github.com/storycraft/scn-tool) | Rust | MIT | `.scn` scenario layout |

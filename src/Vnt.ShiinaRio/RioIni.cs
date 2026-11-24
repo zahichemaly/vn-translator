@@ -14,6 +14,9 @@ public sealed class RioIni
     /// <summary>The engine's name as RIO.INI writes it: "Shiina Rio" in Japanese.</summary>
     public const string EngineName = "椎名里緒";
 
+    /// <summary>The engine's name in the RIO.INI of English releases, such as <c>[Rio Shiina v2.50]</c>.</summary>
+    public const string EnglishEngineName = "Rio Shiina";
+
     private readonly Dictionary<string, string> _values;
 
     private RioIni(string section, Dictionary<string, string> values)
@@ -32,8 +35,10 @@ public sealed class RioIni
     /// <summary>The first section's name, such as <c>椎名里緒 v2.48</c>.</summary>
     public string Section { get; }
 
-    /// <summary>Whether the first section names the Shiina Rio engine.</summary>
-    public bool IsShiinaRio => Section.StartsWith(EngineName, StringComparison.Ordinal);
+    /// <summary>Whether the first section names the Shiina Rio engine, in Japanese or in English.</summary>
+    public bool IsShiinaRio =>
+        Section.StartsWith(EngineName, StringComparison.Ordinal)
+        || Section.StartsWith(EnglishEngineName, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The engine version as written, such as <c>2.48</c>; null when the section has none.</summary>
     public string? Version { get; }

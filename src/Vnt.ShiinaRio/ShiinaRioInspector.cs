@@ -20,13 +20,14 @@ internal static class ShiinaRioInspector
         RioIni? ini = RioIni.Load(gameDirectory);
         sections.Add(InspectFolder(ini, gameDirectory, registry, findings));
 
+        IReadOnlyList<string> archives = engine.FindArchives(gameDirectory, null);
+        (bool searched, WarcScheme? keys) = FindKeys(engine, gameDirectory, archives);
+
         var archiveRows = new List<InspectionRow>();
         var stories = new List<(string Archive, int Count, int Encrypted)>();
         var systems = new List<(string Archive, int Count, int Encrypted)>();
-        bool searched = false;
-        WarcScheme? keys = null;
         int unsupported = 0;
-        foreach (string path in engine.FindArchives(gameDirectory, null))
+        foreach (string path in archives)
         {
             cancellationToken.ThrowIfCancellationRequested();
             string name = ShiinaRioEngine.ArchiveName(path);
@@ -36,15 +37,12 @@ internal static class ShiinaRioInspector
             try
             {
                 using WarcReader reader = WarcReader.Open(path);
+                reader.EngineVersion = ini?.SchemeVersion;
+                reader.Scheme = keys;
                 archiveRows.Add(new InspectionRow(label, Describe(reader)));
                 Count(reader, name, ShiinaRioEngine.IsStoryScript, stories);
                 Count(reader, name, ShiinaRioEngine.IsSystemScript, systems);
-                if (!searched && reader.WarcEntries.Any(e => ShiinaRioEngine.IsStoryScript(e.Path) && e.Row.IsEncrypted))
-                {
-                    searched = true;
-                    keys = engine.FindKeys(gameDirectory, reader);
-                    unsupported = reader.WarcEntries.Count(e => ShiinaRioEngine.IsStoryScript(e.Path) && e.Row.UsesDecodeTable);
-                }
+                unsupported += reader.WarcEntries.Count(e => ShiinaRioEngine.IsStoryScript(e.Path) && reader.NeedsUnsupportedSteps(e.Row));
             }
             catch (VntException ex)
             {
@@ -61,6 +59,11 @@ internal static class ShiinaRioInspector
         if (searched)
         {
             scriptRows.Add(new InspectionRow("Keys", keys is null ? "not found in the game's executables" : $"found in {keys.Executable}"));
+        }
+
+        if (keys?.Known is { } known)
+        {
+            scriptRows.Add(new InspectionRow("Known game", DescribeKnown(known)));
         }
 
         sections.Add(new InspectionSection("Scripts", scriptRows));
@@ -81,12 +84,55 @@ internal static class ShiinaRioInspector
         else if (unsupported > 0)
         {
             findings.Add(
-                $"{unsupported} of the {storyCount} .TXT scripts use an extra encryption step vnt doesn't support. " +
-                "Extract the scripts with GARbro and use 'vnt unpack --from-folder'.");
+                $"{unsupported} of the {storyCount} .TXT scripts use extra encryption steps vnt doesn't support yet " +
+                "(they come with Shiina Rio 2.49 and later). Extract the scripts with GARbro and use " +
+                "'vnt unpack --from-folder'.");
         }
 
         string? engineName = ini is { IsShiinaRio: true, Version: { } version } ? $"Shiina Rio {version} (from RIO.INI)" : null;
         return new InspectionReport(sections, findings, engineName);
+    }
+
+    /// <summary>
+    /// The game's keys, looked for once an archive holds encrypted story scripts: they decide what can be read, so
+    /// they come before the counts. <c>Searched</c> is false when no script needs them.
+    /// </summary>
+    private static (bool Searched, WarcScheme? Keys) FindKeys(ShiinaRioEngine engine, string gameDirectory, IReadOnlyList<string> archives)
+    {
+        foreach (string path in archives)
+        {
+            try
+            {
+                using WarcReader reader = WarcReader.Open(path);
+                if (reader.WarcEntries.Any(e => ShiinaRioEngine.IsStoryScript(e.Path) && e.Row.IsEncrypted))
+                {
+                    return (true, engine.FindKeys(gameDirectory, reader));
+                }
+            }
+            catch (VntException)
+            {
+                // Reported with the archives.
+            }
+        }
+
+        return (false, null);
+    }
+
+    /// <summary>For example "Libra of the Vampire Princess: extra steps (YuruPlusCrypt), decode table".</summary>
+    private static string DescribeKnown(KnownScheme known)
+    {
+        var parts = new List<string>();
+        if (known.Extra is { } extra)
+        {
+            parts.Add(extra.IsSupported ? $"extra steps ({extra.Variant})" : $"extra steps ({extra.Variant}, not supported yet)");
+        }
+
+        if (known.DecodeTable is not null)
+        {
+            parts.Add("decode table");
+        }
+
+        return parts.Count == 0 ? known.Title : $"{known.Title}: {string.Join(", ", parts)}";
     }
 
     private static InspectionSection InspectFolder(

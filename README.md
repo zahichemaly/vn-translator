@@ -16,9 +16,11 @@ Shiina Rio games (`.WAR` archives) can be translated end to end too, tested in a
 - **Getting the text:** the engine encrypts the story's `.TXT` scripts with each game's own keys. `vnt unpack`
   finds them in the game's program and decrypts the scripts itself; files extracted by GARbro still work, through
   `vnt unpack --from-folder`.
+- **Engine 2.49 and later:** these add steps whose data isn't in the game's program. vnt carries it for the games
+  GARbro's database knows (see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)), so their scripts unpack too.
 - **The patch:** a copy of the script archive with the translations in it. `vnt install` keeps the original as
   `.BAK`.
-- **Not yet:** the choices.
+- **Not yet:** the choices, and patches for engine 2.49 and later.
 
 Story text in KAG `.ks` scripts is read too. `vnt translate` fills empty lines with Claude, GPT or a local model,
 with the game's story and characters from VNDB; it hasn't been tried in a real game yet. See
@@ -76,7 +78,8 @@ Publish the single-file `vnt.exe` to `artifacts/publish/Vnt.Cli/release_win-x64/
 dotnet publish src/Vnt.Cli -c Release -r win-x64
 ```
 
-The shipped program uses only the .NET standard library. MSTest is used for tests only.
+The shipped program uses only the .NET standard library. MSTest is used for tests only. Data from GARbro's game
+database is built in; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 For AI coding agents:
 - **`CLAUDE.md`:** the project's rules, commands and known pitfalls.
