@@ -157,6 +157,20 @@ public sealed class ShiinaRioEngineTests
     }
 
     [TestMethod]
+    public async Task SuggestWrap_For1280WideWindows_Is52ColumnsAnd4Rows()
+    {
+        using var temp = new TempDirectory();
+        string game = temp.CreateDirectory("game");
+        WriteIni(game, "[Rio Shiina v2.50]\r\nWindowWidth=1280\r\nWindowHeight=720\r\n");
+
+        Vnt.Core.Text.WrapSettings? wrap = await Engine().SuggestWrapAsync(game, "project", null, CancellationToken.None);
+
+        Assert.AreEqual(52, wrap!.Width);
+        Assert.AreEqual(4, wrap.MaxLines);
+        Assert.AreEqual(100, wrap.MinScale);
+    }
+
+    [TestMethod]
     public async Task SuggestWrap_Is48ColumnsAnd3Rows_WithoutShrinking()
     {
         Vnt.Core.Text.WrapSettings? wrap = await Engine().SuggestWrapAsync("game", "project", null, CancellationToken.None);

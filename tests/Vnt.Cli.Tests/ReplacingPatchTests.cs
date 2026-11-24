@@ -67,6 +67,49 @@ public sealed class ReplacingPatchTests
         Assert.IsFalse(File.Exists(bak));
     }
 
+    /// <summary>
+    /// Chapter 1 is read from data.fakearc and chapter 2 from patch.fakearc (it wins over data.fakearc's copy), so a
+    /// patch for both replaces both archives, each with its own .BAK. A later patch for chapter 1 alone puts
+    /// patch.fakearc back.
+    /// </summary>
+    [TestMethod]
+    public async Task APatch_ReplacesEveryArchiveItsScriptsComeFrom()
+    {
+        (TestCli cli, string game, string project) = await TranslatedAsync(new FakeEngine { ReplacesArchive = true });
+        using TestCli owned = cli;
+        const string ch02 = "scenario/ch02.fakescript";
+        FakeGame.Translate(TranslationFile(project, ch02), new() { [$"{ch02}#0001"] = "Hello!" });
+        await cli.RunOkAsync("import");
+        byte[] data = File.ReadAllBytes(Path.Combine(game, "data.fakearc"));
+        byte[] officialPatch = File.ReadAllBytes(Path.Combine(game, "patch.fakearc"));
+
+        CliResult repack = await cli.RunOkAsync("repack");
+        AssertMentions(repack.Out, $"Built {Path.Combine(project, "build", "data.fakearc")}");
+        AssertMentions(repack.Out, $"Built {Path.Combine(project, "build", "patch.fakearc")}");
+        Assert.IsFalse(FakeGame.ReadArchive(Path.Combine(project, "build", "data.fakearc"))["scenario/ch02.fakescript"].Contains("Hello", StringComparison.Ordinal),
+            "Chapter 2 goes where the game reads it from, not into data.fakearc.");
+
+        CliResult install = await cli.RunOkAsync("install");
+        AssertMentions(install.Out, "Renamed the game's own data.fakearc to data.fakearc.BAK");
+        AssertMentions(install.Out, "Renamed the game's own patch.fakearc to patch.fakearc.BAK");
+        AssertMentions(install.Out, "Installed data.fakearc, patch.fakearc into");
+        Assert.AreEqual("ナツ: Hello!", FakeGame.ReadArchive(Path.Combine(game, "patch.fakearc"))[ch02].Split('\n')[0]);
+
+        // A patch that no longer touches chapter 2 puts patch.fakearc back.
+        FakeGame.Translate(TranslationFile(project, ch02), new() { [$"{ch02}#0001"] = "" });
+        await cli.RunOkAsync("import");
+        await cli.RunOkAsync("repack");
+        Assert.IsFalse(File.Exists(Path.Combine(project, "build", "patch.fakearc")), "The stale build is gone.");
+        await cli.RunOkAsync("install");
+        CollectionAssert.AreEqual(officialPatch, File.ReadAllBytes(Path.Combine(game, "patch.fakearc")));
+        Assert.IsFalse(File.Exists(Path.Combine(game, "patch.fakearc.BAK")));
+
+        CliResult uninstall = await cli.RunOkAsync("uninstall");
+        AssertMentions(uninstall.Out, "Put the game's own data.fakearc back from data.fakearc.BAK");
+        CollectionAssert.AreEqual(data, File.ReadAllBytes(Path.Combine(game, "data.fakearc")));
+        CollectionAssert.AreEqual(officialPatch, File.ReadAllBytes(Path.Combine(game, "patch.fakearc")));
+    }
+
     [TestMethod]
     public async Task Uninstall_WithoutTheBak_LeavesTheArchiveAlone()
     {

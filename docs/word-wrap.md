@@ -65,18 +65,25 @@ lines, and vnt sets that up for you.
 
 ## Shiina Rio games
 
-These games draw messages in a fixed-width font. `vnt init` sets up their word wrap:
+vnt breaks these games' rows itself, counted in columns, and `vnt init` sets up their word wrap from the game's
+window size:
 
 ```
 Word wrap: 48 columns, up to 3 lines (detected from the game; check it with 'vnt repack --wrap-test').
 ```
 
-- **Columns, not pixels:** a row holds 48 letters, digits or spaces, or 24 Japanese characters, which take two
-  columns each. The game breaks rows there by itself, even inside words, so vnt's rows never reach that edge.
-- **3 rows:** a fourth would push the first out of the window.
-- **Long lines become more messages:** these games can't draw text smaller. A translation that needs more than 3
-  rows is split into messages of up to 3 rows, one click each, with the speaker's name shown again. `repack`
-  and `validate` count them:
+| Window | Rows | Why |
+|---|---|---|
+| 800×600 | 48 columns, 3 rows | A fixed-width font. The game breaks rows after 57 columns, even inside words; a fourth row pushes the first out |
+| 1280 wide | 52 columns, 4 rows | A proportional font. The game breaks rows between words, after about 56 characters; a fifth row runs into the buttons |
+
+- **Columns:** a letter, digit or space is one column; a Japanese character takes two.
+- **Under the game's own width:** vnt's rows end before the game would break them, so the game never breaks them
+  again.
+- **Long lines become more messages:** these games can't draw text smaller. A translation that needs more rows
+  than the window shows is split into more messages, one click each, with the speaker's name shown again. That
+  also keeps every message short enough: in 1280-wide games, a message far longer than the window crashes the
+  game. `repack` and `validate` count them:
 
   ```
   1 line too long for the message window is split into several messages, one click each.

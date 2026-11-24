@@ -49,6 +49,8 @@ Run 'vnt uninstall' to put the original back. Installing again needs a new 'vnt 
   installed.
 - **Installing an updated patch** keeps the `.BAK` as it is and only replaces `BR_T.WAR`:
   `Kept BR_T.WAR.BAK, the original from an earlier install`.
+- **A patch of several archives** (when the scripts come from more than one) installs each the same way, each
+  with its own `.BAK`. If an updated patch no longer needs one of them, its original is put back.
 - **The patch is moved,** not copied, so run `vnt repack` before installing again.
 - **"The game reads its files from …":** the game uses the folder its registry entry names, not the folder you
   gave `vnt init`, so a patch installed there wouldn't show. Run `vnt config game "<that folder>"` and install

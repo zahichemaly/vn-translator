@@ -38,6 +38,18 @@ public interface IEngine
     PatchKind Patch => PatchKind.NewArchive;
 
     /// <summary>
+    /// For engines whose patch replaces archives (<see cref="Patch"/>): the game archive each patched file goes into,
+    /// by entry path. That's the archive the game reads the file from, so a patch may replace several. The default
+    /// puts every file into <see cref="ChoosePatchFileName"/>.
+    /// </summary>
+    IReadOnlyDictionary<string, string> AssignPatchArchives(string gameDirectory, IReadOnlyCollection<string> entryPaths)
+    {
+        string archive = ChoosePatchFileName(gameDirectory);
+        return entryPaths.Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(path => path, _ => archive, StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
     /// Why a patch installed in this folder wouldn't reach the game, such as a game that reads its files from another
     /// install; null when it would. <c>init</c> warns with it and <c>install</c> refuses.
     /// </summary>

@@ -240,7 +240,11 @@ internal static class PipelineCommands
                 $"{(result.SplitLines == 1 ? "is" : "are")} split into several messages, one click each.");
         }
 
-        context.Out.WriteLine($"Built {result.PatchPath}{EncryptionNote(result)}");
+        foreach (string patchPath in result.PatchPaths)
+        {
+            context.Out.WriteLine($"Built {patchPath}{EncryptionNote(result)}");
+        }
+
         context.Out.WriteLine("Next: vnt install");
         return ExitCodes.Success;
     }

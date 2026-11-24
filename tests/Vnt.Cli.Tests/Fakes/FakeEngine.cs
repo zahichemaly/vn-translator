@@ -51,6 +51,21 @@ internal sealed class FakeEngine : IEngine
             .Select(p => ReplacesArchive && File.Exists(p + ".BAK") ? p + ".BAK" : p)
             .ToList();
 
+    /// <summary>For a patch that replaces archives: each file goes into the last archive holding it, as Shiina Rio's do.</summary>
+    public IReadOnlyDictionary<string, string> AssignPatchArchives(string gameDirectory, IReadOnlyCollection<string> entryPaths)
+    {
+        var holders = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (string path in FindArchives(gameDirectory, null))
+        {
+            foreach (string entry in FakeGame.ReadArchive(path).Keys)
+            {
+                holders[GetOverrideKey(entry)] = Path.GetFileName(path).Replace(".BAK", "", StringComparison.Ordinal);
+            }
+        }
+
+        return entryPaths.ToDictionary(p => p, p => holders[GetOverrideKey(p)], StringComparer.OrdinalIgnoreCase);
+    }
+
     public string ChoosePatchFileName(string gameDirectory)
     {
         if (ReplacesArchive)

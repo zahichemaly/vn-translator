@@ -2,9 +2,10 @@
 
 The second Shiina Rio game, and the first on engine v2.50. It was tested on 2026-11-24 to see whether vnt's native
 decryption (milestone 8.6, built on [the fifth game](TEST-GAME5.md)) works on another game. vnt now unpacks all
-132 of its scripts: the keys come from its exe, the v2.50 steps and the decode table from vnt's list of known games
-(imported from GARbro's database). Patches for v2.50 aren't supported yet. Findings come from vnt's debug build and
-from probes; the game folder wasn't modified. Real-game tests run when `VNT_TEST_GAME6` points to its folder.
+132 of its scripts and builds patches the game reads: the keys come from its exe, the v2.50 steps and the decode
+table from vnt's list of known games (imported from GARbro's database). Findings come from vnt's debug build, from
+probes and from in-game checks; after each check the game folder was put back as it was. Real-game tests run when
+`VNT_TEST_GAME6` points to its folder.
 
 | | |
 |---|---|
@@ -32,7 +33,7 @@ from probes; the game folder wasn't modified. Real-game tests run when `VNT_TEST
     and has no finding about scripts it can't read.
   - **`vnt unpack`** extracts all 132 scripts in about a second: 31,875 lines in 131 of them (`DUMMY.TXT` has
     none). Every one is byte for byte the probes' own decryption.
-  - **`vnt repack`** refuses v2.49+ games until a patch is checked in the game.
+  - **`vnt repack`** refused v2.49+ games at first. Since the in-game checks below, it builds their patches.
 
 ## Findings
 
@@ -141,8 +142,39 @@ and its source together decrypt every script to clean Shift-JIS text.
     second.
 - **Could come from the exe instead:** this game's Seed and picture are in its exe (see above), so for games like
   it the list isn't needed. The decode table and the variant's code are not.
-- **Patches (not yet):** GARbro applies both steps to every entry of 0x400 bytes or more, encrypted or not. If the
-  game does the same, a patch's entries must have them applied in reverse, or stay under 0x400 bytes. `repack`
-  refuses 2.49+ games until that's checked in the game.
-- **Two script archives:** `T` and `P1` both hold story scripts, so a patch would replace two archives, as 8.5
-  needs for the choices.
+- **Patches (done, see below):** the game applies both steps to a patch's unencrypted entries too, so `repack`
+  applies them in reverse.
+- **Two script archives:** `T` and `P1` both hold story scripts, so the patch replaces both (done, see below).
+
+## Patching it (2026-11-24)
+
+Four rounds in the game, each started with a New Game. The first scene is `E-KYO01_01.TXT` in `LIBRAES_T.WAR`;
+its first message is "So bright...".
+
+1. **Do the 2.50 steps reach a patch's files?** Two trial `LIBRAES_T.WAR` built by vnt's writer, the first
+   message of every script tagged: `[A]` with the steps applied in reverse, `[B]` without.
+   - **Result:** patch A showed "A So bright...". The game applies its steps to unencrypted entries too, as
+     GARbro's reader does, so patches must apply them in reverse.
+   - **Brackets:** `[` and `]` weren't drawn. The game's own English uses them only 5 times, as `[a]` around
+     leftover translator notes. `validate` now reports them.
+2. **vnt's ruler** (`vnt repack --wrap-test`, built and installed by vnt itself): it showed, but ran past the
+   window's right edge. This engine breaks rows only at spaces, so a ruler with no spaces can't measure it.
+3. **A test page for an engine that wraps at spaces:**
+   - **Too long crashes:** 100 numbered words (399 characters) crashed the game before drawing anything. Its own
+     longest line is 254 characters, so the limit lies between the two.
+   - **60 numbered words** (239 characters): 13 to a row (51 characters of digits), 4 rows, and a 5th running
+     into the button bar.
+   - **The game's own 254-character line:** rows of 55–60 characters, 4 full rows and a short 5th left of the
+     buttons.
+   - **vnt's `_r` breaks are kept:** a sample broken at 48 columns showed exactly those rows. Unbroken, the game
+     put about 56 characters on a row.
+   - **Layout:** for 1280-wide windows, rows of at most 52 columns and 4 rows (`ShiinaRioEngine.Layout`).
+     4 × 52 also keeps every message far under the crash.
+4. **The real patch, all through vnt** (`export`, `import`, `validate`, `repack`, `install`):
+   - **What changed:** three lines of the first scene, one of them 297 characters, and one line of an omake
+     script in `LIBRAES_P1.WAR`.
+   - **What `repack` built:** `LIBRAES_P1.WAR` and `LIBRAES_T.WAR`, the steps applied in reverse, and the long
+     line split in two.
+   - **What `install` did:** it renamed `LIBRAES_P1.WAR` to `.BAK` and kept the existing `LIBRAES_T.WAR.BAK`.
+   - **Result:** "perfect": the markers showed, and the long line came as two messages that fit the box. `vnt
+     uninstall` then put both originals back.

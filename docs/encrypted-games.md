@@ -121,8 +121,9 @@ carries both for the games it knows: about 130, taken from the game database of
 
   Extract the scripts with GARbro, as below.
 
-**Patches** for these versions aren't supported yet: `vnt repack` says so. The game may apply its extra steps to
-the patch's files too, which hasn't been checked in a game.
+**Patches** for known games work as usual: these games apply their extra steps to a patch's files too, so `vnt
+repack` builds the patch with the steps already undone. For a game vnt doesn't know, or one whose steps it can't
+undo, `repack` stops and says so.
 
 ### Extract the scripts with GARbro
 

@@ -4,6 +4,10 @@
 8.5, the choices, is next. The findings this plan rests on are in [TEST-GAME5.md](TEST-GAME5.md).
 - **8.6:** `vnt unpack` reads the test game's encrypted scripts itself, with keys it finds in `BR.EXE`; GARbro is
   only the fallback now.
+- **A second game (v2.50, [TEST-GAME6.md](TEST-GAME6.md)):** unpacks and patches end to end, checked in the game.
+  - **The 2.50 steps:** they come from a built-in list of known games.
+  - **Patches that replace several archives:** built for it, and needed by 8.5 too.
+  - **Its layout:** 52 columns × 4 rows, from the 1280-wide window.
 - **8.0:** six rounds of checks in the game settled the design. Four small confirmations are open (see
   [8.0](#80-checks-in-the-game-before-code)).
 - **8.1:** `vnt init` recognizes the test game, and `vnt inspect` reads all ten archive indexes. It reports the
@@ -447,7 +451,8 @@ next to it, renamed. There's no backup folder. For each patch file, `BR_T.WAR` f
 - **Script format:** a second `IScriptFormat` for `.SCN` that changes only the choice strings. IDs follow the
   strings' order (`SRC_MAIN.SCN#c03`); untranslated files stay byte for byte.
 - **Patch:** `BR_S.WAR` rebuilt the same way as `BR_T.WAR`. `START.SCN` is in the same archive and is copied
-  unchanged.
+  unchanged. Patches that replace several archives already work (built for the second game), so this needs no
+  core change.
 - **Checks in the game first,** as in 8.0: one changed choice, longer than the original, stored unencrypted.
 - **Also in reach:** the `《選択肢》` label and other short strings in `START.SCN`, if the game shows them.
 
@@ -497,7 +502,8 @@ next to it, renamed. There's no backup folder. For each patch file, `BR_T.WAR` f
   - **Tests:** the real-game test checks the keys found (a 33,438-byte image, the helper numbers) and every
     script. Unit tests build a made-up executable and archive, and check the cipher and `Spread` against answers
     from the independent Python probe.
-- **A second game (v2.50, 2026-11-24, [TEST-GAME6.md](TEST-GAME6.md)):** all 132 scripts unpack; patches not yet.
+- **A second game (v2.50, 2026-11-24, [TEST-GAME6.md](TEST-GAME6.md)):** all 132 scripts unpack, and its patches
+  work in the game.
   - **Base keys:** found in its exe after small fixes. `RIO.INI` is in English there, and the picture runs 13 KB
     further than in BR.EXE, through an extra block.
   - **Choosing the picture's length** changed: each sample's allowed picture bytes are found once, then every
@@ -505,7 +511,15 @@ next to it, renamed. There's no backup folder. For each patch file, `BR_T.WAR` f
   - **v2.50's extra steps and the decode table** come from vnt's list of known games (`Warc/KnownSchemes.json`),
     imported from GARbro's database by choice (see Engine data above). 14 of its 35 games with extra steps use
     variants vnt has code for. Unknown games and other variants are refused with a message, never read wrong.
-  - **Patches for 2.49+:** `repack` refuses them until one is checked in the game.
+  - **Patches for 2.49+:** the game applies its steps to a patch's unencrypted files too, so `repack` applies them
+    in reverse (checked in the game). Unknown games and unsupported variants are still refused.
+  - **Patches that replace several archives (done ahead of 8.5):** each patched script goes into the archive the
+    game reads it from (`IEngine.AssignPatchArchives`). `repack` builds one patch per archive and records them in
+    `PatchFileNames`; `install` and `uninstall` handle each with its own `.BAK`. The second game needs it for
+    `LIBRAES_T.WAR` and `LIBRAES_P1.WAR`.
+  - **Its layout:** the engine breaks rows only at spaces, after about 56 characters, and shows 4 rows in a
+    1280-wide window. Messages far longer than the window crash it. vnt suggests 52 columns × 4 rows for 1280-wide
+    windows, and 48 × 3 otherwise.
 
 ### Later
 

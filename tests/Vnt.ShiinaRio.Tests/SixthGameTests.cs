@@ -2,7 +2,9 @@ using System.Security.Cryptography;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Vnt.Core;
 using Vnt.Core.Engines;
+using Vnt.Core.Pipeline;
 using Vnt.ShiinaRio.Warc;
+using Vnt.Testing;
 
 namespace Vnt.ShiinaRio.Tests;
 
@@ -40,7 +42,7 @@ public sealed class SixthGameTests
         var engine = new ShiinaRioEngine();
 
         // LIBRAES_D.WAR comes first and has few small encrypted entries: the keys are checked with every archive's.
-        using (var first = (WarcReader)engine.Archive!.Open(Path.Combine(game, "LIBRAES_D.WAR")))
+        using (var first = (WarcReader)engine.Archive!.Open(Installer.FindOriginal(game, "LIBRAES_D.WAR")))
         {
             WarcScheme scheme = first.Scheme ?? throw new AssertFailedException("No keys found in the game's executable.");
             Assert.AreEqual("LIBRAeS.exe", scheme.Executable, ignoreCase: true);
@@ -54,7 +56,7 @@ public sealed class SixthGameTests
         var scripts = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
         foreach (string archive in new[] { "LIBRAES_D.WAR", "LIBRAES_P1.WAR", "LIBRAES_T.WAR" })
         {
-            using var reader = (WarcReader)engine.Archive.Open(Path.Combine(game, archive));
+            using var reader = (WarcReader)engine.Archive.Open(Installer.FindOriginal(game, archive));
             foreach (WarcEntry entry in reader.WarcEntries.Where(e => ShiinaRioEngine.IsStoryScript(e.Path)))
             {
                 using var output = new MemoryStream();
@@ -72,6 +74,48 @@ public sealed class SixthGameTests
 
         Assert.AreEqual(132, scripts.Count);
         Assert.AreEqual(ProbeDigest, Convert.ToHexStringLower(hash.GetHashAndReset()));
+    }
+
+    /// <summary>
+    /// A patch for both script archives, as repack builds it: one script changed in each, the 2.50 steps applied in
+    /// reverse (the game read such a patch, dev-docs/TEST-GAME6.md). Read back through the game's steps, the changed
+    /// scripts come out as written and an untouched encrypted one as the game ships it.
+    /// </summary>
+    [TestMethod]
+    public async Task APatchForBothScriptArchives_ReadsBackThroughTheGamesSteps()
+    {
+        string game = GameOrSkip();
+        var engine = new ShiinaRioEngine();
+        using var temp = new TempDirectory();
+        string[] entries = ["E-KYO01_01.TXT", "E-OMK_RKCC.TXT", "E-AO01_01.TXT"];
+
+        IReadOnlyDictionary<string, string> owners = ((IEngine)engine).AssignPatchArchives(game, entries);
+
+        Assert.AreEqual("LIBRAES_T.WAR", owners["E-KYO01_01.TXT"]);
+        Assert.AreEqual("LIBRAES_P1.WAR", owners["E-OMK_RKCC.TXT"]);
+        foreach ((string entry, string archive) in owners.Where(o => o.Key != "E-AO01_01.TXT"))
+        {
+            string original = Installer.FindOriginal(game, archive);
+            byte[] changed = System.Text.Encoding.ASCII.GetBytes($"; changed by a test\r\n{new string('x', 3000)}\r\n");
+            File.WriteAllBytes(temp.Combine(entry), changed);
+            string patchPath = temp.Combine(archive);
+            await engine.Archive!.BuildAsync(patchPath, [new PackFile(entry, temp.Combine(entry))], original, temp.Root, CancellationToken.None);
+
+            using var keys = (WarcReader)engine.Archive!.Open(original);
+            using WarcReader patch = WarcReader.Open(patchPath);
+            patch.Scheme = keys.Scheme;
+            patch.EngineVersion = 2500;
+            using var back = new MemoryStream();
+            await patch.ExtractAsync(patch.WarcEntries.Single(e => e.Path == entry), back, CancellationToken.None);
+            CollectionAssert.AreEqual(changed, back.ToArray(), entry);
+
+            WarcEntry untouched = patch.WarcEntries.First(e => e.Path != entry && e.Row.IsEncrypted && e.Row.StoredSize > 0x1000);
+            using var kept = new MemoryStream();
+            using var shipped = new MemoryStream();
+            await patch.ExtractAsync(untouched, kept, CancellationToken.None);
+            await keys.ExtractAsync(keys.WarcEntries.Single(e => e.Path == untouched.Path), shipped, CancellationToken.None);
+            CollectionAssert.AreEqual(shipped.ToArray(), kept.ToArray(), untouched.Path);
+        }
     }
 
     [TestMethod]

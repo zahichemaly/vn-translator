@@ -32,7 +32,7 @@ These games can't show some characters, so `validate` reports each one as an err
 | `_` | It starts the game's codes |
 | The vertical bar | It isn't drawn correctly |
 | `\` | It's drawn as `¥` |
-| `*` `+` `@` `~` | The game leaves them out |
+| `*` `+` `@` `~` `[` `]` | The game leaves them out |
 | `é` and other letters outside Shift-JIS | The game reads only Shift-JIS |
 
 - **Line starts:** a line can't start with `;` (a comment) or `【` (a speaker name).

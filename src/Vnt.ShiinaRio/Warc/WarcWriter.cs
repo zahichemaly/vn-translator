@@ -9,15 +9,21 @@ namespace Vnt.ShiinaRio.Warc;
 /// replaced files are appended after it, stored with zlib and without the game's encryption, and a new index is
 /// written. Only the replaced files' rows change (offset, sizes, flags), so every other entry and every leftover
 /// row stays exactly as the game shipped it. No per-game keys are needed: the index is encrypted with the engine's
-/// built-in key, and the game reads unencrypted entries (dev-docs/TEST-GAME5.md).
+/// built-in key, and the game reads unencrypted entries (dev-docs/TEST-GAME5.md). From engine 2.49 the game's extra
+/// steps reach unencrypted entries too, so they're applied in reverse (dev-docs/TEST-GAME6.md).
 /// </summary>
 internal static class WarcWriter
 {
     /// <summary>The flags of the entries we write: YPK-compressed, not encrypted (checked in the game).</summary>
     public const uint StoredFlags = 0x00000003;
 
+    /// <param name="extra">
+    /// The game's extra steps (engine 2.49 and later), applied in reverse so the game's own steps undo them: the
+    /// step after unpacking on the file, then the one before unpacking on the stored data. Null for none.
+    /// </param>
     public static async Task WriteAsync(
-        string originalPath, string outputPath, IReadOnlyList<PackFile> files, CancellationToken cancellationToken)
+        string originalPath, string outputPath, IReadOnlyList<PackFile> files, CancellationToken cancellationToken,
+        WarcExtraStep? extra = null)
     {
         using WarcReader original = WarcReader.Open(originalPath);
         string name = Path.GetFileName(originalPath);
@@ -45,7 +51,7 @@ internal static class WarcWriter
 
                 foreach ((int row, byte[] contents) in replaced)
                 {
-                    byte[] stored = Ypk.Pack(contents, masked: false);
+                    byte[] stored = Pack(contents, extra);
                     rows[row] = rows[row] with
                     {
                         Offset = Checked(output.Position, name),
@@ -73,6 +79,24 @@ internal static class WarcWriter
         {
             File.Delete(temporary);
         }
+    }
+
+    /// <summary>
+    /// A file as the patch stores it: YPK without the mask and, for a game with extra steps, those steps applied so
+    /// the game's reader (keys, first step, unpacking, second step) gives the file back. Both steps are XORs.
+    /// </summary>
+    internal static byte[] Pack(byte[] contents, WarcExtraStep? extra)
+    {
+        byte[] unpacked = contents;
+        if (extra is not null)
+        {
+            unpacked = contents.ToArray();
+            extra.AfterUnpacking(unpacked);
+        }
+
+        byte[] stored = Ypk.Pack(unpacked, masked: false);
+        extra?.BeforeUnpacking(stored.AsSpan(WarcFormat.EntryHeaderSize));
+        return stored;
     }
 
     /// <summary>WARC offsets are 32-bit.</summary>

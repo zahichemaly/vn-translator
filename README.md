@@ -17,10 +17,11 @@ Shiina Rio games (`.WAR` archives) can be translated end to end too, tested in a
   finds them in the game's program and decrypts the scripts itself; files extracted by GARbro still work, through
   `vnt unpack --from-folder`.
 - **Engine 2.49 and later:** these add steps whose data isn't in the game's program. vnt carries it for the games
-  GARbro's database knows (see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)), so their scripts unpack too.
-- **The patch:** a copy of the script archive with the translations in it. `vnt install` keeps the original as
+  GARbro's database knows (see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)), so their scripts unpack and
+  their patches work too (tested in a 2.50 game).
+- **The patch:** a copy of each script archive with the translations in it. `vnt install` keeps each original as
   `.BAK`.
-- **Not yet:** the choices, and patches for engine 2.49 and later.
+- **Not yet:** the choices.
 
 Story text in KAG `.ks` scripts is read too. `vnt translate` fills empty lines with Claude, GPT or a local model,
 with the game's story and characters from VNDB; it hasn't been tried in a real game yet. See

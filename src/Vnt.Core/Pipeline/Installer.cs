@@ -61,6 +61,11 @@ public static class Installer
 
     public static async Task<InstallResult> InstallAsync(Project project, IEngine engine, CancellationToken cancellationToken)
     {
+        if (engine.Patch == PatchKind.ReplacesArchive)
+        {
+            return await ReplaceArchivesAsync(project, engine, cancellationToken);
+        }
+
         string? patchFileName = project.Config.PatchFileName;
         string? built = patchFileName is null ? null : Path.Combine(project.BuildDirectory, patchFileName);
         if (patchFileName is null || built is null || !File.Exists(built))
@@ -82,9 +87,7 @@ public static class Installer
             Remove(project, gameDirectory, old, new UninstallLists());
         }
 
-        return engine.Patch == PatchKind.ReplacesArchive
-            ? await ReplaceArchiveAsync(project, gameDirectory, patchFileName, built, cancellationToken)
-            : await AddArchiveAsync(project, gameDirectory, patchFileName, built, previous, cancellationToken);
+        return await AddArchiveAsync(project, gameDirectory, patchFileName, built, previous, cancellationToken);
     }
 
     public static async Task<UninstallResult> UninstallAsync(Project project, CancellationToken cancellationToken)
@@ -125,16 +128,70 @@ public static class Installer
         return new InstallResult(gameDirectory, [patchFileName], backedUp, [], []);
     }
 
-    private static async Task<InstallResult> ReplaceArchiveAsync(
-        Project project, string gameDirectory, string patchFileName, string built, CancellationToken cancellationToken)
+    /// <summary>
+    /// Installs every archive the last repack built (<see cref="ProjectConfig.ReplacedArchives"/>), each replacing the
+    /// game's archive of that name. Archives an earlier install replaced but this patch doesn't are put back first.
+    /// The record always lists what is installed, even when an archive fails halfway.
+    /// </summary>
+    private static async Task<InstallResult> ReplaceArchivesAsync(Project project, IEngine engine, CancellationToken cancellationToken)
     {
-        string target = Path.Combine(gameDirectory, patchFileName);
-        string bakName = patchFileName + BakSuffix;
+        IReadOnlyList<string> names = project.Config.ReplacedArchives();
+        if (names.Count == 0 || names.Any(n => !File.Exists(Path.Combine(project.BuildDirectory, n))))
+        {
+            throw new VntException("No patch has been built yet. Run 'vnt repack' first.");
+        }
+
+        foreach (string name in names)
+        {
+            RequirePlainFileName(project, name);
+        }
+
+        string gameDirectory = RequireGameDirectory(project);
+        if (engine.CheckGameFolder(gameDirectory) is { } problem)
+        {
+            throw new VntException(problem);
+        }
+
+        IReadOnlyList<InstalledFile> previous = project.Config.Installed?.Files ?? Array.Empty<InstalledFile>();
+        foreach (InstalledFile old in previous.Where(f => !names.Contains(f.FileName, StringComparer.OrdinalIgnoreCase)))
+        {
+            Remove(project, gameDirectory, old, new UninstallLists());
+        }
+
+        // Archives still installed from before stay in the record until their new version is in.
+        var installed = previous.Where(f => names.Contains(f.FileName, StringComparer.OrdinalIgnoreCase))
+            .ToDictionary(f => f.FileName, StringComparer.OrdinalIgnoreCase);
+        var renamed = new List<string>();
+        var kept = new List<string>();
+        try
+        {
+            foreach (string name in names)
+            {
+                installed[name] = ReplaceArchive(gameDirectory, name, Path.Combine(project.BuildDirectory, name), renamed, kept);
+            }
+        }
+        finally
+        {
+            InstallRecord? record = installed.Count == 0 ? null : new InstallRecord(DateTimeOffset.UtcNow, [.. installed.Values]);
+            await project.UpdateAsync(c => c with { Installed = record }, cancellationToken);
+        }
+
+        return new InstallResult(gameDirectory, names, [], renamed, kept);
+    }
+
+    /// <summary>
+    /// Replaces one game archive with the built patch, renaming the original to <c>NAME.BAK</c> unless an earlier
+    /// install already did.
+    /// </summary>
+    private static InstalledFile ReplaceArchive(string gameDirectory, string name, string built, List<string> renamed, List<string> kept)
+    {
+        string target = Path.Combine(gameDirectory, name);
+        string bakName = name + BakSuffix;
         string bak = Path.Combine(gameDirectory, bakName);
         if (!File.Exists(target) && !File.Exists(bak))
         {
             throw new VntException(
-                $"Neither {patchFileName} nor {bakName} is in {gameDirectory}, so the patch has nothing to replace. " +
+                $"Neither {name} nor {bakName} is in {gameDirectory}, so the patch has nothing to replace. " +
                 "Check the game folder with 'vnt inspect'.");
         }
 
@@ -158,9 +215,8 @@ public static class Installer
             throw;
         }
 
-        var record = new InstallRecord(DateTimeOffset.UtcNow, [new InstalledFile(patchFileName, bakName, BackupInGameFolder: true)]);
-        await project.UpdateAsync(c => c with { Installed = record }, cancellationToken);
-        return new InstallResult(gameDirectory, [patchFileName], [], madeBak ? [patchFileName] : [], madeBak ? [] : [bakName]);
+        (madeBak ? renamed : kept).Add(madeBak ? name : bakName);
+        return new InstalledFile(name, bakName, BackupInGameFolder: true);
     }
 
     /// <summary>

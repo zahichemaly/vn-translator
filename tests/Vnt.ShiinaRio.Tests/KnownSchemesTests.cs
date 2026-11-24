@@ -180,17 +180,67 @@ public sealed class KnownSchemesTests
     }
 
     [TestMethod]
-    public async Task Patches_ForVersion249AndLater_AreRefusedForNow()
+    public async Task Patches_ForUnknown249Games_AndUnsupportedVariants_AreRefused()
     {
         using var temp = new TempDirectory();
         string original = temp.Combine("G_T.WAR");
         new WarcTestBuilder().AddStored("OP001.TXT", [1, 2, 3]).Write(original);
         string translated = temp.WriteFile("OP001.TXT", "translated");
-        var format = new WarcArchiveFormat(engineVersion: _ => 2500);
+        WarcScheme majime = FakeRioExecutable.Scheme(seed: 23, version: 2500) with
+        {
+            Known = new KnownScheme("Test Game", 2500, [], [], null, new WarcExtraStep("MajimeCrypt", 1, null, 0, 0x400, 0x200)),
+        };
 
-        VntException error = await Assert.ThrowsExactlyAsync<VntException>(() => format.BuildAsync(
+        VntException unknown = await Assert.ThrowsExactlyAsync<VntException>(() => new WarcArchiveFormat(engineVersion: _ => 2500).BuildAsync(
+            temp.Combine("patch.war"), [new Vnt.Core.Engines.PackFile("OP001.TXT", translated)], original, temp.Root, CancellationToken.None));
+        VntException variant = await Assert.ThrowsExactlyAsync<VntException>(() => new WarcArchiveFormat((_, _) => majime, _ => 2500).BuildAsync(
             temp.Combine("patch.war"), [new Vnt.Core.Engines.PackFile("OP001.TXT", translated)], original, temp.Root, CancellationToken.None));
 
-        StringAssert.Contains(error.Message, "2.49 and later");
+        StringAssert.Contains(unknown.Message, "2.49 and later");
+        StringAssert.Contains(variant.Message, "Test Game");
+        StringAssert.Contains(variant.Message, "MajimeCrypt");
+    }
+
+    /// <summary>
+    /// The game applies its extra steps to a patch's unencrypted files too (checked in the sixth test game), so a
+    /// patch applies them in reverse: read back with the game's steps, every file is as written; without them, the
+    /// large one isn't.
+    /// </summary>
+    [TestMethod]
+    public async Task Patches_ForAKnownGame_ApplyItsStepsInReverse()
+    {
+        using var temp = new TempDirectory();
+        string original = temp.Combine("G_T.WAR");
+        new WarcTestBuilder().AddStored("SMALL.TXT", [1, 2, 3]).AddStored("LARGE.TXT", new byte[10]).Write(original);
+        var random = new Random(4);
+        byte[] large = new byte[3000];
+        random.NextBytes(large);
+        var files = new Dictionary<string, byte[]> { ["SMALL.TXT"] = "short"u8.ToArray(), ["LARGE.TXT"] = large };
+        List<Vnt.Core.Engines.PackFile> packFiles = [.. files.Select(f => new Vnt.Core.Engines.PackFile(f.Key, temp.Combine(f.Key)))];
+        foreach ((string name, byte[] contents) in files)
+        {
+            File.WriteAllBytes(temp.Combine(name), contents);
+        }
+
+        WarcScheme scheme = FakeRioExecutable.Scheme(seed: 24, version: 2500) with
+        {
+            Known = new KnownScheme("Test Game", 2500, [], [], DecodeTable(), Step("YuruPlusCrypt", 0x100)),
+        };
+        await new WarcArchiveFormat((_, _) => scheme, _ => 2500).BuildAsync(temp.Combine("patch.war"), packFiles, original, temp.Root, CancellationToken.None);
+
+        using WarcReader patch = WarcReader.Open(temp.Combine("patch.war"));
+        patch.Scheme = scheme;
+        patch.EngineVersion = 2500;
+        foreach ((string name, byte[] contents) in files)
+        {
+            using var output = new MemoryStream();
+            await patch.ExtractAsync(patch.WarcEntries.Single(e => e.Path == name), output, CancellationToken.None);
+            CollectionAssert.AreEqual(contents, output.ToArray(), name);
+        }
+
+        using WarcReader plain = WarcReader.Open(temp.Combine("patch.war"));
+        await Assert.ThrowsExactlyAsync<VntException>(
+            () => plain.ExtractAsync(plain.WarcEntries.Single(e => e.Path == "LARGE.TXT"), Stream.Null, CancellationToken.None),
+            "Without the game's steps, the stored data isn't plain zlib.");
     }
 }

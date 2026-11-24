@@ -151,8 +151,9 @@ public sealed class RioTxtScriptFormatTests
     [TestMethod]
     public void CheckTranslation_ReportsCharactersTheGameMisreads()
     {
-        Assert.AreEqual(0, _format.CheckTranslation("“Hello,” she said… it's fine—really. 100% (ok) [yes] #1 = 1 - 0").Count);
+        Assert.AreEqual(0, _format.CheckTranslation("“Hello,” she said… it's fine—really. 100% (ok) #1 = 1 - 0").Count);
         Assert.AreEqual(1, _format.CheckTranslation("{x}").Count, "Both braces are one problem.");
+        Assert.AreEqual(1, _format.CheckTranslation("[yes]").Count, "The sixth test game drops brackets.");
         Assert.AreEqual(4, _format.CheckTranslation("a*b a+b a@b a~b").Count);
         StringAssert.Contains(_format.CheckTranslation("$5").Single(), "'$'");
         StringAssert.Contains(_format.CheckTranslation("snake_case").Single(), "'_'");

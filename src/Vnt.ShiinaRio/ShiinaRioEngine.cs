@@ -183,6 +183,37 @@ public sealed class ShiinaRioEngine : IEngine
         throw new VntException("None of the game's archives holds .TXT scripts, so there is nothing to patch.");
     }
 
+    /// <summary>
+    /// The archive each patched script goes into: the one the game reads it from, a later archive winning, such as
+    /// <c>LIBRAES_T.WAR</c> for some of a game's scripts and <c>LIBRAES_P1.WAR</c> for others.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> AssignPatchArchives(string gameDirectory, IReadOnlyCollection<string> entryPaths)
+    {
+        var holders = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (string path in FindArchives(gameDirectory, null))
+        {
+            try
+            {
+                using WarcReader reader = WarcReader.Open(path);
+                foreach (WarcEntry entry in reader.WarcEntries)
+                {
+                    holders[GetOverrideKey(entry.Path)] = ArchiveName(path);
+                }
+            }
+            catch (VntException)
+            {
+                // An archive vnt can't read holds nothing it unpacked.
+            }
+        }
+
+        return entryPaths.Distinct(StringComparer.OrdinalIgnoreCase).ToDictionary(
+            path => path,
+            path => holders.TryGetValue(GetOverrideKey(path), out string? archive)
+                ? archive
+                : throw new VntException($"{path} isn't in any of the game's archives, so the patch has nowhere to put it."),
+            StringComparer.OrdinalIgnoreCase);
+    }
+
     /// <summary>The engine finds files by name; archives have no folders.</summary>
     public string GetOverrideKey(string entryPath) => Path.GetFileName(entryPath).ToLowerInvariant();
 
@@ -194,20 +225,43 @@ public sealed class ShiinaRioEngine : IEngine
         Task.FromResult(ShiinaRioInspector.Inspect(this, gameDirectory, _registry, cancellationToken));
 
     /// <summary>
-    /// The engine draws messages in ＭＳ ゴシック, which is monospaced, and breaks rows itself after 48 columns (24
-    /// full-width characters); it shows 3 rows. So translations are wrapped in columns, at most 48 to a row, and
-    /// never drawn smaller: the format has no size code, and long ones are split into more messages instead. Measured
-    /// in the test game (dev-docs/TEST-GAME5.md); <c>vnt repack --wrap-test</c> checks it for another game.
+    /// Translations are wrapped in columns with the engine's own row break (<c>_r</c>), and never drawn smaller: the
+    /// format has no size code, so long ones are split into more messages instead. The window size in RIO.INI tells
+    /// which of the two measured layouts the game has:
+    /// <list type="bullet">
+    /// <item>800×600 (the fifth test game, dev-docs/TEST-GAME5.md): ＭＳ ゴシック, monospaced, broken by the engine
+    /// after 57 columns; 3 rows. Rows of at most 48 columns.</item>
+    /// <item>1280 wide (the sixth, TEST-GAME6.md): a proportional font the engine breaks at spaces after about 56
+    /// characters; 4 rows, a 5th runs into the buttons. Rows of at most 52 columns, under the game's own, so it never
+    /// breaks them again; 4 rows also stay under the length that crashes it (between 254 and 399 characters).</item>
+    /// </list>
+    /// <c>vnt repack --wrap-test</c> checks it for another game.
     /// </summary>
     public Task<WrapSettings?> SuggestWrapAsync(
-        string gameDirectory, string projectDirectory, string? extractedFolder, CancellationToken cancellationToken) =>
-        Task.FromResult<WrapSettings?>(new WrapSettings { Mode = WrapMode.Fixed, Width = RowColumns, MaxLines = MessageRows });
+        string gameDirectory, string projectDirectory, string? extractedFolder, CancellationToken cancellationToken)
+    {
+        (int columns, int rows) = Layout(RioIni.Load(gameDirectory));
+        return Task.FromResult<WrapSettings?>(new WrapSettings { Mode = WrapMode.Fixed, Width = columns, MaxLines = rows });
+    }
 
-    /// <summary>The engine's own row width, in columns (half-width characters).</summary>
+    /// <summary>The row width in columns (half-width characters) and the rows a message shows, for the game's window.</summary>
+    internal static (int Columns, int Rows) Layout(RioIni? ini) =>
+        ini?.WindowWidth >= WideWindow ? (WideRowColumns, WideMessageRows) : (RowColumns, MessageRows);
+
+    /// <summary>Window widths from which the wide layout applies.</summary>
+    public const int WideWindow = 1280;
+
+    /// <summary>The engine's own row width in an 800×600 window, in columns (half-width characters).</summary>
     public const int RowColumns = 48;
 
-    /// <summary>Rows a message window shows; a fourth pushes the first out of sight.</summary>
+    /// <summary>Rows an 800×600 message window shows; a fourth pushes the first out of sight.</summary>
     public const int MessageRows = 3;
+
+    /// <summary>The row width in a 1280-wide window, in columns.</summary>
+    public const int WideRowColumns = 52;
+
+    /// <summary>Rows a 1280-wide message window shows.</summary>
+    public const int WideMessageRows = 4;
 
     public IFontMetrics? LoadFont(string fileName, byte[] data) => null;
 

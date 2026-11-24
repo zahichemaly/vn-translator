@@ -53,11 +53,15 @@ project and stays the same from then on.
 
 **Shiina Rio games:**
 - **The name:** the patch has the name of the game's archive that holds the scripts, such as `BR_T.WAR`.
+- **Several archives:** when the translated scripts come from more than one archive, `repack` builds one patch
+  for each, such as `LIBRAES_T.WAR` and `LIBRAES_P1.WAR`. Each script goes into the archive the game reads it
+  from.
 - **What's in it:** a copy of that archive, built from the original, with the translated scripts swapped in.
   Every other file in it stays exactly as the game shipped it.
 - **Installing it:** `vnt install` keeps the original as `BR_T.WAR.BAK` (see [install](install.md#shiina-rio-games)).
-- **Engine 2.49 and later:** not supported yet. `repack` stops with `vnt can't build patches for Shiina Rio 2.49
-  and later yet`, because the game may apply its extra encryption steps to the patch's files too.
+- **Engine 2.49 and later:** the game's extra encryption steps reach the patch's files too, so `repack` applies
+  them in reverse, for the games in vnt's list (see [Encrypted games](../encrypted-games.md#version-249-and-later)).
+  For other games it stops and says why.
 
 ```
 Patched 4 scripts with 24 translated lines and 3 speaker names.

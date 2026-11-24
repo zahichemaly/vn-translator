@@ -19,6 +19,17 @@ public sealed record ProjectConfig : IVersionedFile
     /// <summary>Our patch's file name in the game folder, chosen at the first repack and kept from then on.</summary>
     public string? PatchFileName { get; init; }
 
+    /// <summary>
+    /// For engines whose patch replaces archives: the game archives the last repack built a patch for, one file each
+    /// in <c>build/</c>. Projects built before a patch could replace several archives have only
+    /// <see cref="PatchFileName"/>, which then names the one.
+    /// </summary>
+    public IReadOnlyList<string>? PatchFileNames { get; init; }
+
+    /// <summary>The archives a patch that replaces archives (re)places: <see cref="PatchFileNames"/>, or the one older projects name.</summary>
+    public IReadOnlyList<string> ReplacedArchives() =>
+        PatchFileNames ?? (PatchFileName is { } one ? [one] : []);
+
     /// <summary>What <c>vnt install</c> put into the game folder; null when nothing is installed.</summary>
     public InstallRecord? Installed { get; init; }
 

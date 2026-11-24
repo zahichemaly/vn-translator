@@ -40,6 +40,8 @@ public sealed class RioTxtScriptFormat : IScriptFormat
         ('+', "the game drops '+'"),
         ('@', "the game drops '@'"),
         ('~', "the game drops '~'"),
+        ('[', "the game drops '[' and ']'"), // seen in the sixth test game (v2.50)
+        (']', "the game drops '[' and ']'"),
     ];
 
     public string Id => "rio-txt";
@@ -146,7 +148,7 @@ public sealed class RioTxtScriptFormat : IScriptFormat
 
     public IReadOnlyList<string> TranslationRules { get; } =
     [
-        "Never use these characters, which the game drops, misreads or crashes on: { } $ _ | \\ * + @ ~",
+        "Never use these characters, which the game drops, misreads or crashes on: { } $ _ | \\ * + @ ~ [ ]",
         "Use plain English letters and punctuation only: no accented letters or emoji.",
         "Don't start a line with ';' or '【'.",
     ];

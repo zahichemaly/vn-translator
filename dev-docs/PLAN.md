@@ -132,9 +132,13 @@ other engines can be added later without changing the core.
       their exact bounds.
     - **`unpack`** reads all 88 scripts without GARbro, identical to its copies; `inspect` says where the keys
       were found.
-    - **A second game (v2.50, [TEST-GAME6.md](TEST-GAME6.md)):** all 132 scripts unpack. The keys come from its
-      exe; v2.50's extra steps and the decode table come from a list of known games built into vnt, imported
-      from GARbro's database (`THIRD-PARTY-NOTICES.md`). Patches for 2.49+ are refused until checked in a game.
+    - **A second game (v2.50, [TEST-GAME6.md](TEST-GAME6.md)):** unpacks and patches end to end, checked in the
+      game.
+      - **Its keys:** from its exe.
+      - **Its 2.50 steps and decode table:** from a list of known games built into vnt, imported from GARbro's
+        database (`THIRD-PARTY-NOTICES.md`).
+      - **Its patch:** replaces two archives, the first that does; vnt builds one patch per archive.
+      - **Its layout:** 52 columns × 4 rows.
   - **Next:** 8.5, the choices in `SRC_MAIN.SCN`.
 - **Also open:** phase 3's remaining UI text (`.tjs`).
 
@@ -314,6 +318,8 @@ public interface IEngine
     IReadOnlyList<string> FindArchives(string gameDirectory, string? ownPatchFileName);  // load order
     string ChoosePatchFileName(string gameDirectory);   // e.g. patch2.xp3, or BR_T.WAR for a replacing patch
     PatchKind Patch { get; }                        // NewArchive (KiriKiri) or ReplacesArchive (Shiina Rio)
+    IReadOnlyDictionary<string, string> AssignPatchArchives(string gameDirectory, IReadOnlyCollection<string> entryPaths);
+                                                    // replacing patches: the archive each file goes into
     string? CheckGameFolder(string gameDirectory);  // why a patch here wouldn't reach the game, or null
     string GetOverrideKey(string entryPath);        // entries with the same key replace each other
     bool IsReplaceable(string archivePath, string entryPath);  // KiriKiri: data.xp3 root files can't be

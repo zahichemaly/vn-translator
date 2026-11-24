@@ -303,16 +303,34 @@ public sealed class WarcArchiveFormat(
             throw new VntException("A Shiina Rio patch is built from the game's original archive, and none was given.");
         }
 
-        // These games may apply their extra steps to the patch's files too, which a patch would have to undo; that
-        // hasn't been checked in a game yet (dev-docs/TEST-GAME6.md).
-        if (engineVersion?.Invoke(Path.GetDirectoryName(Path.GetFullPath(originalArchive))!) >= WarcFormat.ExtraStepsVersion)
+        await WarcWriter.WriteAsync(originalArchive, outputPath, files, cancellationToken, ExtraSteps(originalArchive));
+        return new ArchiveBuildResult();
+    }
+
+    /// <summary>
+    /// The extra steps a patch for this game must apply (engine 2.49 and later): the game applies its own to every
+    /// file of a patch too, encrypted or not (checked in the sixth test game, dev-docs/TEST-GAME6.md). Null for older
+    /// games and for known games without them.
+    /// </summary>
+    private WarcExtraStep? ExtraSteps(string originalArchive)
+    {
+        string directory = Path.GetDirectoryName(Path.GetFullPath(originalArchive))!;
+        if (!(engineVersion?.Invoke(directory) >= WarcFormat.ExtraStepsVersion))
         {
-            throw new VntException(
-                "vnt can't build patches for Shiina Rio 2.49 and later yet: these versions add encryption steps a " +
-                "patch has to allow for, and that hasn't been tried in a game.");
+            return null;
         }
 
-        await WarcWriter.WriteAsync(originalArchive, outputPath, files, cancellationToken);
-        return new ArchiveBuildResult();
+        using WarcReader original = WarcReader.Open(originalArchive);
+        KnownScheme? known = findKeys?.Invoke(directory, original)?.Known;
+        return known switch
+        {
+            null => throw new VntException(
+                "vnt can't build a patch for this game: it uses the extra encryption of Shiina Rio 2.49 and later, and " +
+                "vnt doesn't know this game's."),
+            { Extra: { IsSupported: false } extra } => throw new VntException(
+                $"vnt can't build a patch for {known.Title}: its extra encryption step ({extra.Variant}) isn't " +
+                "supported yet."),
+            _ => known.Extra,
+        };
     }
 }
