@@ -81,7 +81,3 @@ dotnet publish src/Vnt.Cli -c Release -r win-x64
 
 The shipped program uses only the .NET standard library. MSTest is used for tests only. Data from GARbro's game
 database is built in; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
-
-For AI coding agents:
-- **`CLAUDE.md`:** the project's rules, commands and known pitfalls.
-- **`.claude/skills/`:** step-by-step procedures, such as bringing up a new game and handling encrypted games.
