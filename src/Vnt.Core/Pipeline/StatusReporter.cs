@@ -7,8 +7,11 @@ namespace Vnt.Core.Pipeline;
 public sealed record ScriptStatus(string Script, int Lines, int Translated, int Machine, int Reviewed, int Unusable);
 
 /// <param name="FromTranslationFiles">True when counted from translation/ (the working copy), false when from store/.</param>
+/// <param name="ImageCount">Interface images in the project.</param>
+/// <param name="ImagesEdited">Of those, how many have an edited copy (in translation/images, or imported).</param>
 public sealed record StatusResult(
-    IReadOnlyList<ScriptStatus> Scripts, bool FromTranslationFiles, int NameCount, int NamesTranslated, int GlossaryTerms)
+    IReadOnlyList<ScriptStatus> Scripts, bool FromTranslationFiles, int NameCount, int NamesTranslated, int GlossaryTerms,
+    int ImageCount = 0, int ImagesEdited = 0)
 {
     public int Lines => Scripts.Sum(s => s.Lines);
 
@@ -26,7 +29,8 @@ public static class StatusReporter
         bool fromTranslation = ScriptFiles.Enumerate(project.TranslationDirectory).Count > 0;
         string folder = fromTranslation ? project.TranslationDirectory : project.StoreDirectory;
         IReadOnlyList<string> paths = ScriptFiles.Enumerate(folder);
-        if (paths.Count == 0)
+        IReadOnlyList<ImageEntry> images = await ImageFiles.ReadListAsync(project, cancellationToken);
+        if (paths.Count == 0 && images.Count == 0)
         {
             throw new VntException("Nothing to report yet. Run 'vnt unpack' first.");
         }
@@ -54,7 +58,22 @@ public static class StatusReporter
             fromTranslation,
             names?.Names.Count ?? 0,
             names?.Translations().Count ?? 0,
-            glossary?.Terms.Count ?? 0);
+            glossary?.Terms.Count ?? 0,
+            images.Count,
+            images.Count(image => IsEdited(project, image)));
+    }
+
+    /// <summary>
+    /// Whether the image has an edited copy: in translation/images when it differs from the original, otherwise an
+    /// imported one in store/images.
+    /// </summary>
+    private static bool IsEdited(Project project, ImageEntry image)
+    {
+        string copy = ImageFiles.EditPath(project.TranslationDirectory, image.Path);
+        string original = SafePaths.Combine(project.RawDirectory, image.Path);
+        return File.Exists(copy) && File.Exists(original)
+            ? !ImageFiles.SameContents(original, copy)
+            : File.Exists(ImageFiles.EditPath(project.StoreDirectory, image.Path));
     }
 
     private static (string, IReadOnlyList<TextUnit>) Read(TranslationFile file) => (file.Script, file.Units);

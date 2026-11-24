@@ -40,9 +40,13 @@ The lines of `scenario/ch01.ks` are in `translation/scenario/ch01.ks.json`:
 | `source` | The Japanese | No |
 | `translation` | Your English | **Yes** |
 | `status` | `untranslated`, `reviewed`, `machine` (written by AI), or `refused` and `failed` (AI couldn't) | No: `import` sets it |
-| `context` | Where the line is in the script | No |
+| `context` | Where the line is in the script; for interface text, a `note` saying where it's shown | No |
 
 Lines appear in the order the game shows them.
+
+**Interface text** (`"kind": "system"`) comes from the game's menus, captions and message boxes, with a `note`
+such as `menu item` or `message box`. Keep it short, and keep the `&` that marks a menu's shortcut key. See
+[Menus and interface](interface.md).
 
 ## Writing translations
 
@@ -78,6 +82,12 @@ Speaker names, translated once and used everywhere they appear:
 - **`source`** is the name as the game shows it, and **`lines`** is how many lines that speaker has.
 - **Most frequent first,** so the main characters come first.
 - **Leave a name empty** to keep it in Japanese.
+
+## Interface pictures
+
+For KiriKiri games, `translation\images` holds a copy of each interface picture, at its path in the game. Edit
+the ones with Japanese in an image editor, keeping the name, size and format; `import` takes the ones that
+changed. See [Menus and interface](interface.md#interface-pictures).
 
 ## The removed list
 

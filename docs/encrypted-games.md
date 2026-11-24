@@ -1,6 +1,6 @@
 ---
 title: Encrypted games
-nav_order: 6
+nav_order: 7
 ---
 
 # Encrypted games

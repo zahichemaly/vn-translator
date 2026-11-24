@@ -56,6 +56,20 @@ public interface IScriptFormat
 
     /// <summary>Problems that would make the game show a translated speaker name wrong, or crash on it.</summary>
     IReadOnlyList<string> CheckName(string name) => [];
+
+    /// <summary>
+    /// Whether the format's scripts can use text as lookup keys (see <see cref="FindLookupKeys"/>), so <c>unpack</c>
+    /// reads every script of the format for keys before extracting any lines.
+    /// </summary>
+    bool UsesLookupKeys => false;
+
+    /// <summary>
+    /// Text the script uses as a key to look something up, such as a table that maps each question to a picture of
+    /// it, in the same form as <see cref="TextUnit.Source"/>. A line whose text is a key in any script of the game
+    /// isn't offered for translation: translating where the text is shown but not where it's looked up would break
+    /// the lookup.
+    /// </summary>
+    IReadOnlyCollection<string> FindLookupKeys(string path, byte[] data) => [];
 }
 
 /// <summary>What to put into a script.</summary>

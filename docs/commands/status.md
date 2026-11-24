@@ -23,6 +23,7 @@ scenario/ch03.ks      497           0         0        0
 
 Total: 532 of 1,447 lines translated (36.8%).
 Speaker names: 12 of 42 translated.
+Interface images: 3 of 337 edited.
 ```
 
 | Column | Meaning |
@@ -35,6 +36,7 @@ Speaker names: 12 of 42 translated.
 ## What it counts
 
 - **The translation files,** as they are now: what you've written so far, imported or not.
+- **Interface pictures** whose copy in `translation\images` differs from the game's original.
 - **Before the first export,** it counts the unpacked text instead, and says so:
 
   ```

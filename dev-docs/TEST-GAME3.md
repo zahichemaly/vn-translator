@@ -39,6 +39,8 @@ in-game test patch described below is installed by `vnt install` and removed by 
 | System | `scenario/first.ks`, `scenario/system_*.ks`, `scenario/album.ks`, … | 11 | `first.ks` defines macros such as `ps` |
 | Macros | `scenario/macro/*.ks` | 15 | Character, background and window macros (`name`, `rireki-c`, `mess`) |
 | Plugins | `others/*.ks` | 15 | `LayerMotionPlugin.ks` ends with 11 lines of demo text |
+| Interface text | `system/*.tjs`, `others/afterinit.tjs` | 6 scripts | 93 lines (2026-11-24); 2 more left out as lookup keys. `afterinit.tjs` adds 16 menu items with `new KAGMenuItem(` and each argument on its own line |
+| Interface pictures | `image/`, `system/` | 219 | Buttons, dialogs and config captions. Faces (`kao/`), CGs (`eff/`) and gallery thumbnails (`cg-sam/`) are art, which taught vnt those folder names ([UI-TEXT-AND-IMAGES.md](UI-TEXT-AND-IMAGES.md)) |
 
 ## Scenario text
 

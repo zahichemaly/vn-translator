@@ -75,8 +75,9 @@ Speaker names: 0 of 42 translated in names.json.
 Next: translate the files, then run vnt import
 ```
 
-The project's `translation` folder now has one JSON file per script, plus `names.json` for speaker names.
-`vnt open` opens the project folder in Explorer.
+The project's `translation` folder now has one JSON file per script, plus `names.json` for speaker names. For
+KiriKiri games it also has an `images` folder with the interface pictures, such as the title buttons, to edit in
+an image editor (see [Menus and interface](interface.md)). `vnt open` opens the project folder in Explorer.
 
 More: [export](commands/export.md).
 

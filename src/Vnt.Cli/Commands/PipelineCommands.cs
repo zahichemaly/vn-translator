@@ -63,9 +63,26 @@ internal static class PipelineCommands
         string source = fromFolder ?? Count(result.SourceCount, "archive");
         context.Out.WriteLine($"Extracted {Count(result.FileCount, "file")} from {source} into {project.RawDirectory}");
         context.Out.WriteLine($"Found {Count(result.UnitCount, "line")} in {Count(result.ScriptCount, "script")}.");
+        if (result.KeyLines > 0)
+        {
+            context.Out.WriteLine(
+                $"Left out {Count(result.KeyLines, "interface line")} that the game also uses to look things up: " +
+                "translating them would break those lookups.");
+        }
+
+        if (result.ImageCount > 0)
+        {
+            context.Out.WriteLine($"Found {Count(result.ImageCount, "interface image")} to edit; 'vnt export' copies them for editing.");
+        }
+
         if (result.KeptTranslations > 0)
         {
             context.Out.WriteLine($"Kept {Count(result.KeptTranslations, "imported translation")}.");
+        }
+
+        if (result.KeptImages > 0)
+        {
+            context.Out.WriteLine($"Kept {Count(result.KeptImages, "imported image")}.");
         }
 
         if (result.PatchEncryption is { } encryption)
@@ -103,6 +120,15 @@ internal static class PipelineCommands
         {
             context.Out.WriteLine($"Speaker names: {result.NamesTranslated:N0} of {result.NameCount:N0} translated in names.json.");
         }
+
+        if (result.ImageCount > 0)
+        {
+            context.Out.WriteLine(
+                $"Interface images: {result.ImagesEdited:N0} of {result.ImageCount:N0} edited in " +
+                $"{Path.Combine(project.TranslationDirectory, Vnt.Core.Storage.ImageFiles.FolderName)}. Edit the ones with Japanese " +
+                "text, keeping each picture's name, size and format.");
+        }
+
         if (result.NewlyRemovedCount > 0)
         {
             context.Out.WriteLine(
@@ -134,6 +160,11 @@ internal static class PipelineCommands
             context.Out.WriteLine($"Speaker names: {result.NamesTranslated:N0} of {result.NameCount:N0} translated.");
         }
 
+        if (result.ImageCount > 0)
+        {
+            context.Out.WriteLine($"Interface images: {result.ImagesEdited:N0} of {result.ImageCount:N0} edited.");
+        }
+
         context.Out.WriteLine("Next: vnt repack");
         return ExitCodes.Success;
     }
@@ -144,7 +175,7 @@ internal static class PipelineCommands
         Project project = await OpenProjectAsync(services, invocation, context, ct);
         StatusResult result = await StatusReporter.RunAsync(project, ct);
 
-        int nameWidth = Math.Max("Script".Length, result.Scripts.Max(s => s.Script.Length));
+        int nameWidth = Math.Max("Script".Length, result.Scripts.Select(s => s.Script.Length).DefaultIfEmpty(0).Max());
         context.Out.WriteLine($"{"Script".PadRight(nameWidth)}  {"Lines",7}  {"Translated",10}  {"Reviewed",8}  {"Machine",7}");
         foreach (ScriptStatus script in result.Scripts)
         {
@@ -159,6 +190,11 @@ internal static class PipelineCommands
         if (result.NameCount > 0)
         {
             context.Out.WriteLine($"Speaker names: {result.NamesTranslated:N0} of {result.NameCount:N0} translated.");
+        }
+
+        if (result.ImageCount > 0)
+        {
+            context.Out.WriteLine($"Interface images: {result.ImagesEdited:N0} of {result.ImageCount:N0} edited.");
         }
 
         if (!result.FromTranslationFiles)
@@ -186,8 +222,9 @@ internal static class PipelineCommands
             context.Out.WriteLine();
         }
 
+        string images = result.CheckedImages > 0 ? $" and {Count(result.CheckedImages, "edited image")}" : "";
         context.Out.WriteLine(
-            $"Checked {Count(result.CheckedLines, "translated line")}: {Count(result.Errors, "error")}, {Count(result.Warnings, "warning")}.");
+            $"Checked {Count(result.CheckedLines, "translated line")}{images}: {Count(result.Errors, "error")}, {Count(result.Warnings, "warning")}.");
         if (result.Untranslated > 0 || result.NamesUntranslated > 0)
         {
             context.Out.WriteLine(
@@ -223,9 +260,17 @@ internal static class PipelineCommands
             return ExitCodes.Success;
         }
 
-        context.Out.WriteLine(
-            $"Patched {Count(result.ScriptCount, "script")} with {Count(result.LineCount, "translated line")}" +
-            (result.NameCount > 0 ? $" and {Count(result.NameCount, "speaker name")}." : "."));
+        if (result.ScriptCount > 0)
+        {
+            context.Out.WriteLine(
+                $"Patched {Count(result.ScriptCount, "script")} with {Count(result.LineCount, "translated line")}" +
+                (result.NameCount > 0 ? $" and {Count(result.NameCount, "speaker name")}." : "."));
+        }
+
+        if (result.ImageCount > 0)
+        {
+            context.Out.WriteLine($"Added {Count(result.ImageCount, "edited interface image")}.");
+        }
         if (result.ShrunkLines > 0)
         {
             context.Out.WriteLine(

@@ -6,7 +6,7 @@ nav_order: 3
 
 # vnt unpack
 
-Extracts the game's scripts and reads their text into the project.
+Extracts the game's scripts and interface pictures, and reads their text into the project.
 
 ```
 vnt unpack [--from-folder <dir>] [--all]
@@ -15,16 +15,20 @@ vnt unpack [--from-folder <dir>] [--all]
 | Option | Meaning |
 |---|---|
 | `--from-folder <dir>` | Use files extracted by another tool instead of reading the game's archives. Needed for encrypted KiriKiri games |
-| `--all` | Extract every file from the archives, not just scripts |
+| `--all` | Extract every file from the archives, not just scripts and interface pictures |
 
 ## What it does
 
 1. **Reads the game's archives** in the order the game loads them. When two archives hold a file with the same
    name, the later one wins, as in the game. vnt's own installed patch is never read back in.
 2. **Extracts the scripts** into the project's `raw` folder. These copies are never changed.
-3. **Reads every line of text** with its speaker, ready for `vnt export`.
-4. **Keeps your translations:** if you unpack again (for example after a game update), translations you already
-   imported stay with every line whose text didn't change.
+3. **Reads every line of text** with its speaker, ready for `vnt export`. In KiriKiri games that includes the
+   interface text in `.tjs` scripts: the menu bar, captions and message boxes.
+4. **Extracts the interface pictures** of KiriKiri games (title screen, buttons, dialogs) for editing. Story art
+   isn't extracted. See [Menus and interface](../interface.md).
+5. **Keeps your translations:** if you unpack again (for example after a game update), translations you already
+   imported stay with every line whose text didn't change, and edited pictures stay while the game's original is
+   the same.
 
 If anything goes wrong along the way, the project keeps its previous text: the new copy only replaces the old
 one when everything worked.
@@ -41,15 +45,21 @@ vnt unpack
 
 ```
 Project: SomeVN
-Extracted 110 files from 3 archives into C:\Tools\vnt\projects\SomeVN\raw
-Found 50,504 lines in 110 scripts.
+Extracted 757 files from 5 archives into C:\Tools\vnt\projects\SomeVN\raw
+Found 50,850 lines in 154 scripts.
+Left out 13 interface lines that the game also uses to look things up: translating them would break those lookups.
+Found 337 interface images to edit; 'vnt export' copies them for editing.
 Next: vnt export
 ```
+
+- **Left out … interface lines:** the game finds something by that Japanese text, such as the picture for each
+  question, so translating it would break the game's lookup. See [Menus and interface](../interface.md).
 
 When you unpack again after importing translations, it also says how many it kept:
 
 ```
 Kept 1,200 imported translations.
+Kept 3 imported images.
 ```
 
 ## --from-folder

@@ -1,3 +1,4 @@
+using Vnt.Core.Images;
 using Vnt.Core.Models;
 using Vnt.Core.Projects;
 using Vnt.Core.Storage;
@@ -8,19 +9,23 @@ namespace Vnt.Core.Pipeline;
 /// <param name="FileCount">Translation files imported.</param>
 /// <param name="TranslatedCount">Lines in the whole project that now have a translation.</param>
 /// <param name="TotalCount">Lines in the whole project.</param>
+/// <param name="ImagesEdited">Edited interface images now in <c>store/images</c>, which repack puts into the patch.</param>
+/// <param name="ImageCount">Interface images in the project.</param>
 public sealed record ImportResult(
-    int FileCount, int TranslatedCount, int TotalCount, IReadOnlyList<string> Warnings, int NamesTranslated = 0, int NameCount = 0);
+    int FileCount, int TranslatedCount, int TotalCount, IReadOnlyList<string> Warnings, int NamesTranslated = 0, int NameCount = 0,
+    int ImagesEdited = 0, int ImageCount = 0);
 
 /// <summary>
 /// <c>vnt import</c>: checks the translation files and copies their translations into <c>store/</c>,
-/// which is what <c>vnt repack</c> builds from.
+/// which is what <c>vnt repack</c> builds from. Edited interface images go to <c>store/images</c>.
 /// </summary>
 public static class Importer
 {
     public static async Task<ImportResult> RunAsync(Project project, CancellationToken cancellationToken)
     {
         IReadOnlyList<string> paths = ScriptFiles.Enumerate(project.TranslationDirectory);
-        if (paths.Count == 0)
+        IReadOnlyList<ImageEntry> images = await ImageFiles.ReadListAsync(project, cancellationToken);
+        if (paths.Count == 0 && (images.Count == 0 || !Directory.Exists(Path.Combine(project.TranslationDirectory, ImageFiles.FolderName))))
         {
             throw new VntException("No translation files found. Run 'vnt export' first.");
         }
@@ -60,7 +65,90 @@ public static class Importer
         }
 
         (int namesTranslated, int nameCount) = await ImportNamesAsync(project, warnings, cancellationToken);
-        return new ImportResult(imported, translated, total, warnings, namesTranslated, nameCount);
+        int imagesEdited = ImportImages(project, images, warnings);
+        return new ImportResult(imported, translated, total, warnings, namesTranslated, nameCount, imagesEdited, images.Count);
+    }
+
+    /// <summary>
+    /// Copies each edited interface image from <c>translation/images</c> to <c>store/images</c>, after checking the
+    /// game can read it. A copy that's the same as the original undoes an earlier import; a missing copy leaves the
+    /// earlier import alone. Returns how many edited images the store now holds.
+    /// </summary>
+    private static int ImportImages(Project project, IReadOnlyList<ImageEntry> images, List<string> warnings)
+    {
+        int edited = 0;
+        foreach (ImageEntry image in images)
+        {
+            string copy = ImageFiles.EditPath(project.TranslationDirectory, image.Path);
+            string stored = ImageFiles.EditPath(project.StoreDirectory, image.Path);
+            string original = SafePaths.Combine(project.RawDirectory, image.Path);
+            string name = $"{ImageFiles.FolderName}/{image.Path}";
+            if (!File.Exists(copy))
+            {
+                edited += File.Exists(stored) ? 1 : 0;
+                continue;
+            }
+
+            if (!File.Exists(original))
+            {
+                throw new VntException($"The original {image.Path} is missing from {project.RawDirectory}. Run 'vnt unpack' again.");
+            }
+
+            if (ImageFiles.SameContents(original, copy))
+            {
+                if (File.Exists(stored))
+                {
+                    File.Delete(stored);
+                }
+
+                continue;
+            }
+
+            (string? error, string? warning) = ImageInfo.CompareEdit(new ImageInfo(image.Format, image.Width, image.Height), File.ReadAllBytes(copy));
+            if (error is not null)
+            {
+                warnings.Add($"{name}: {error}. It wasn't imported.");
+                edited += File.Exists(stored) ? 1 : 0;
+                continue;
+            }
+
+            if (warning is not null)
+            {
+                warnings.Add($"{name}: {warning}.");
+            }
+
+            FileSystem.EnsureParentDirectory(stored);
+            File.Copy(copy, stored, overwrite: true);
+            edited++;
+        }
+
+        List<string> unknown = FindUnknownImages(project, images);
+        if (unknown.Count > 0)
+        {
+            warnings.Add(
+                $"{FileSystem.Count(unknown.Count, "image")} in {ImageFiles.FolderName}/ {(unknown.Count == 1 ? "isn't" : "aren't")} one of the " +
+                $"game's interface images, so {(unknown.Count == 1 ? "it was" : "they were")} ignored (for example '{unknown[0]}'). " +
+                "Keep each edited copy at its original's path and name.");
+        }
+
+        return edited;
+    }
+
+    /// <summary>Image files in <c>translation/images</c> that aren't copies of the project's interface images.</summary>
+    internal static List<string> FindUnknownImages(Project project, IReadOnlyList<ImageEntry> images)
+    {
+        string folder = Path.Combine(project.TranslationDirectory, ImageFiles.FolderName);
+        if (!Directory.Exists(folder))
+        {
+            return [];
+        }
+
+        var known = images.Select(i => i.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+            .Select(file => SafePaths.ToRelative(folder, file))
+            .Where(path => ImageInfo.HasImageExtension(path) && !known.Contains(path))
+            .Order(StringComparer.Ordinal)
+            .ToList();
     }
 
     private static async Task<(int Translated, int Total)> ImportNamesAsync(

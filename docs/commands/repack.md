@@ -25,7 +25,9 @@ vnt repack [--wrap-test [--script <path>]]
    See [Word wrap](../word-wrap.md).
 2. **Patches the scripts:** only the translated lines and speaker names change. Everything else in a script
    stays exactly as it was, and scripts with nothing translated aren't included.
-3. **Builds the patch archive,** such as `build/patch.xp3`. For encrypted games it's encrypted to match the
+3. **Adds the edited interface pictures** that `import` took from `translation\images` (see
+   [Menus and interface](../interface.md#interface-pictures)).
+4. **Builds the patch archive,** such as `build/patch.xp3`. For encrypted games it's encrypted to match the
    game's own archives.
 
 It builds from what was **imported**, so run `vnt import` first. The game folder isn't touched; that's
@@ -40,6 +42,7 @@ vnt repack
 ```
 Project: SomeVN
 Patched 12 scripts with 1,200 translated lines and 42 speaker names.
+Added 3 edited interface images.
 3 lines too long for the message window at the normal size are drawn smaller to fit (down to 90%).
 Built C:\Tools\vnt\projects\SomeVN\build\patch2.xp3
 Next: vnt install

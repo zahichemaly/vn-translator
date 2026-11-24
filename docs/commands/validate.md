@@ -20,6 +20,8 @@ there are any.
 - **Placeholders that don't match the Japanese:** a `{placeholder}` is missing, added or changed.
 - **Text the game would misread,** such as characters it treats as formatting.
 - **Speaker names the game can't show,** in `names.json`, for example names too long for the game.
+- **Interface pictures in another format** than the game's original, in `translation\images`: the game couldn't
+  read them (see [Menus and interface](../interface.md#interface-pictures)).
 
 ## Shiina Rio games
 
@@ -50,6 +52,8 @@ Warnings are worth a look but don't stop anything:
   allowed size. Shorten it, or see [Word wrap](../word-wrap.md#lines-too-long-for-the-window).
 - **Glossary terms not used:** the Japanese has a term from the project's `glossary.json`, but the translation
   doesn't use the agreed English. See [Translation files](../translation-files.md#glossaryjson).
+- **Interface pictures of another size** than the original: the game may cut them off or place them wrong.
+- **Pictures that aren't the game's,** in `translation\images`: a copy renamed or moved, which `import` ignores.
 
 ## Example
 
@@ -69,4 +73,6 @@ For a game whose long lines are split into more messages, the last line reads in
 1 line too long for the message window will be split into several messages, one click each.
 ```
 
-Each problem names the line by its `id`, so you can search for it in the translation files.
+Each problem names the line by its `id`, so you can search for it in the translation files. Problems with
+pictures name the picture, such as `images/uipsd/dialog@終了しますか%layer.png`, and the count of checked lines
+adds `and 3 edited images`.

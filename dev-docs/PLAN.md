@@ -140,7 +140,20 @@ other engines can be added later without changing the core.
       - **Its patch:** replaces two archives, the first that does; vnt builds one patch per archive.
       - **Its layout:** 52 columns × 4 rows.
   - **Next:** 8.5, the choices in `SRC_MAIN.SCN`.
-- **Also open:** phase 3's remaining UI text (`.tjs`).
+- **UI text and images (KiriKiri): built** (2026-11-24), planned in [UI-TEXT-AND-IMAGES.md](UI-TEXT-AND-IMAGES.md).
+  This finishes phase 3's remaining UI text.
+  - **Text:** the new `.tjs` format finds the strings players see (menu items, captions, tooltips, message boxes)
+    as `system` lines with a `note`. `unpack` leaves out text the game also uses as a lookup key.
+  - **Images:** `unpack` extracts the interface pictures, `export` copies them to `translation/images`, `import`
+    checks and keeps the edited ones, `repack` adds them to the patch, and `status` and `validate` report them.
+  - **Also:** scripts the patch can't replace give no lines; `translate` sends the note and two rules for
+    interface text.
+  - **Test games:** 346 interface lines and 337 pictures in the first, 291 lines in the second, 93 lines and 219
+    pictures in the third. An independent probe confirms most lines; the rest are calls over several lines and
+    `@"…"` strings it can't read.
+  - **Confirmed in the game** (2026-11-24): a patch installed by the debug build showed the first game's menu bar
+    in English and the English "quit the game?" picture.
+  - **Still open:** `.csv` tables (music and scene titles), strings built at run time, `.tlg` pictures.
 
 ## Decisions
 
@@ -154,6 +167,7 @@ other engines can be added later without changing the core.
 | Translation files | JSON: one file per script, plus `names.json` for speaker names. |
 | Config files | JSON (`project.json`, game profiles). TOML isn't in the standard library. |
 | Encrypted games | **Extracting:** files from another tool through `unpack --from-folder`. **Loading the patch:** `repack` encrypts it with the key stream of one extracted original (see [XP3 archives](#xp3-archives)), confirmed in the second test game. KirikiriTools' `version.dll` stays the fallback for schemes this can't cover. Encryption we can't handle yet follows the steps in [Unsupported encryption](#unsupported-encryption-later). |
+| UI text and images | Interface text is `system` lines from the places a format knows are shown (KiriKiri: `.tjs` calls and properties), never text the game also looks things up by. Interface pictures are edited by hand in `translation/images` and go into the patch when they differ from the original. See [UI-TEXT-AND-IMAGES.md](UI-TEXT-AND-IMAGES.md). |
 | AI translation | Planned for phase 7: `vnt translate` fills the translation JSON files before repacking, with one AI translator given rich context: an editable golden prompt, characters and story from VNDB, names and glossary. Claude, GPT, or a local model behind an OpenAI-compatible server. Milestone 7.1 is built: the core and `vnt translate`, with the providers next. See [AI translation](#ai-translation-planned). |
 
 ## Workflow
@@ -260,7 +274,8 @@ vn-translator/
   global.json                    pins the .NET 10 SDK and the MSTest version
   Directory.Build.props          shared settings (net10.0, nullable, warnings as errors, output to artifacts/)
   docs/                          the user documentation, published with GitHub Pages
-  dev-docs/                      PLAN.md, JOURNEY.md, PHASE-7-AI-TRANSLATION.md, PHASE-8-SHIINA-RIO.md, TEST-GAMEn.md
+  dev-docs/                      PLAN.md, JOURNEY.md, PHASE-7-AI-TRANSLATION.md, PHASE-8-SHIINA-RIO.md,
+                                 UI-TEXT-AND-IMAGES.md, TEST-GAMEn.md
   src/
     Vnt.Core/                    knows nothing about KiriKiri
       Models/                    TextUnit, TextKind, TranslationStatus
@@ -269,6 +284,7 @@ vn-translator/
       Storage/                   store and translation files, JSON reading/writing, safe paths
       Pipeline/                  Unpacker, Exporter, Importer, Repacker, Installer
       Text/                      placeholders, word wrap, wrap settings, TrueType reader, font metrics
+      Images/                    ImageInfo: format and size of PNG, JPEG and BMP interface pictures
     Vnt.KiriKiri/
       KiriKiriEngine.cs          detection + wiring
       Xp3/                       Xp3Reader, Xp3Writer, Adler32
@@ -277,6 +293,7 @@ vn-translator/
       KiriKiriWrapDefaults.cs    word-wrap settings and message font detected from the game
       Kag/                       KagLexer, KagExtractor, KagInjector, KagProfile
       Psb/                       PsbReader, PsbWriter, PsbValue, PsbNameTree, PsbDocument (MDF)
+      Tjs/                       TjsLexer, TjsScriptFormat (the interface text in .tjs scripts)
       Scn/                       ScnScriptFormat, ScnText (placeholders)
       Profiles/                  default.json (embedded in the exe)
     Vnt.ShiinaRio/               phase 8: RIO.INI, WARC archives, inspect; .TXT scripts next (PHASE-8-SHIINA-RIO.md)
@@ -324,6 +341,7 @@ public interface IEngine
     string GetOverrideKey(string entryPath);        // entries with the same key replace each other
     bool IsReplaceable(string archivePath, string entryPath);  // KiriKiri: data.xp3 root files can't be
     string GetPatchEntryPath(string scriptPath);    // KiriKiri: file name only (patches are read flat)
+    bool IsUiImage(string? archivePath, string entryPath);  // interface pictures to extract for editing
     Task<InspectionReport> InspectAsync(string gameDirectory, string? ownPatchFileName, CancellationToken ct);
 }
 
@@ -341,6 +359,7 @@ public interface IScriptFormat
     IReadOnlyList<TextUnit> Extract(string path, byte[] data, GameProfile profile);
     byte[] Inject(string path, byte[] data,
                   IReadOnlyDictionary<string, string> translations, GameProfile profile);
+    IReadOnlyCollection<string> FindLookupKeys(string path, byte[] data);  // text the game looks things up by
 }
 ```
 
@@ -356,7 +375,7 @@ Each translatable line is a `TextUnit`:
 | Field | Meaning |
 |---|---|
 | `Id` | Stable ID, e.g. `ch01.ks#0042` |
-| `Kind` | Dialogue, Name, Choice, Title, System |
+| `Kind` | Dialogue, Name, Choice, Title, System (interface text) |
 | `Speaker` | Speaker name, if any |
 | `Source` | Original Japanese, with inline tags turned into `{placeholders}` |
 | `Translation` | English text, empty until translated |
@@ -387,8 +406,8 @@ VN Translator/               wherever you unzip vnt.exe
     SomeVN/                  one folder per game
       project.json           engine, game folder path, game profile (speaker patterns, wrap width…)
       raw/                   extracted files, never modified
-      store/                 the tool's own data, one file per script
-      translation/           what translators edit: one JSON per script + names.json
+      store/                 the tool's own data, one file per script; images.json and the imported images/
+      translation/           what translators edit: one JSON per script + names.json + images/ to edit
       glossary.json          fixed translations for terms (places, items, honorific rules); used by the AI step and validate
       prompt.md              the golden prompt: translation brief for the AI (tone, honorifics, character voices)
       context/               story.md and characters.md, from VNDB or written by hand (phase 7)
@@ -626,13 +645,13 @@ Built in phase 7. Only the parts listed under "Prepared now" are built earlier. 
 | 0 | **Scaffolding:** .NET 10 solution, our own argument parser, MSTest, single-file publish, git, this plan | `vnt.exe --help` runs on a PC without .NET |
 | 1 | **Core** *(done)*: data models (including `Status` / `Origin`), engine interfaces and registry, workspace and active project (`init`, `projects`, `use`, `open`, `config`), `project.json`, JSON export/import, the generic unpack/repack/install pipeline, async commands, a fake test engine | The full pipeline runs end to end on the fake engine, with no paths typed after `init` |
 | 2 | **XP3 + checking your game** *(done)*: reader, writer, descrambler, encoding detection, `inspect`, `unpack --from-folder` | We know whether your game is encrypted and whether it uses `.ks` or `.scn`, **and** it loads our patch (with `version.dll` if needed) |
-| 3 | **`.ks` scripts** *(story text done)*: lexer, message grouping, extraction and reinsertion; UI text in `.tjs` still to come | Every script parses, and putting back untranslated text gives identical files |
+| 3 | **`.ks` scripts** *(done)*: lexer, message grouping, extraction and reinsertion; UI text in `.tjs` came with [UI-TEXT-AND-IMAGES.md](UI-TEXT-AND-IMAGES.md) | Every script parses, and putting back untranslated text gives identical files |
 | 4 | **Repack + install on the real game** *(done in phase 5)*: the generic `repack` / `install` / `uninstall` logic exists since phase 1 and the XP3 writer comes in phase 2, so this phase is the first real-game run (and `version.dll` handling if needed) | A test line shows up in the running game |
 | 5 | **`.scn` scenarios** *(done)*: PSB reader/writer, compressed wrapper, extraction and reinsertion | Reading then writing every `.scn` gives an identical value tree (byte-for-byte copies aren't practical, see above), and a test line shows up in the game |
 | 6 | **Polish** *(done)*: `status`, `validate`, `names.json`, `glossary.json`, word wrap, merging when unpacking again, docs | Usable for a real translation |
 | 7 | **AI translation:** `Vnt.Translation` with one translator given rich context: golden prompt, VNDB characters and story (`vnt context`), names, glossary. Anthropic, OpenAI and local OpenAI-compatible providers, scene batching, checks, cache, `--estimate`, `--batch` | `vnt translate` fills a test script with a Claude, a GPT and a local model, placeholders survive, a re-run skips finished lines, refusals are reported, and `vnt context` gets both test games' characters right |
 | 8 | **Shiina Rio engine** *(part 1 and native decryption done)*: `Vnt.ShiinaRio` with WARC archives and archive-replacing patches. Part 1: `.TXT` story scripts; part 2: choices in `SRC_MAIN.SCN`. See [PHASE-8-SHIINA-RIO.md](PHASE-8-SHIINA-RIO.md) | The fifth test game shows translated lines, names and choices in English, and `vnt uninstall` restores its archives |
-| Later | Per-game decryption and patch encryption ([Unsupported encryption](#unsupported-encryption-later)), our own `version.dll` replacement, CSV/PO export, strings inside `.tjs` files, more engines | |
+| Later | Per-game decryption and patch encryption ([Unsupported encryption](#unsupported-encryption-later)), our own `version.dll` replacement, CSV/PO export, UI text in `.csv` tables, `.tlg` pictures, more engines | |
 
 Phase 5 swaps with phase 3 if `inspect` shows the game only uses `.scn` files.
 

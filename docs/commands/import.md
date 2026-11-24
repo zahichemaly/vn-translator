@@ -21,10 +21,15 @@ vnt import
 
 ```
 Project: SomeVN
-Imported 110 files: 1,200 of 50,504 lines translated.
+Imported 154 files: 1,200 of 50,850 lines translated.
 Speaker names: 42 of 42 translated.
+Interface images: 3 of 337 edited.
 Next: vnt repack
 ```
+
+**Interface pictures:** every copy in `translation\images` that differs from the game's original is imported, so
+`repack` puts it into the patch. A copy that's the same as the original again undoes an earlier import. See
+[Menus and interface](../interface.md#interface-pictures).
 
 ## What it skips
 
@@ -37,6 +42,9 @@ Lines it can't use are skipped with a warning, and the rest are imported:
 | `… lines with unknown IDs ignored.` | An `id` was edited or a line was added by hand. Leave the `id` fields as exported |
 | `line '…' appears more than once; only the first one was used.` | Remove the duplicate |
 | `names.json: the name '…' appears more than once; only the first one is used.` | Remove the duplicate name |
+| `images/…: it's a JPEG file; save it as PNG, like the original, so the game can read it. It wasn't imported.` | Save the picture again in the original's format |
+| `images/…: it's 400×43 but the original is 337×43; the game may cut it off or place it wrong.` | Imported anyway. Check it in the game, or bring it back to the original's size |
+| `… images in images/ aren't one of the game's interface images, so they were ignored` | Keep each edited copy at its original's path and name |
 
 ## Statuses
 

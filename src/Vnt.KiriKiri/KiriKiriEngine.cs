@@ -1,16 +1,18 @@
 using System.Globalization;
 using Vnt.Core.Engines;
+using Vnt.Core.Images;
 using Vnt.Core.Text;
 using Vnt.KiriKiri.Ks;
 using Vnt.KiriKiri.Scn;
 using Vnt.KiriKiri.Text;
+using Vnt.KiriKiri.Tjs;
 using Vnt.KiriKiri.Xp3;
 
 namespace Vnt.KiriKiri;
 
 /// <summary>
-/// KiriKiri 2 / KiriKiri Z: detection, XP3 archives, patch naming, the inspect report and compiled .scn
-/// scenarios. The .ks script format comes in phase 3.
+/// KiriKiri 2 / KiriKiri Z: detection, XP3 archives, patch naming, the inspect report, compiled .scn scenarios,
+/// .ks scripts, the interface text in .tjs scripts, and the interface images.
 /// </summary>
 public sealed class KiriKiriEngine : IEngine
 {
@@ -22,7 +24,19 @@ public sealed class KiriKiriEngine : IEngine
 
     public IArchiveFormat? Archive { get; } = new Xp3ArchiveFormat();
 
-    public IReadOnlyList<IScriptFormat> ScriptFormats { get; } = [new ScnScriptFormat(), new KsScriptFormat()];
+    public IReadOnlyList<IScriptFormat> ScriptFormats { get; } = [new ScnScriptFormat(), new KsScriptFormat(), new TjsScriptFormat()];
+
+    /// <summary>
+    /// Folders and archives that hold story art, sound and video rather than the interface: backgrounds, sprites,
+    /// faces, event CGs, effects, transition masks and thumbnails. The first test game keeps its 1,042 event CGs at
+    /// the root of <c>evimage.xp3</c>; the third keeps faces in <c>kao/</c>, CGs in <c>eff/</c> and gallery
+    /// thumbnails in <c>cg-sam/</c> (dev-docs/TEST-GAME1.md, TEST-GAME3.md). See also <see cref="IsArtFolder"/>.
+    /// </summary>
+    private static readonly HashSet<string> ArtFolders = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "bgimage", "fgimage", "evimage", "cgimage", "image_ev", "stand", "chara", "face", "kao", "eff", "effect",
+        "effects", "particle", "rule", "video", "movie", "voice", "sound", "bgm", "se",
+    };
 
     public double Detect(string gameDirectory)
     {
@@ -88,6 +102,39 @@ public sealed class KiriKiriEngine : IEngine
     /// patch wouldn't be found.
     /// </summary>
     public string GetPatchEntryPath(string scriptPath) => Path.GetFileName(scriptPath);
+
+    /// <summary>
+    /// PNG, JPEG and BMP files outside the art folders and archives (<see cref="ArtFolders"/>): in the test game, the
+    /// title buttons, dialogs and settings captions in <c>uipsd/</c>, and pictures in <c>image/</c>, <c>main/</c> and
+    /// <c>sysscn/</c>. KiriKiri's own <c>.tlg</c> format can't be edited in an ordinary image editor, so it isn't offered.
+    /// </summary>
+    public bool IsUiImage(string? archivePath, string entryPath)
+    {
+        if (!ImageInfo.HasImageExtension(entryPath)
+            || (archivePath is not null && IsArtFolder(Path.GetFileNameWithoutExtension(archivePath))))
+        {
+            return false;
+        }
+
+        int slash = entryPath.IndexOf('/', StringComparison.Ordinal);
+        return slash < 0 || !IsArtFolder(entryPath[..slash]);
+    }
+
+    /// <summary>
+    /// One of <see cref="ArtFolders"/>, a thumbnail folder (<c>thum…</c>), or <c>bg</c>, <c>fg</c>, <c>ev</c> or <c>cg</c>
+    /// alone or before a non-letter, such as <c>cg-sam</c> or <c>ev01</c>.
+    /// </summary>
+    private static bool IsArtFolder(string name)
+    {
+        if (ArtFolders.Contains(name) || name.StartsWith("thum", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return name.Length >= 2
+            && (name.Length == 2 || !char.IsAsciiLetter(name[2]))
+            && name[..2].ToLowerInvariant() is "bg" or "fg" or "ev" or "cg";
+    }
 
     public Task<InspectionReport> InspectAsync(string gameDirectory, string? ownPatchFileName, CancellationToken cancellationToken) =>
         KiriKiriInspector.InspectAsync(this, gameDirectory, ownPatchFileName, cancellationToken);

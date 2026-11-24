@@ -1,4 +1,5 @@
 using Vnt.Core.Engines;
+using Vnt.Core.Images;
 using Vnt.Core.Models;
 using Vnt.Core.Projects;
 using Vnt.Core.Storage;
@@ -22,8 +23,10 @@ public sealed record ValidationIssue(IssueSeverity Severity, string Script, stri
 /// <param name="NamesUntranslated">Speaker names without a translation.</param>
 /// <param name="ShrunkLines">Lines too long for the window at the normal size that repack will draw smaller.</param>
 /// <param name="SplitLines">Lines too long for the window that repack will split into several messages.</param>
+/// <param name="CheckedImages">Edited interface images that were checked.</param>
 public sealed record ValidationResult(
-    IReadOnlyList<ValidationIssue> Issues, int CheckedLines, int Untranslated, int NamesUntranslated, int ShrunkLines = 0, int SplitLines = 0)
+    IReadOnlyList<ValidationIssue> Issues, int CheckedLines, int Untranslated, int NamesUntranslated, int ShrunkLines = 0, int SplitLines = 0,
+    int CheckedImages = 0)
 {
     public int Errors => Issues.Count(i => i.Severity == IssueSeverity.Error);
 
@@ -47,7 +50,8 @@ public sealed class Validator
     public async Task<ValidationResult> RunAsync(Project project, CancellationToken cancellationToken)
     {
         IReadOnlyList<string> paths = ScriptFiles.Enumerate(project.TranslationDirectory);
-        if (paths.Count == 0)
+        IReadOnlyList<ImageEntry> images = await ImageFiles.ReadListAsync(project, cancellationToken);
+        if (paths.Count == 0 && (images.Count == 0 || !Directory.Exists(Path.Combine(project.TranslationDirectory, ImageFiles.FolderName))))
         {
             throw new VntException("No translation files found. Run 'vnt export' first.");
         }
@@ -129,7 +133,48 @@ public sealed class Validator
             }
         }
 
-        return new ValidationResult(issues, checkedLines, untranslated, namesUntranslated, shrunk, split);
+        int checkedImages = CheckImages(project, images, issues);
+        return new ValidationResult(issues, checkedLines, untranslated, namesUntranslated, shrunk, split, checkedImages);
+    }
+
+    /// <summary>
+    /// Checks the edited copies in translation/images: an error when the game can't read one as the original's format,
+    /// a warning when its size changed or when it isn't one of the game's images. Returns how many were checked.
+    /// </summary>
+    private static int CheckImages(Project project, IReadOnlyList<ImageEntry> images, List<ValidationIssue> issues)
+    {
+        int checkedImages = 0;
+        foreach (ImageEntry image in images)
+        {
+            string copy = ImageFiles.EditPath(project.TranslationDirectory, image.Path);
+            string original = SafePaths.Combine(project.RawDirectory, image.Path);
+            if (!File.Exists(copy) || !File.Exists(original) || ImageFiles.SameContents(original, copy))
+            {
+                continue;
+            }
+
+            checkedImages++;
+            string name = $"{ImageFiles.FolderName}/{image.Path}";
+            (string? error, string? warning) = ImageInfo.CompareEdit(new ImageInfo(image.Format, image.Width, image.Height), File.ReadAllBytes(copy));
+            if (error is not null)
+            {
+                issues.Add(new ValidationIssue(IssueSeverity.Error, name, null, error));
+            }
+
+            if (warning is not null)
+            {
+                issues.Add(new ValidationIssue(IssueSeverity.Warning, name, null, warning));
+            }
+        }
+
+        foreach (string unknown in Importer.FindUnknownImages(project, images))
+        {
+            issues.Add(new ValidationIssue(
+                IssueSeverity.Warning, $"{ImageFiles.FolderName}/{unknown}", null,
+                "not one of the game's interface images, so import ignores it; keep each edited copy at its original's path and name"));
+        }
+
+        return checkedImages;
     }
 
     /// <summary>The script's format, taken from the project's own copy of the script.</summary>

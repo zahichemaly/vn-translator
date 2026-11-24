@@ -17,6 +17,8 @@ vnt export
 - **One JSON file per script,** at the script's path: the lines of `scenario/ch01.ks` go to
   `translation/scenario/ch01.ks.json`.
 - **`names.json`:** every speaker name, most frequent first, to translate once.
+- **`images`:** a copy of each interface picture to edit, at its path in the game, for KiriKiri games. See
+  [Menus and interface](../interface.md#interface-pictures).
 
 The format of these files: [Translation files](../translation-files.md).
 
@@ -28,8 +30,9 @@ vnt export
 
 ```
 Project: SomeVN
-Wrote 110 translation files to C:\Tools\vnt\projects\SomeVN\translation (50,504 lines, 0 translated).
+Wrote 154 translation files to C:\Tools\vnt\projects\SomeVN\translation (50,850 lines, 0 translated).
 Speaker names: 0 of 42 translated in names.json.
+Interface images: 0 of 337 edited in C:\Tools\vnt\projects\SomeVN\translation\images. Edit the ones with Japanese text, keeping each picture's name, size and format.
 Next: translate the files, then run vnt import
 ```
 
@@ -47,3 +50,4 @@ You can run `export` again at any time, for example after unpacking a game updat
   ```
 
 - **Names** no longer used in the game stay at the end of `names.json`.
+- **Pictures** already in `translation\images` are never overwritten, edited or not.

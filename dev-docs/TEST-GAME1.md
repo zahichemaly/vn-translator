@@ -152,6 +152,39 @@ testing (or before running `vnt unpack`), because `vnt` would otherwise read it 
 - **Result:** a sample wrapped at 612 px showed in the game row for row as vnt laid it out (rows of
   569–603 px), with no words split.
 
+## Interface text and pictures (found 2026-11-24)
+
+From a read-only survey of `data.xp3` and `patch.xp3`, and `vnt unpack` with the `.tjs` format
+([UI-TEXT-AND-IMAGES.md](UI-TEXT-AND-IMAGES.md)):
+
+- **Most of the interface is pictures.** `uipsd/` holds 232 PNG layers cut from Photoshop files and placed by
+  `uipsd/*.csv` (`type,name,kind,x,y,w,h`): the title buttons (`title@全ボタン%cref;normal.png`, all seven in one
+  667×91 strip), every yes/no question (`dialog@終了しますか%layer.png` and eight more), settings captions, the save
+  screen. The quick menu (`quickmenu@*.png`) is already in English.
+- **Other pictures:** `image/` (eye-catch pieces such as `ec_ひこうき雲の向こう側.png`, ending pictures `en_*.png`,
+  the panic-mode picture), `main/` (title logo), `main/ui/`, `sysscn/`, `system/`.
+- **Art:** `bgimage/` (JPEG), `fgimage/` (`.tlg` sprites), `evimage.xp3` (1,042 CGs at its root), `rule/`, `thum/`.
+  `patch.xp3` stores 70 updated CGs at its root under the same names, so vnt judges a picture where the game first
+  has it. Two pictures are new in `patch.xp3` (`eiri_sd01_3.png`, `ev_mina_23_e_1.png`) and have no folder to
+  judge by, so they're offered too.
+- **Text in `.tjs` scripts:** 346 lines in 44 scripts.
+  - **The window's menu bar** is built in `sysscn/Override.tjs` from dictionaries (`caption:"ファイル(&F)"`), which
+    replace `system/Menus.tjs`'s `KAGMenuItem` captions.
+  - **Message boxes and titles:** `askYesNo`, `System.inform`, file dialog titles, and the debug and staging tools
+    (`sysscn/debugutil.tjs`, `main/my/GUI_*.tjs`, RAT), which players don't see.
+  - **Yes/no questions are pictures.** `sysscn/MyYesNoDialog.tjs` maps each question's Japanese to a picture
+    (`"終了しますか？" => "AskExit"`, partial matches in `yesnoMatch`), and `main/custom.tjs` and `sysscn/backlog.tjs`
+    add to the map. vnt leaves these 13 lines out; the pictures are translated instead.
+- **An independent regex probe** finds 320 of the 346 lines; the other 26 are calls split over several lines and
+  `@"…"` strings it can't read. It also finds one ternary window title in a debug tool that vnt doesn't offer.
+- **Patch built (debug build, 2026-11-24):** ten menu-bar captions in English (`&File`, `&Save`, …) and an English
+  `dialog@終了しますか%layer.png`. Both are at the root of `patch2.xp3`, and `Override.tjs` differs from the original
+  only in those captions. **Confirmed in the game:** installed with `vnt install`, the menu bar showed the English
+  captions and quitting showed the English picture. A translated `.tjs` and an edited PNG at the patch root both
+  replace the game's own.
+- **Not offered yet:** music titles in `main/soundlist.csv` and scene titles in `main/scenelist.csv` (CSV), and the
+  `.ks` help pages (`sysscn/brows_help.ks`), which are read as dialogue.
+
 ## Round-trip targets
 
 - Read then write every `.scn` file the game uses (111) and get an identical value tree. **Passing since
@@ -171,7 +204,6 @@ skipped when it isn't set. No game files are copied into the repo or into test f
 ## Not checked yet
 
 - `evimage.xp3`, `video.xp3` and `voice.xp3` were only checked by `vnt inspect`'s samples (assets only; no text expected).
-- How much UI text lives in `.tjs` files.
 - What the fifth value of each text entry is (88, 72, …). It's left unchanged.
 - Where the game sets its real message window size (the 615–623 px text area). It was measured instead.
 - How the seven other selectable fonts wrap. Their widths differ from `font8_24.tft`.

@@ -72,12 +72,18 @@ The readme gives that patch's line counts (17,394 lines, 23 choices), which matc
 |---|---|---|---|
 | Story scenarios | `data.xp3` → `scn/*.txt.scn` | 69 | PSB version 2, not encrypted inside, not MDF-compressed |
 | Data tables | `scn/charvoice.scn`, `classlist.scn`, `scenelist.scn` | 3 | PSB without scenes, so no text |
-| System / UI scripts | `data.xp3` | 31 `.ks`, 183 `.tjs` | Not checked yet (phase 3) |
+| System / UI scripts | `data.xp3` | 31 `.ks`, 183 `.tjs` | 291 interface lines in 36 `.tjs` scripts, 8 more left out as lookup keys (2026-11-24, [UI-TEXT-AND-IMAGES.md](UI-TEXT-AND-IMAGES.md)) |
 | UI data | `data.xp3` | 26 `.csv`, 35 `.func`, 114 `.txt` | Not checked yet |
 | Fonts | `data.xp3` → `sysscn/` | 8 | Six Source Han Sans JP weights (`.otf`), plus `MTLc3m.ttf` and `MTLmr3m.ttf` |
 
 - **Naming:** the scenarios are named after `.txt` sources (`s101.txt.scn`), not `.ks` ones as in the first
   game (`1_01.ks.scn`).
+- **Interface text** (2026-11-24): the same KAGEX system scripts as the first game. It taught one rule:
+  `sysscn/embfontloader.tjs` has `caption = "「${name}」のライセンス"` in a plain string, a template the game fills in
+  later, so `${…}` is a placeholder in every string, not only in `@"…"` ones. The extracted `data` folder has no
+  interface pictures in an editable format, so none are offered.
+- **`startup.tjs`** shows a message box when starting fails. From a folder vnt can't tell it sits at the root of
+  `data.xp3`, which a patch can't replace, so that one line is offered anyway.
 - **Patches:** there's no official `patch.xp3`.
 
 ### Scenario text

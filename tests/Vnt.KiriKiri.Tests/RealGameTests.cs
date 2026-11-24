@@ -78,6 +78,48 @@ public sealed class RealGameTests
         Assert.IsTrue(decoded >= 76 + 233, $"Decoded {decoded} scripts.");
     }
 
+    /// <summary>
+    /// Every interface line in the game's .tjs scripts goes back in and reads out again unchanged, whatever its escapes
+    /// and placeholders, with the same IDs, and the rest of each script stays as it was.
+    /// </summary>
+    [TestMethod]
+    public async Task EveryTjsInterfaceLine_SurvivesBeingWrittenBack()
+    {
+        string game = GameOrSkip();
+        var format = new Vnt.KiriKiri.Tjs.TjsScriptFormat();
+        var profile = new GameProfile(new System.Text.Json.Nodes.JsonObject());
+        int lines = 0, scripts = 0;
+        foreach (string archive in new[] { "data.xp3", "patch.xp3" })
+        {
+            using Xp3Reader reader = Xp3Reader.Open(Path.Combine(game, archive));
+            foreach (Xp3Entry entry in reader.Xp3Entries.Where(e => format.CanHandle(e.Path)))
+            {
+                using var buffer = new MemoryStream();
+                await reader.ExtractAsync(entry, buffer, CancellationToken.None);
+                IReadOnlyList<TextUnit> units = format.Extract(entry.Path, buffer.ToArray(), profile);
+                if (units.Count == 0)
+                {
+                    continue;
+                }
+
+                // Japanese stays in each translation, so the lines are found again; quotes and backslashes need escapes.
+                Dictionary<string, string> translations = units.ToDictionary(u => u.Id, u => u.Source + "「\"\\」");
+                byte[] patched = format.Inject(entry.Path, buffer.ToArray(), new PatchContent(translations, PatchContent.NoNames), profile);
+
+                IReadOnlyList<TextUnit> after = format.Extract(entry.Path, patched, profile);
+                CollectionAssert.AreEqual(
+                    units.Select(u => (u.Id, translations[u.Id])).ToArray(), after.Select(u => (u.Id, u.Source)).ToArray(), entry.Path);
+                static string[] Code(byte[] script) => [.. Vnt.KiriKiri.Tjs.TjsLexer.Tokenize(KiriKiriText.Decode(script).Text)
+                    .Where(t => t.Kind != Vnt.KiriKiri.Tjs.TjsTokenKind.String).Select(t => t.Text)];
+                CollectionAssert.AreEqual(Code(buffer.ToArray()), Code(patched), $"{entry.Path}: only string literals change.");
+                lines += units.Count;
+                scripts++;
+            }
+        }
+
+        Assert.IsTrue(lines > 346 && scripts >= 44, $"{lines} lines in {scripts} scripts.");
+    }
+
     [TestMethod]
     public async Task Inspect_DescribesTheGame()
     {

@@ -158,6 +158,31 @@ internal static class FakeGame
         }
     }
 
+    /// <summary>Adds binary files, such as images, to an archive, keeping what it holds.</summary>
+    public static void AddToArchive(string path, Dictionary<string, byte[]> files)
+    {
+        using ZipArchive zip = ZipFile.Open(path, ZipArchiveMode.Update);
+        foreach ((string name, byte[] content) in files)
+        {
+            zip.GetEntry(name)?.Delete();
+            using Stream stream = zip.CreateEntry(name).Open();
+            stream.Write(content);
+        }
+    }
+
+    /// <summary>One file's bytes from an archive.</summary>
+    public static byte[] ReadArchiveFile(string path, string name)
+    {
+        using ZipArchive zip = ZipFile.OpenRead(path);
+        using var buffer = new MemoryStream();
+        using (Stream stream = zip.GetEntry(name)?.Open() ?? throw new FileNotFoundException(name))
+        {
+            stream.CopyTo(buffer);
+        }
+
+        return buffer.ToArray();
+    }
+
     public static Dictionary<string, string> ReadArchive(string path)
     {
         using ZipArchive zip = ZipFile.OpenRead(path);

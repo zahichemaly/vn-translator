@@ -64,8 +64,20 @@ public interface IEngine
     /// </summary>
     bool IsReplaceable(string archivePath, string entryPath);
 
-    /// <summary>Where a patched script (its path in <c>raw/</c>) goes inside our patch archive.</summary>
+    /// <summary>Where a patched script or image (its path in <c>raw/</c>) goes inside our patch archive.</summary>
     string GetPatchEntryPath(string scriptPath);
+
+    /// <summary>
+    /// Whether an image belongs to the game's interface (title screen, buttons, menus, dialogs), where text a
+    /// translation should replace may be drawn. <c>unpack</c> extracts these for editing; story art isn't. Only
+    /// formats people can edit count (see <see cref="Images.ImageInfo"/>).
+    /// </summary>
+    /// <param name="archivePath">
+    /// The archive where the game first has a file of this name, or null for files from a folder. A patch archive
+    /// may store art at its root, so the first copy tells where the file belongs.
+    /// </param>
+    /// <param name="entryPath">The file's path in that archive.</param>
+    bool IsUiImage(string? archivePath, string entryPath) => false;
 
     /// <summary>
     /// A report for <c>vnt inspect</c>: the game's archives, signs of encryption, script formats and anything

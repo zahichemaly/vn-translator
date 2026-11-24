@@ -1,6 +1,6 @@
 ---
 title: Project folder
-nav_order: 7
+nav_order: 8
 ---
 
 # Project folder
@@ -30,19 +30,23 @@ C:\Tools\vnt\                wherever you put vnt.exe
 SomeVN\
   project.json               the project's settings
   translation\               the files you translate, plus names.json
+    images\                  copies of the interface pictures, to edit (KiriKiri)
   glossary.json              optional: terms to translate the same way every time
   prompt.md                  the translation brief for vnt translate
   context\                    story.md and characters.md (from VNDB or by hand), and VNDB's answer
   cache\                      saved AI answers, a waiting batch, and measured usage for estimates
-  raw\                       the scripts extracted from the game, never changed
+  raw\                       the scripts and interface pictures extracted from the game, never changed
   store\                     vnt's own copy of every line and the imported translations
+    images.json              the interface pictures, with their format and size
+    images\                  the imported edited pictures
   build\                     the patched scripts and the patch archive
   backup\                    game files that install replaced, put back by uninstall
   fonts\                     the game's font, used for word wrap
   keys\                      encrypted games only: how to encrypt the patch
 ```
 
-- **Yours to edit:** `translation\` and `glossary.json` (see [Translation files](translation-files.md)),
+- **Yours to edit:** `translation\`, its `images\` (see [Menus and interface](interface.md)) and `glossary.json`
+  (see [Translation files](translation-files.md)),
   `prompt.md` and `context\` (see [translate](commands/translate.md#the-translation-brief-promptmd)), and the
   `wrap` and `translation` sections of `project.json` (see [Word wrap](word-wrap.md#the-settings) and
   [config](commands/config.md#settings-without-a-command)).

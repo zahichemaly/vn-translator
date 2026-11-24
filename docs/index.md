@@ -28,7 +28,9 @@ puts everything back.
   smaller (KiriKiri) or split into more messages (Shiina Rio).
 - **AI translation:** `vnt translate` fills empty lines with Claude, GPT or a model on your own machine, guided by
   a translation brief you edit and the game's story and characters from VNDB.
-- **Not yet:** menu and UI text in KiriKiri's `.tjs` files, and the choices in Shiina Rio games.
+- **Menus and interface (KiriKiri):** the menu bar, captions and message boxes in `.tjs` scripts, and the
+  interface pictures, to edit in an image editor (see [Menus and interface](interface.md)).
+- **Not yet:** the choices in Shiina Rio games.
 
 ## What you need
 

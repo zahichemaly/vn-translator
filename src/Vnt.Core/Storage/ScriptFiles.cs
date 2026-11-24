@@ -41,7 +41,7 @@ public static class ScriptFiles
 
     public static string PathFor(string root, string script) => SafePaths.Combine(root, script) + Extension;
 
-    /// <summary>Every per-script file under the folder, leaving out names.json at its top level.</summary>
+    /// <summary>Every per-script file under the folder, leaving out names.json and images.json at its top level.</summary>
     public static IReadOnlyList<string> Enumerate(string root)
     {
         if (!Directory.Exists(root))
@@ -50,8 +50,10 @@ public static class ScriptFiles
         }
 
         string names = Path.Combine(root, NamesFile.FileName);
+        string images = Path.Combine(root, ImageFiles.ListFileName);
         return Directory.EnumerateFiles(root, "*" + Extension, SearchOption.AllDirectories)
-            .Where(path => !string.Equals(path, names, StringComparison.OrdinalIgnoreCase))
+            .Where(path => !string.Equals(path, names, StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(path, images, StringComparison.OrdinalIgnoreCase))
             .Order(StringComparer.Ordinal)
             .ToList();
     }

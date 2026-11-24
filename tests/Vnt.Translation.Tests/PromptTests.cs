@@ -79,6 +79,20 @@ public sealed class PromptTests
     }
 
     [TestMethod]
+    public void BatchMessage_SaysWhereInterfaceLinesAreShown()
+    {
+        var prompt = new PromptBuilder(Inputs(), [], 150, 3);
+        TextUnit menu = TestProjects.Unit("system/Menus.tjs#8.0", "システム(&S)", kind: TextKind.System) with
+        {
+            Context = new TextContext(1, Line: 8, Note: "menu item"),
+        };
+
+        string message = prompt.BatchMessage("system/Menus.tjs", null, [], [menu]);
+
+        StringAssert.Contains(message, "{\"n\":1,\"kind\":\"system\",\"note\":\"menu item\",\"source\":\"システム(&S)\"}");
+    }
+
+    [TestMethod]
     public void NamesMessage_ListsTheNamesWithHowOftenTheyAppear()
     {
         string message = new PromptBuilder(Inputs(), [], null, 3).NamesMessage([new NameEntry("謎の男", "", 3)]);

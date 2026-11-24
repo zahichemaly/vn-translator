@@ -97,6 +97,14 @@ internal sealed class FakeEngine : IEngine
 
     public string GetPatchEntryPath(string scriptPath) => FlattenPatchPaths ? Path.GetFileName(scriptPath) : scriptPath;
 
+    /// <summary>When set, images whose first copy is in this folder are interface images, to edit.</summary>
+    public string? UiImageFolder { get; init; }
+
+    public bool IsUiImage(string? archivePath, string entryPath) =>
+        UiImageFolder is not null
+        && entryPath.StartsWith(UiImageFolder + "/", StringComparison.Ordinal)
+        && Vnt.Core.Images.ImageInfo.HasImageExtension(entryPath);
+
     /// <summary>What SuggestWrapAsync returns.</summary>
     public WrapSettings? SuggestedWrap { get; set; }
 
@@ -202,11 +210,23 @@ internal sealed class FakeArchiveFormat : IArchiveFormat
 }
 
 /// <summary>
-/// UTF-8 text scripts: <c>*label</c> lines, <c># comments</c>, <c>Speaker: text</c> dialogue and plain narration.
+/// UTF-8 text scripts: <c>*label</c> lines, <c># comments</c>, <c>Speaker: text</c> dialogue and plain narration, and
+/// <c>@key text</c> lines that use the text as a lookup key.
 /// </summary>
 internal sealed class FakeScriptFormat : IScriptFormat
 {
+    private const string KeyLine = "@key ";
+
     public string Id => "fakescript";
+
+    public bool UsesLookupKeys => true;
+
+    public IReadOnlyCollection<string> FindLookupKeys(string path, byte[] data) =>
+        Encoding.UTF8.GetString(data).Split('\n')
+            .Select(line => line.TrimEnd('\r'))
+            .Where(line => line.StartsWith(KeyLine, StringComparison.Ordinal))
+            .Select(line => line[KeyLine.Length..])
+            .ToList();
 
     /// <summary>When set, a translation too long for the window is split into messages, written " || " apart.</summary>
     public bool CanSplitMessages { get; set; }
@@ -255,7 +275,7 @@ internal sealed class FakeScriptFormat : IScriptFormat
         for (int i = 0; i < lines.Length; i++)
         {
             string line = lines[i].TrimEnd('\r');
-            if (line.Length == 0 || line.StartsWith('#'))
+            if (line.Length == 0 || line.StartsWith('#') || line.StartsWith(KeyLine, StringComparison.Ordinal))
             {
                 continue;
             }

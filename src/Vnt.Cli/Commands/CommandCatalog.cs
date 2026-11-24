@@ -65,10 +65,10 @@ public static class CommandCatalog
                 "inspect", "Check the game's archives, encryption and script formats", PipelineGroup, [], []),
             (invocation, context, ct) => PipelineCommands.InspectAsync(services, invocation, context, ct)),
         new(new CommandSpec(
-                "unpack", "Extract the game's scripts and read their text", PipelineGroup, [],
+                "unpack", "Extract the game's scripts and interface images, and read their text", PipelineGroup, [],
                 [
                     new("from-folder", "Use files extracted by another tool instead of the game's archives", "dir"),
-                    new("all", "Extract every file, not just scripts"),
+                    new("all", "Extract every file, not just scripts and interface images"),
                 ]),
             (invocation, context, ct) => PipelineCommands.UnpackAsync(services, invocation, context, ct)),
         new(new CommandSpec(
@@ -120,7 +120,7 @@ public static class CommandCatalog
                 "Exits with code 1 when there are errors."),
             (invocation, context, ct) => PipelineCommands.ValidateAsync(services, invocation, context, ct)),
         new(new CommandSpec(
-                "repack", "Put translations into the scripts and build the patch archive", PipelineGroup, [],
+                "repack", "Put translations and edited images into the patch archive", PipelineGroup, [],
                 [
                     new("wrap-test", "Build a calibration patch to check the word-wrap width in the game"),
                     new("script", "With --wrap-test: the script to put the test in (default: the first story script)", "path"),

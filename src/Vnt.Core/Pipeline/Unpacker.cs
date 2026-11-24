@@ -1,4 +1,5 @@
 using Vnt.Core.Engines;
+using Vnt.Core.Images;
 using Vnt.Core.Models;
 using Vnt.Core.Projects;
 using Vnt.Core.Storage;
@@ -6,7 +7,7 @@ using Vnt.Core.Storage;
 namespace Vnt.Core.Pipeline;
 
 /// <param name="FromFolder">Read files extracted by another tool from this folder instead of the game's archives.</param>
-/// <param name="AllFiles">Extract every file, not just scripts.</param>
+/// <param name="AllFiles">Extract every file, not just scripts and interface images.</param>
 public sealed record UnpackOptions(string? FromFolder = null, bool AllFiles = false);
 
 /// <param name="SourceCount">How many archives were read (1 for a folder).</param>
@@ -15,13 +16,16 @@ public sealed record UnpackOptions(string? FromFolder = null, bool AllFiles = fa
 /// <param name="UnitCount">Translatable lines found.</param>
 /// <param name="KeptTranslations">Previously imported translations carried over to the new text.</param>
 /// <param name="PatchEncryption">For files from a folder: whether the patch will be encrypted to match the game.</param>
+/// <param name="ImageCount">Interface images found for editing (see <see cref="IEngine.IsUiImage"/>).</param>
+/// <param name="KeptImages">Previously imported edited images carried over, because the game's original didn't change.</param>
+/// <param name="KeyLines">Lines left out because the game also uses their text as a lookup key.</param>
 public sealed record UnpackResult(
     int SourceCount, int FileCount, int ScriptCount, int UnitCount, int KeptTranslations, IReadOnlyList<string> Warnings,
-    PatchEncryptionResult? PatchEncryption = null);
+    PatchEncryptionResult? PatchEncryption = null, int ImageCount = 0, int KeptImages = 0, int KeyLines = 0);
 
 /// <summary>
-/// <c>vnt unpack</c>: extracts the game's files into <c>raw/</c> and reads their text into <c>store/</c>.
-/// Both folders are prepared next to the old ones and only swapped in when everything succeeded.
+/// <c>vnt unpack</c>: extracts the game's scripts and interface images into <c>raw/</c> and reads their text into
+/// <c>store/</c>. Both folders are prepared next to the old ones and only swapped in when everything succeeded.
 /// </summary>
 public sealed class Unpacker
 {
@@ -31,6 +35,11 @@ public sealed class Unpacker
     {
         _engines = engines;
     }
+
+    /// <summary>What was extracted into the staging folder.</summary>
+    /// <param name="Unreplaceable">Files the game finds before any patch (see <see cref="IEngine.IsReplaceable"/>).</param>
+    /// <param name="Images">Interface images, by path.</param>
+    private sealed record Extracted(int SourceCount, List<string> Files, HashSet<string> Unreplaceable, List<string> Images);
 
     public async Task<UnpackResult> RunAsync(Project project, UnpackOptions options, CancellationToken cancellationToken)
     {
@@ -50,19 +59,21 @@ public sealed class Unpacker
 
         try
         {
-            (int sourceCount, List<string> files) = options.FromFolder is { } folder
+            Extracted extracted = options.FromFolder is { } folder
                 ? CopyFromFolder(engine, folder, rawStaging, options.AllFiles, warnings, cancellationToken)
                 : await ExtractArchivesAsync(engine, project, rawStaging, options.AllFiles, warnings, cancellationToken);
 
-            (int scripts, int units, int kept) = await ReadScriptsAsync(
-                engine, project, files, rawStaging, storeStaging, warnings, cancellationToken);
-            if (units == 0)
+            ScriptsRead read = await ReadScriptsAsync(engine, project, extracted, rawStaging, storeStaging, warnings, cancellationToken);
+            if (read.Units == 0)
             {
-                warnings.Add(files.Count == 0
+                int scriptFiles = extracted.Files.Count(path => IsScript(engine, path));
+                warnings.Add(scriptFiles == 0
                     ? "None of the game's files is a script vnt can read, so there's no text to translate. " +
                       "Run 'vnt inspect' to see which script types the game uses."
-                    : $"The {files.Count:N0} scripts hold no text vnt recognizes. Run 'vnt inspect' to see which script types the game uses.");
+                    : $"The {scriptFiles:N0} scripts hold no text vnt recognizes. Run 'vnt inspect' to see which script types the game uses.");
             }
+
+            (int images, int keptImages) = await ReadImagesAsync(project, extracted.Images, rawStaging, storeStaging, warnings, cancellationToken);
 
             FileSystem.ReplaceDirectory(rawStaging, project.RawDirectory);
             FileSystem.ReplaceDirectory(storeStaging, project.StoreDirectory);
@@ -72,7 +83,9 @@ public sealed class Unpacker
                 ? await engine.LearnPatchEncryptionAsync(
                     project.Config.GameDirectory, project.Config.PatchFileName, extractedFolder, project.Root, cancellationToken)
                 : null;
-            return new UnpackResult(sourceCount, files.Count, scripts, units, kept, warnings, encryption);
+            return new UnpackResult(
+                extracted.SourceCount, extracted.Files.Count, read.Scripts, read.Units, read.Kept, warnings, encryption,
+                images, keptImages, read.KeyLines);
         }
         catch
         {
@@ -86,7 +99,7 @@ public sealed class Unpacker
 
     private static string Shorten(string path) => path.Length <= 80 ? path : string.Concat(path.AsSpan(0, 77), "...");
 
-    private static (int SourceCount, List<string> Files) CopyFromFolder(
+    private static Extracted CopyFromFolder(
         IEngine engine, string folder, string staging, bool allFiles, List<string> warnings, CancellationToken cancellationToken)
     {
         string root = Path.GetFullPath(folder);
@@ -98,6 +111,7 @@ public sealed class Unpacker
         // The game finds files by their override key (for KiriKiri, the file name), so only one file per key can be
         // patched. Unlike archives, a folder has no load order: the first path in sorted order wins.
         var files = new List<string>();
+        var images = new List<string>();
         var seen = new Dictionary<string, string>(StringComparer.Ordinal);
         var repeated = new List<(string Path, string Kept)>();
         foreach (string file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
@@ -105,7 +119,8 @@ public sealed class Unpacker
         {
             cancellationToken.ThrowIfCancellationRequested();
             string relative = SafePaths.ToRelative(root, file);
-            if (!allFiles && !IsScript(engine, relative))
+            bool image = engine.IsUiImage(null, relative);
+            if (!allFiles && !image && !IsScript(engine, relative))
             {
                 continue;
             }
@@ -128,6 +143,10 @@ public sealed class Unpacker
             FileSystem.EnsureParentDirectory(target);
             File.Copy(file, target);
             files.Add(path);
+            if (image)
+            {
+                images.Add(path);
+            }
         }
 
         if (repeated.Count > 0)
@@ -140,10 +159,10 @@ public sealed class Unpacker
                 "holds only the game's own files.");
         }
 
-        return (1, files);
+        return new Extracted(1, files, [], images);
     }
 
-    private static async Task<(int SourceCount, List<string> Files)> ExtractArchivesAsync(
+    private static async Task<Extracted> ExtractArchivesAsync(
         IEngine engine, Project project, string staging, bool allFiles, List<string> warnings, CancellationToken cancellationToken)
     {
         IArchiveFormat format = engine.Archive ?? throw new VntException(
@@ -167,39 +186,62 @@ public sealed class Unpacker
         try
         {
             // Later archives replace earlier entries with the same override key, like the game itself does,
-            // except entries the engine says can't be replaced.
-            var winners = new Dictionary<string, (IArchiveReader Reader, ArchiveEntry Entry, string Path, bool Replaceable)>(StringComparer.Ordinal);
+            // except entries the engine says can't be replaced. Whether an image belongs to the interface is judged
+            // where the game first has it: a patch may store art at its root.
+            var winners = new Dictionary<string, (IArchiveReader Reader, ArchiveEntry Entry, string Path, bool Replaceable, bool Image)>(StringComparer.Ordinal);
+            var first = new Dictionary<string, (string Archive, string Path)>(StringComparer.Ordinal);
             foreach (string archivePath in archives)
             {
                 IArchiveReader reader = format.Open(archivePath);
                 readers.Add(reader);
                 foreach (ArchiveEntry entry in reader.Entries)
                 {
-                    if (!allFiles && !IsScript(engine, entry.Path))
-                    {
-                        continue;
-                    }
-
+                    bool script = IsScript(engine, entry.Path);
                     string? path = SafePaths.Normalize(entry.Path);
                     if (path is null)
                     {
-                        warnings.Add($"Skipped '{Shorten(entry.Path)}' in {Path.GetFileName(archivePath)}: not a usable file path.");
+                        if (allFiles || script)
+                        {
+                            warnings.Add($"Skipped '{Shorten(entry.Path)}' in {Path.GetFileName(archivePath)}: not a usable file path.");
+                        }
+
                         continue;
                     }
 
                     string key = engine.GetOverrideKey(path);
+                    if (!first.TryGetValue(key, out (string Archive, string Path) origin))
+                    {
+                        origin = (archivePath, path);
+                        first[key] = origin;
+                    }
+
+                    bool image = engine.IsUiImage(origin.Archive, origin.Path);
+                    if (!allFiles && !script && !image)
+                    {
+                        continue;
+                    }
+
                     if (winners.TryGetValue(key, out var earlier) && !earlier.Replaceable)
                     {
                         continue;
                     }
 
-                    winners[key] = (reader, entry, path, engine.IsReplaceable(archivePath, path));
+                    winners[key] = (reader, entry, path, engine.IsReplaceable(archivePath, path), image);
                 }
             }
 
             var files = new List<string>(winners.Count);
-            foreach ((IArchiveReader reader, ArchiveEntry entry, string path, _) in winners.Values)
+            var unreplaceable = new HashSet<string>(StringComparer.Ordinal);
+            var images = new List<string>();
+            foreach ((IArchiveReader reader, ArchiveEntry entry, string path, bool replaceable, bool image) in winners.Values)
             {
+                // An image the patch can't replace is no use to edit.
+                bool editable = image && replaceable;
+                if (!allFiles && !editable && !IsScript(engine, path))
+                {
+                    continue;
+                }
+
                 string target = SafePaths.Combine(staging, path);
                 FileSystem.EnsureParentDirectory(target);
                 await using (FileStream output = File.Create(target))
@@ -208,9 +250,18 @@ public sealed class Unpacker
                 }
 
                 files.Add(path);
+                if (!replaceable)
+                {
+                    unreplaceable.Add(path);
+                }
+
+                if (editable)
+                {
+                    images.Add(path);
+                }
             }
 
-            return (archives.Count, files);
+            return new Extracted(archives.Count, files, unreplaceable, images);
         }
         finally
         {
@@ -221,31 +272,37 @@ public sealed class Unpacker
         }
     }
 
-    private static async Task<(int Scripts, int Units, int Kept)> ReadScriptsAsync(
+    private sealed record ScriptsRead(int Scripts, int Units, int Kept, int KeyLines);
+
+    private static async Task<ScriptsRead> ReadScriptsAsync(
         IEngine engine,
         Project project,
-        List<string> files,
+        Extracted extracted,
         string rawStaging,
         string storeStaging,
         List<string> warnings,
         CancellationToken cancellationToken)
     {
-        int scripts = 0, units = 0, kept = 0;
+        int scripts = 0, units = 0, kept = 0, keyLines = 0;
         GameProfile profile = project.Profile;
-
-        foreach (string path in files.Order(StringComparer.Ordinal))
+        var found = new List<(string Path, IScriptFormat Format)>();
+        foreach (string path in extracted.Files.Order(StringComparer.Ordinal))
         {
-            IScriptFormat? format = engine.ScriptFormats.FirstOrDefault(f => f.CanHandle(path));
-            if (format is null)
+            if (engine.ScriptFormats.FirstOrDefault(f => f.CanHandle(path)) is { } scriptFormat)
             {
-                continue;
+                found.Add((path, scriptFormat));
             }
+        }
 
+        Dictionary<string, HashSet<string>> keys = await FindLookupKeysAsync(found, rawStaging, cancellationToken);
+
+        foreach ((string path, IScriptFormat format) in found)
+        {
             byte[] data = await File.ReadAllBytesAsync(SafePaths.Combine(rawStaging, path), cancellationToken);
-            IReadOnlyList<TextUnit> extracted;
+            IReadOnlyList<TextUnit> extractedUnits;
             try
             {
-                extracted = format.Extract(path, data, profile);
+                extractedUnits = format.Extract(path, data, profile);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -253,13 +310,28 @@ public sealed class Unpacker
                 continue;
             }
 
-            if (extracted.Count == 0)
+            if (keys.TryGetValue(format.Id, out HashSet<string>? formatKeys) && formatKeys.Count > 0)
+            {
+                int before = extractedUnits.Count;
+                extractedUnits = [.. extractedUnits.Where(u => !formatKeys.Contains(u.Source))];
+                keyLines += before - extractedUnits.Count;
+            }
+
+            if (extractedUnits.Count == 0)
             {
                 // Files the format reads but that hold no text, such as data tables, need no translation file.
                 continue;
             }
 
-            string? duplicate = extracted.GroupBy(u => u.Id).FirstOrDefault(g => g.Count() > 1)?.Key;
+            if (extracted.Unreplaceable.Contains(path))
+            {
+                warnings.Add(
+                    $"Left out the {FileSystem.Count(extractedUnits.Count, "line")} in {path}: the game reads it before any patch, " +
+                    "so a translation of it would never be seen.");
+                continue;
+            }
+
+            string? duplicate = extractedUnits.GroupBy(u => u.Id).FirstOrDefault(g => g.Count() > 1)?.Key;
             if (duplicate is not null)
             {
                 warnings.Add($"Couldn't read the text in {path}: the line ID '{duplicate}' appears more than once.");
@@ -270,7 +342,7 @@ public sealed class Unpacker
             StoreFile? previous = File.Exists(previousPath)
                 ? await JsonFiles.ReadAsync(previousPath, VntJson.Context.StoreFile, cancellationToken)
                 : null;
-            (IReadOnlyList<TextUnit> merged, int keptHere) = CarryOverTranslations(extracted, previous);
+            (IReadOnlyList<TextUnit> merged, int keptHere) = CarryOverTranslations(extractedUnits, previous);
 
             var store = new StoreFile { Script = path, Format = format.Id, Units = merged };
             await JsonFiles.WriteAsync(ScriptFiles.PathFor(storeStaging, path), store, VntJson.Context.StoreFile, cancellationToken);
@@ -280,7 +352,107 @@ public sealed class Unpacker
             kept += keptHere;
         }
 
-        return (scripts, units, kept);
+        return new ScriptsRead(scripts, units, kept, keyLines);
+    }
+
+    /// <summary>
+    /// Every lookup key in the scripts of formats that use them (<see cref="IScriptFormat.FindLookupKeys"/>), by
+    /// format. A key in one script can belong to text shown by another, so all are read before any lines.
+    /// </summary>
+    private static async Task<Dictionary<string, HashSet<string>>> FindLookupKeysAsync(
+        List<(string Path, IScriptFormat Format)> scripts, string rawStaging, CancellationToken cancellationToken)
+    {
+        var keys = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        foreach ((string path, IScriptFormat format) in scripts.Where(s => s.Format.UsesLookupKeys))
+        {
+            byte[] data = await File.ReadAllBytesAsync(SafePaths.Combine(rawStaging, path), cancellationToken);
+            IReadOnlyCollection<string> found;
+            try
+            {
+                found = format.FindLookupKeys(path, data);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                continue; // Extract reports the script as unreadable.
+            }
+
+            if (!keys.TryGetValue(format.Id, out HashSet<string>? set))
+            {
+                keys[format.Id] = set = new HashSet<string>(StringComparer.Ordinal);
+            }
+
+            set.UnionWith(found);
+        }
+
+        return keys;
+    }
+
+    /// <summary>
+    /// Lists the interface images in <c>store/images.json</c> with their format and size, and carries over edited
+    /// copies imported before, as long as the game's original is the same as when they were imported.
+    /// </summary>
+    private static async Task<(int Images, int Kept)> ReadImagesAsync(
+        Project project, List<string> paths, string rawStaging, string storeStaging, List<string> warnings, CancellationToken cancellationToken)
+    {
+        var entries = new List<ImageEntry>(paths.Count);
+        var unreadable = new List<string>();
+        var changed = new List<string>();
+        int kept = 0;
+        foreach (string path in paths.Order(StringComparer.Ordinal))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string raw = SafePaths.Combine(rawStaging, path);
+            ImageInfo? info = ImageInfo.Read(await File.ReadAllBytesAsync(raw, cancellationToken));
+            if (info is null)
+            {
+                unreadable.Add(path);
+                continue;
+            }
+
+            entries.Add(new ImageEntry(path, info.Format, info.Width, info.Height));
+
+            string edit = ImageFiles.EditPath(project.StoreDirectory, path);
+            if (!File.Exists(edit))
+            {
+                continue;
+            }
+
+            string oldRaw = SafePaths.Combine(project.RawDirectory, path);
+            if (File.Exists(oldRaw) && ImageFiles.SameContents(oldRaw, raw))
+            {
+                string target = ImageFiles.EditPath(storeStaging, path);
+                FileSystem.EnsureParentDirectory(target);
+                File.Copy(edit, target);
+                kept++;
+            }
+            else
+            {
+                changed.Add(path);
+            }
+        }
+
+        if (unreadable.Count > 0)
+        {
+            warnings.Add(
+                $"Left out {FileSystem.Count(unreadable.Count, "image")} that {(unreadable.Count == 1 ? "isn't" : "aren't")} " +
+                $"a PNG, JPEG or BMP file vnt can read, for example {Shorten(unreadable[0])}.");
+        }
+
+        if (changed.Count > 0)
+        {
+            warnings.Add(
+                $"The game's {FileSystem.Count(changed.Count, "image")} changed since your edited {(changed.Count == 1 ? "copy was" : "copies were")} " +
+                $"imported, for example {Shorten(changed[0])}. Check the copies in translation{Path.DirectorySeparatorChar}{ImageFiles.FolderName} " +
+                "against the new originals, then run 'vnt import'.");
+        }
+
+        if (entries.Count > 0)
+        {
+            await JsonFiles.WriteAsync(
+                Path.Combine(storeStaging, ImageFiles.ListFileName), new ImagesFile { Images = entries }, VntJson.Context.ImagesFile, cancellationToken);
+        }
+
+        return (entries.Count, kept);
     }
 
     /// <summary>Keeps imported translations for lines whose ID and Japanese are unchanged.</summary>

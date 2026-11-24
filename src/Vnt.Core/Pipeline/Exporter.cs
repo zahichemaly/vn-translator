@@ -10,20 +10,25 @@ namespace Vnt.Core.Pipeline;
 /// <param name="NewlyRemovedCount">Translations moved to a file's "removed" list because their line changed or disappeared.</param>
 /// <param name="NameCount">Speaker names in names.json.</param>
 /// <param name="NamesTranslated">Names that already have a translation.</param>
+/// <param name="ImageCount">Interface images in <c>translation/images</c>.</param>
+/// <param name="ImagesEdited">Of those, copies that differ from the game's original.</param>
 public sealed record ExportResult(
-    int FileCount, int UnitCount, int TranslatedCount, int NewlyRemovedCount, int NameCount = 0, int NamesTranslated = 0);
+    int FileCount, int UnitCount, int TranslatedCount, int NewlyRemovedCount, int NameCount = 0, int NamesTranslated = 0,
+    int ImageCount = 0, int ImagesEdited = 0);
 
 /// <summary>
 /// <c>vnt export</c>: writes one translation file per script. Existing translation files are merged, never
 /// overwritten blindly: a line keeps the translation from its file when its ID and Japanese still match,
 /// otherwise the last imported translation; translations that no longer match go to the file's "removed" list.
+/// Interface images are copied to <c>translation/images</c> for editing, leaving copies already there alone.
 /// </summary>
 public static class Exporter
 {
     public static async Task<ExportResult> RunAsync(Project project, CancellationToken cancellationToken)
     {
         IReadOnlyList<string> storePaths = ScriptFiles.Enumerate(project.StoreDirectory);
-        if (storePaths.Count == 0)
+        IReadOnlyList<ImageEntry> images = await ImageFiles.ReadListAsync(project, cancellationToken);
+        if (storePaths.Count == 0 && images.Count == 0)
         {
             throw new VntException("Nothing to export yet. Run 'vnt unpack' first.");
         }
@@ -65,8 +70,40 @@ public static class Exporter
             await JsonFiles.WriteAsync(glossary, new GlossaryFile(), VntJson.Context.GlossaryFile, cancellationToken);
         }
 
+        int edited = ExportImages(project, images);
         return new ExportResult(
-            storePaths.Count, units, translated, removed, names.Names.Count, names.Names.Count(n => n.Translation.Length > 0));
+            storePaths.Count, units, translated, removed, names.Names.Count, names.Names.Count(n => n.Translation.Length > 0),
+            images.Count, edited);
+    }
+
+    /// <summary>
+    /// Copies each interface image to <c>translation/images</c> unless a copy is already there, and returns how many
+    /// copies differ from the original: those were edited.
+    /// </summary>
+    private static int ExportImages(Project project, IReadOnlyList<ImageEntry> images)
+    {
+        int edited = 0;
+        foreach (ImageEntry image in images)
+        {
+            string original = SafePaths.Combine(project.RawDirectory, image.Path);
+            string copy = ImageFiles.EditPath(project.TranslationDirectory, image.Path);
+            if (!File.Exists(original))
+            {
+                throw new VntException($"The original {image.Path} is missing from {project.RawDirectory}. Run 'vnt unpack' again.");
+            }
+
+            if (!File.Exists(copy))
+            {
+                FileSystem.EnsureParentDirectory(copy);
+                File.Copy(original, copy);
+            }
+            else if (!ImageFiles.SameContents(original, copy))
+            {
+                edited++;
+            }
+        }
+
+        return edited;
     }
 
     /// <summary>

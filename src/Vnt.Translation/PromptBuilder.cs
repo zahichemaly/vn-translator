@@ -148,6 +148,11 @@ public sealed class PromptBuilder
                 writer.WriteString("kind", u.Kind.ToString().ToLowerInvariant());
             }
 
+            if (u.Context.Note is { } note)
+            {
+                writer.WriteString("note", note);
+            }
+
             WriteSource(writer, u);
         })));
         return message.ToString();

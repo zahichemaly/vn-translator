@@ -22,9 +22,10 @@ public sealed record RepackOptions(bool WrapTest = false, string? WrapTestScript
 /// <param name="ShrunkLines">Lines drawn smaller to fit the message window.</param>
 /// <param name="SmallestScale">The smallest size used for those lines, in percent.</param>
 /// <param name="SplitLines">Lines too long for the message window, split into several messages.</param>
+/// <param name="ImageCount">Edited interface images put into the patch.</param>
 public sealed record RepackResult(
     IReadOnlyList<string> PatchPaths, int ScriptCount, int LineCount, int NameCount, WrapTestInfo? WrapTest = null,
-    string? Encryption = null, int ShrunkLines = 0, int SmallestScale = 100, int SplitLines = 0)
+    string? Encryption = null, int ShrunkLines = 0, int SmallestScale = 100, int SplitLines = 0, int ImageCount = 0)
 {
     /// <summary>The first built patch archive (the only one, except when a patch replaces several archives).</summary>
     public string PatchPath => PatchPaths[0];
@@ -37,7 +38,8 @@ public sealed record WrapTestInfo(string Script, WrapSettings Settings, double D
 
 /// <summary>
 /// <c>vnt repack</c>: puts the imported translations and speaker names into copies of the original scripts, wraps
-/// lines to fit the message window, and builds the patch archive. Only scripts that change go into the patch.
+/// lines to fit the message window, and builds the patch archive. Only scripts that change go into the patch, with
+/// the edited interface images imported into <c>store/images</c>.
 /// </summary>
 public sealed class Repacker
 {
@@ -164,7 +166,8 @@ public sealed class Repacker
             }
         }
 
-        if (work.Count == 0)
+        List<(string Image, string Stored)> images = options.WrapTest ? [] : await FindEditedImagesAsync(project, cancellationToken);
+        if (work.Count == 0 && images.Count == 0)
         {
             throw new VntException("Nothing to repack: no translations have been imported yet. Run 'vnt import' first.");
         }
@@ -217,11 +220,26 @@ public sealed class Repacker
             lineCount += translations.Count;
         }
 
+        int scriptCount = packFiles.Count;
+        foreach ((string image, string stored) in images)
+        {
+            string entryPath = engine.GetPatchEntryPath(image);
+            if (!entryOwners.TryAdd(entryPath, image))
+            {
+                throw new VntException(
+                    $"{entryOwners[entryPath]} and {image} would both be stored as '{entryPath}' in the patch, " +
+                    "so one would hide the other in the game.");
+            }
+
+            packFiles.Add(new PackFile(entryPath, stored));
+        }
+
         if (!replaces)
         {
             string patchPath = Path.Combine(project.BuildDirectory, patchFileName!);
             ArchiveBuildResult built = await archive.BuildAsync(patchPath, packFiles, null, project.Root, cancellationToken);
-            return new RepackResult([patchPath], packFiles.Count, lineCount, names.Count, testInfo, built.Encryption, shrunk, smallestScale, split);
+            return new RepackResult(
+                [patchPath], scriptCount, lineCount, names.Count, testInfo, built.Encryption, shrunk, smallestScale, split, images.Count);
         }
 
         // A patch that replaces archives: one per game archive the patched files come from, each built from its original.
@@ -252,7 +270,23 @@ public sealed class Repacker
 
         List<string> replaced = [.. groups.Select(g => g.Key)];
         await project.UpdateAsync(c => c with { PatchFileNames = replaced }, cancellationToken);
-        return new RepackResult(patchPaths, packFiles.Count, lineCount, names.Count, testInfo, encryption, shrunk, smallestScale, split);
+        return new RepackResult(patchPaths, scriptCount, lineCount, names.Count, testInfo, encryption, shrunk, smallestScale, split, images.Count);
+    }
+
+    /// <summary>The interface images with an imported edit in <c>store/images</c>, by path, with the edited file.</summary>
+    private static async Task<List<(string Image, string Stored)>> FindEditedImagesAsync(Project project, CancellationToken cancellationToken)
+    {
+        var edited = new List<(string, string)>();
+        foreach (ImageEntry image in await ImageFiles.ReadListAsync(project, cancellationToken))
+        {
+            string stored = ImageFiles.EditPath(project.StoreDirectory, image.Path);
+            if (File.Exists(stored))
+            {
+                edited.Add((image.Path, stored));
+            }
+        }
+
+        return edited;
     }
 
     private static void RequirePatchFileName(Project project, string patchFileName)

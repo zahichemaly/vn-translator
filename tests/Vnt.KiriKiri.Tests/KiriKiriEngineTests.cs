@@ -111,6 +111,28 @@ public sealed class KiriKiriEngineTests
     }
 
     [TestMethod]
+    public void UiImages_AreEditablePicturesOutsideTheArt()
+    {
+        const string data = @"D:\Game\data.xp3";
+        Assert.IsTrue(_engine.IsUiImage(data, "uipsd/dialog@終了しますか%layer.png"), "The first test game's yes/no question.");
+        Assert.IsTrue(_engine.IsUiImage(data, "image/config-title.png"));
+        Assert.IsTrue(_engine.IsUiImage(data, "image/BI03.JPG"));
+        Assert.IsTrue(_engine.IsUiImage(null, "sysscn/brows_back.png"), "Files from a folder have no archive.");
+        Assert.IsTrue(_engine.IsUiImage(@"D:\Game\patch.xp3", "title_new.png"), "New in a flat patch: nothing says it's art.");
+
+        Assert.IsFalse(_engine.IsUiImage(data, "fgimage/いろは１/a.tlg"), "KiriKiri's own format can't be edited.");
+        Assert.IsFalse(_engine.IsUiImage(data, "bgimage/bg01.jpg"));
+        Assert.IsFalse(_engine.IsUiImage(@"D:\Game\evimage.xp3", "ev_mina_01a.png"), "The first test game's CGs, at the archive's root.");
+        Assert.IsFalse(_engine.IsUiImage(data, "kao/face01.png"), "The third test game's faces.");
+        Assert.IsFalse(_engine.IsUiImage(data, "cg-sam/CG01m.png"), "Gallery thumbnails.");
+        Assert.IsFalse(_engine.IsUiImage(data, "eff/CG01_0_l.jpg"));
+        Assert.IsFalse(_engine.IsUiImage(data, "thum/scthum_a.jpg"));
+        Assert.IsFalse(_engine.IsUiImage(data, "rule/uni/01.png"));
+        Assert.IsTrue(_engine.IsUiImage(data, "cgmode/button.png"), "cg followed by a letter isn't art.");
+        Assert.IsFalse(_engine.IsUiImage(data, "scenario/first.ks"));
+    }
+
+    [TestMethod]
     public void OverrideKey_IsTheFileName()
     {
         Assert.AreEqual("1_01.ks.scn", _engine.GetOverrideKey("scn/1_01.ks.scn"));
