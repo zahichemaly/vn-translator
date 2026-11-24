@@ -1,7 +1,9 @@
 # Phase 8 — Shiina Rio engine (plan)
 
-**Status:** part 1 done (8.0–8.4, 2026-11-24); 8.5, the choices, is next. The findings this plan rests on are in
-[TEST-GAME5.md](TEST-GAME5.md).
+**Status:** part 1 done (8.0–8.4, 2026-11-24), and 8.6, native decryption, done ahead of part 2 (2026-11-24);
+8.5, the choices, is next. The findings this plan rests on are in [TEST-GAME5.md](TEST-GAME5.md).
+- **8.6:** `vnt unpack` reads the test game's encrypted scripts itself, with keys it finds in `BR.EXE`; GARbro is
+  only the fallback now.
 - **8.0:** six rounds of checks in the game settled the design. Four small confirmations are open (see
   [8.0](#80-checks-in-the-game-before-code)).
 - **8.1:** `vnt init` recognizes the test game, and `vnt inspect` reads all ten archive indexes. It reports the
@@ -84,7 +86,7 @@ Details are in [TEST-GAME5.md](TEST-GAME5.md). In short:
 | Code | Written from scratch, like the KiriKiri code. The references below are read, never copied or linked. |
 | Project | A new `src/Vnt.ShiinaRio` project; engine ID `shiinario`, shown as "Shiina Rio". |
 | Engine data | Nothing from the engine ships in `vnt.exe`: no images, no tables. Anything a scheme needs comes from the user's own game. |
-| Reading contents | **First:** files extracted by GARbro through `unpack --from-folder`, checked against the index, as for encrypted KiriKiri games. **Later:** native decryption (8.6). |
+| Reading contents | **Native decryption** (8.6, done): the keys come from the game's own executable. **Fallback:** files extracted by GARbro through `unpack --from-folder`, checked against the index, as for encrypted KiriKiri games. |
 | Writing the patch | Translated scripts are stored **unencrypted**; only the index is encrypted, with the built-in key. No per-game keys are needed. To be confirmed in 8.0. |
 | Delivering the patch | **Replace the archive that holds the scripts** (`BR_T.WAR`). All its other entries are copied byte for byte. `install` renames the original to `BR_T.WAR.BAK` in the game folder and moves the patch in; `uninstall` renames it back (see [Installing](#installing-original-renamed-to-bak)). |
 | Why not a separate archive | Which archives the game loads, and in what order, is listed inside `START.SCN`, which is encrypted. A new archive would need a slot the game already looks for, and `BR_T.WAR` is only 1.2 MB, so replacing it costs nothing. |
@@ -177,7 +179,11 @@ Vnt.ShiinaRio/
     WarcFormat.cs           constants, index rows, entries, compression tags                     (8.1)
     WarcKeyCipher.cs        the cipher keyed by the built-in string (the index; entries in 8.6)  (8.1)
     WarcIndex.cs            the index: layouts, decrypting and encrypting, rows                  (8.1)
-    WarcReader.cs           header, index, entries; extraction of unencrypted entries            (8.1)
+    WarcReader.cs           header, index, entries; extraction, decrypting with the game's keys  (8.1)
+    WarcScheme.cs           the game's keys: version, image, region, helper numbers              (8.6)
+    WarcEntryKey.cs         the image factor, the SHA-1-like step, the region CRC, the date      (8.6)
+    ExecutableKeys.cs       finds the keys in the game's executable and checks them              (8.6)
+    RegionPng.cs            the region PNG: 8-bit RGBA, the five filters                         (8.6)
     Ypk.cs                  zlib with the KMKM mask, reading and writing                         (8.1)
     WarcWriter.cs           copies the original's data block, appends new entries, new index     (8.3)
     Yh1.cs                  Huffman, when a readable YH1 entry turns up                          (later)
@@ -221,8 +227,8 @@ YH1 waits: the test game's only YH1 entry (`MOVTBL.BIN`) is encrypted, so nothin
   - **Repeated names:** the first row counts.
 - **Entries:** the 8-byte tag (YPK, YH1, YLZ or none, XOR the unpacked size), then the data.
   - **Unencrypted entries** are extracted directly.
-  - **Encrypted entries** (flag `0x80000000`) need 8.6. Until then, `unpack` explains that the files must come from
-    GARbro through `--from-folder`, and `inspect` says the same.
+  - **Encrypted entries** (flag `0x80000000`) are decrypted with the game's keys (8.6). When none are found,
+    `unpack` explains that the files must come from GARbro through `--from-folder`, and `inspect` says the same.
 - **Other WARC versions** (1.0–1.6, YLZ, the extra schemes of v2.49 and later) are reported as not supported yet
   rather than misread.
 - **Floating point:** the cipher derives its start from `Math.Acos`, `Log`, `Exp` and `Pow`, and casts negative
@@ -377,8 +383,8 @@ next to it, renamed. There's no backup folder. For each patch file, `BR_T.WAR` f
 - **Archives:** each with its row count, leftover rows, file types, and how many entries are encrypted.
 - **Scripts:** where the `.TXT` scripts are, and the system scripts.
 - **Readability:**
-  - **Encrypted contents:** whether they can be read. Until 8.6, it says to extract them with GARbro and use
-    `unpack --from-folder`.
+  - **Encrypted contents:** whether they can be read: a `Keys` row says where the keys were found (8.6).
+    Without them, the findings say to extract the scripts with GARbro and use `unpack --from-folder`.
   - **Unsupported variants,** such as other WARC versions or extra schemes, by name.
 - **The patch:** which archive it will replace, and whether a `.BAK` of it is already in the game folder.
 
@@ -427,10 +433,10 @@ next to it, renamed. There's no backup folder. For each patch file, `BR_T.WAR` f
 | 8.2 | **Scripts** *(done 2026-11-24)*: the `.TXT` format, and `--from-folder` checks against the index | 32,709 messages in 88 scripts from the extracted files; every script round-trips |
 | 8.3 | **Writing** *(done 2026-11-24)*: the WARC writer and archive-replacing patches in the core | A rebuilt `BR_T.WAR` keeps untouched entries identical; install, unpack-while-installed and uninstall work on the fake engine |
 | 8.4 | **In the game** *(done 2026-11-24)*: translated lines and names, word wrap, validate rules, docs | Items 1–5 of [Done when](#done-when) |
+| | **Before part 2, by choice: native decryption** | |
+| 8.6 | **Native decryption** *(done 2026-11-24)* of entry contents, moved ahead of 8.5 | `unpack` works without GARbro |
 | | **Part 2: the choices** | |
 | 8.5 | **Choices** in `SRC_MAIN.SCN`, with `BR_S.WAR` as a second replaced archive | Item 6 of [Done when](#done-when): translated choices show in the game |
-| | **After phase 8** | |
-| 8.6 | *Later:* **native decryption** of entry contents | `unpack` works without GARbro |
 
 ### 8.5: Choices
 
@@ -445,19 +451,49 @@ next to it, renamed. There's no backup folder. For each patch file, `BR_T.WAR` f
 - **Checks in the game first,** as in 8.0: one changed choice, longer than the original, stored unencrypted.
 - **Also in reach:** the `《選択肢》` label and other short strings in `START.SCN`, if the game shows them.
 
-### 8.6: Native decryption (research first)
+### 8.6: Native decryption
 
 - **What it needs:** the scheme's image (a JPEG of about 33 KB) and 48×48 region, both inside the decrypted exe,
   and the game's five helper numbers.
 - **The problem:** `BR.EXE` decrypts its own code and data when it starts (the `.riox` section), so they can't
-  be read from the file on disk.
-- **Options:**
-  - **Read the running game's memory:** with the user's game open, find the image and the numbers through
-    Windows calls (`ReadProcessMemory`, P/Invoke). Needs research with a debugger to locate the region and the
-    numbers.
-  - **Reproduce the `.riox` loader** and decrypt the exe on disk. Its stub is small, but it may check the disc.
-- **Never:** shipping the engine's images in `vnt.exe`.
-- **Worth it because:** no GARbro step, and `START.SCN` becomes readable for the real archive order.
+  be read from the file on disk as they are.
+- **Research done (2026-11-24, TEST-GAME5.md "The keys inside BR.EXE"):**
+  - **In memory:** a read of the running game found all three together in `.data`.
+  - **On disk:** the loader only XORs `.text` and `.data` with a 256-byte repeating key, and `.data`'s zeros give
+    the key away. Everything comes from `BR.EXE` on disk: no running game, no GARbro, no reference files.
+- **Design:**
+  - **Finding the executable:** the game folder's `.exe` files, small ones first. Each is decrypted by majority
+    vote over its `.data` and searched for the key string. Unprotected executables work the same way: their key
+    comes out as zeros.
+  - **Finding the keys:** in the decrypted `.data`, the key string's start (`Crypt Type `: BR.EXE's copy goes on
+    "Yoshikun", not "20011002" like the index's), then the JPEG (`FF D8 FF`), then the PNG (parsed to `IEND`). The
+    image runs from the JPEG's start to between its end marker and the PNG; the helper numbers are 5 words just
+    after the PNG.
+  - **Choosing among candidates:** each candidate (image length, helper position) decrypts 4 encrypted YPK
+    entries of the script archive, then up to 32, and zlib's checksum decides (`Ypk` reads on to the stream's end
+    so the checksum is checked). Exactly one passes for the test game, and it passes all 71 entries.
+  - **Which image length first:** each entry tests only one byte of the image, and a wrong byte still decrypts
+    about one entry in ten, so a length close to the right one can pass a dozen entries. The likeliest ends go
+    first: the image is the JPEG plus a Shift-JIS notice after it, up to the notice's zero byte; then the JPEG
+    alone; then every other length.
+  - **The region:** the PNG, decoded with our own small reader (8-bit RGBA, zlib and the 5 filters).
+  - **The cipher:** `WarcKeyCipher.DecryptEntry` and `WarcEntryKey`: the index cipher plus the image factor, the
+    SHA-1-like step over bytes 52–116, the region CRC and the FILETIME date fields (our own calendar code: the
+    years go past .NET's 9999).
+  - **The scheme version** comes from `RIO.INI` (2.48 → 2480).
+  - **In use:** `WarcReader` decrypts encrypted entries when the engine found the keys; otherwise the GARbro
+    advice stays. `inspect` says which. `--from-folder` keeps working.
+  - **Out of scope:** the extra schemes of v2.49 and v2.50 (seed, extra image, decode table). An entry flagged
+    for them is reported as unsupported.
+- **Never:** shipping the engine's images in `vnt.exe`; they're read from the user's own game.
+- **Worth it because:** no GARbro step, and `START.SCN` and `SRC_MAIN.SCN` become readable, for the real
+  archive order and the choices (8.5).
+- **Result (2026-11-24):**
+  - **The test game:** `vnt inspect` shows `Keys  found in BR.EXE`, and `vnt unpack` without `--from-folder`
+    extracts all 88 scripts in about a second, identical to GARbro's copies (32,709 lines in 80 scripts).
+  - **Tests:** the real-game test checks the keys found (a 33,438-byte image, the helper numbers) and every
+    script. Unit tests build a made-up executable and archive, and check the cipher and `Spread` against answers
+    from the independent Python probe.
 
 ### Later
 
@@ -492,6 +528,7 @@ next to it, renamed. There's no backup folder. For each patch file, `BR_T.WAR` f
 
 1. **The earlier English test:** the `BR_T.WAR` that was in the test folder (2025-03-08) held an English line. Did
    the game show it? The original was restored on 2026-11-24.
-2. **GARbro:** is it acceptable as the extraction step until 8.6, as for encrypted KiriKiri games? Assumed yes.
+2. **GARbro:** is it acceptable as the extraction step until 8.6, as for encrypted KiriKiri games? Assumed yes;
+   8.6 made it a fallback.
 
 **Answered:** choices are part 2 of this phase (2026-11-24).

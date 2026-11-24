@@ -268,6 +268,43 @@ The whole pipeline, with the published `vnt.exe`, on the registered install on `
   - **Names:** "Man 1", "Man 2" and "Woman 1" are in the name plates.
   - **The split:** the long narration line comes as three rows, then its last row after one more click.
 
+## The keys inside BR.EXE (2026-11-24)
+
+How the game's own executable gives everything the content cipher needs, so no reference files are needed.
+
+- **Found in the running game first:** a probe read the running `BR.EXE`'s image (`ReadProcessMemory`), and the
+  keys sat together in `.data`: the key string at `+0x16BA4`, then the mascot JPEG at `+0x16FFC` (33,438
+  bytes). The region PNG (992 bytes, 48×48 RGBA) is at `+0x1F29C`, and the five helper numbers (`FBFBF8F6
+  FBE6EDF0 00FBF0FA 0 0`) are 4 bytes after the PNG.
+- **The loader's encryption is weak:**
+  - **How:** `.text` and `.data` are XORed with a key that repeats every 256 bytes (`.data`'s is `.text`'s
+    shifted by 16). `.rdata`, `.rsrc` and `.riox` aren't encrypted.
+  - **Getting the key from the file:** `.data` is mostly zeros before encryption, so the most common encrypted
+    byte at each of the 256 positions is the key. It matched all 256 bytes, for `.text` too.
+  - **Decrypted with it,** `.data` equals the running game's, except for values the game changes as it runs.
+- **Finding the keys in the decrypted `.data`:**
+  - **Markers:** the key string marks the area, then the JPEG starts (`FF D8 FF`), then the PNG.
+  - **The key string differs:** `BR.EXE`'s reads "Crypt Type Yoshikun - Copyright(C) 2000 Y.Yamada/STUDIO よしくん",
+    while the index's key reads "Crypt Type 20011002 - …". vnt's first search for the full index string found
+    nothing; it now looks for "Crypt Type " only.
+  - **The JPEG's length:** its end marker comes 68 bytes before the end of the image the engine uses. Those 68
+    bytes are Shift-JIS text: a notice forbidding use of the picture by anyone but its owners. A zero byte ends
+    it, a second one pads to 4 bytes, and the PNG follows. So the image is the JPEG plus the notice, without
+    its zero.
+  - **The helper numbers:** where they start after the PNG isn't fixed either.
+  - **Settled by decrypting:** each candidate (image length, helper position) is tried on the archive's
+    encrypted entries. Exactly one decrypts all 71 YPK entries of `BR_T.WAR`: 33,438 bytes, and 4 bytes after
+    the PNG.
+  - **Weak per entry:** the image only picks the cipher's first key byte, through one image byte, so a wrong
+    length still decrypts about one entry in ten, and a length one byte short about half. With twelve entries
+    in a unit test, a shorter image passed them all. vnt now tries the notice's end first.
+- **Result:** with keys taken only from `BR.EXE`, all 88 scripts decrypt identical to the extracted copies.
+- **In vnt (8.6, 2026-11-24):**
+  - **`vnt inspect`** shows `Keys  found in BR.EXE`.
+  - **`vnt unpack`** without `--from-folder` gives the same 88 files in about a second.
+  - **The search order:** the smallest executable first (the NoDVD patch, then `UNINST.EXE`, then `BR.EXE`), so
+    the 47 MB update installers are never read.
+
 ## Still to check in the game
 
 These decide the design and are milestone 8.0 of the plan:

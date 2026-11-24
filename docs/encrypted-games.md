@@ -5,9 +5,9 @@ nav_order: 6
 
 # Encrypted games
 
-Many commercial KiriKiri games encrypt their archives, and Shiina Rio games encrypt the files in theirs. vnt can't
-decrypt them itself, but it can work with files extracted by another tool, and it builds a patch the game
-accepts. Shiina Rio games have [their own section](#shiina-rio-games) below.
+Many commercial KiriKiri games encrypt their archives. vnt can't decrypt them itself, but it can work with files
+extracted by another tool, and it builds a patch the game accepts. Shiina Rio games encrypt the files in theirs,
+and vnt usually decrypts those itself: see [their own section](#shiina-rio-games) below.
 
 ## Is the game encrypted?
 
@@ -69,19 +69,32 @@ again.
 ## Shiina Rio games
 
 Shiina Rio games (`.WAR` archives) encrypt most files with keys of their own, the story's `.TXT` scripts
-included. vnt reads the archives' lists of files, but not the encrypted files themselves.
+included. The keys are inside the game's program (such as `BR.EXE`): vnt finds them there, checks them by
+decrypting some of the files, and then reads the scripts itself.
 
-- **`vnt inspect`** says how many scripts are encrypted:
+- **`vnt inspect`** says how many scripts are encrypted, and whether the keys were found:
 
   ```
   .TXT story scripts   88 in BR_T.WAR (80 encrypted)
+  Keys                 found in BR.EXE
   ```
 
-- **`vnt unpack`** stops at the first encrypted script:
+- **`vnt unpack`** then works as for any other game.
+- **The patch** stores the translated scripts unencrypted, which these games read, so nothing more is needed:
+  translate, import, repack and install as usual.
 
-  ```
-  error: AR001.TXT in BR_T.WAR is encrypted with the game's own keys, which vnt can't read yet. Extract the game's files with GARbro and use 'vnt unpack --from-folder'.
-  ```
+### If the keys aren't found
+
+`inspect` shows `Keys  not found in the game's executables`, and `vnt unpack` stops at the first encrypted
+script:
+
+```
+error: AR001.TXT in BR_T.WAR is encrypted, and vnt didn't find the game's keys in its executable. Extract the game's files with GARbro and use 'vnt unpack --from-folder'.
+```
+
+- **The game's program** has to be in the game folder, next to the `.WAR` archives.
+- **Some games** keep their keys in another way, or add an encryption step vnt doesn't support. For those, use
+  another tool, as below.
 
 ### Extract the scripts with GARbro
 
@@ -99,6 +112,4 @@ The 88 extracted scripts match the game's archive index; the patch stores them u
 
 - **The check:** vnt compares each extracted script with the archive's list of files, by name and size. A
   warning names any that don't match: they may come from another version of the game.
-- **The patch** stores the translated scripts unencrypted, which these games read, so nothing more is needed:
-  translate, import, repack and install as usual.
 - **Not GARbro?** Any tool works if it gives the game's original files.

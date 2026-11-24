@@ -26,6 +26,12 @@ internal static class Ypk
             using var input = new MemoryStream(data, WarcFormat.EntryHeaderSize, data.Length - WarcFormat.EntryHeaderSize);
             using var zlib = new ZLibStream(input, CompressionMode.Decompress);
             zlib.ReadExactly(output);
+
+            // Reading on to the stream's end makes zlib check its checksum, which tells wrong keys apart.
+            if (zlib.ReadByte() >= 0)
+            {
+                throw new VntException($"{name} unpacks to more than its stated {unpackedSize} bytes, so it is damaged.");
+            }
         }
         catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException)
         {

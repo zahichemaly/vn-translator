@@ -62,12 +62,15 @@ Archives:
 Scripts:
   .TXT story scripts   88 in BR_T.WAR (80 encrypted)
   .SCN system scripts  6 in BR_S.WAR (6 encrypted)
+  Keys                 found in BR.EXE
 ```
 
 - **Installed in:** the folder the game's installer registered. The game reads its files from there, so when it
   says "another folder", the findings show the `vnt config game` command that switches to it.
-- **Encrypted files:** most are encrypted with the game's own keys. The findings say to extract the scripts with
-  GARbro (see [Encrypted games](../encrypted-games.md#shiina-rio-games)).
+- **Encrypted files:** most are encrypted with the game's own keys.
+- **Keys:** where vnt found those keys, checked by decrypting some of the scripts. When they aren't found, the
+  findings say to extract the scripts with GARbro (see
+  [Encrypted games](../encrypted-games.md#shiina-rio-games)).
 - **Leftover rows:** entries the archive's list still names but that aren't files any more; vnt skips them.
 - **While a patch is installed,** the original archive is read from its `.BAK`, and the archive is listed as
   `BR_T.WAR (original: BR_T.WAR.BAK)`.

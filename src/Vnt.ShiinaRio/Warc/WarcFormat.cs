@@ -78,6 +78,9 @@ public sealed record WarcRow(byte[] RawName, string Name, uint Offset, uint Stor
 
     /// <summary>Whether reading the contents needs the game's own keys or tables.</summary>
     public bool IsEncrypted => (Flags & (WarcFormat.EncryptedFlag | WarcFormat.DecodeTableFlags)) != 0;
+
+    /// <summary>Whether the contents also need a table from the game's executable, which vnt doesn't support.</summary>
+    public bool UsesDecodeTable => (Flags & WarcFormat.DecodeTableFlags) != 0;
 }
 
 /// <summary>A file in a WARC archive: the first row with its name that isn't a leftover.</summary>

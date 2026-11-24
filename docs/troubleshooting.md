@@ -24,7 +24,8 @@ Common messages and what to do about them. Errors start with `error:` and stop t
 | Message | What to do |
 |---|---|
 | `None of the game's files is a script vnt can read, so there's no text to translate.` | Run `vnt inspect` to see which script types the game uses. vnt reads `.scn` and `.ks` scripts (KiriKiri) and `.TXT` scripts (Shiina Rio) |
-| `… is encrypted with the game's own keys, which vnt can't read yet.` (Shiina Rio) | Extract the scripts with GARbro and use `vnt unpack --from-folder` ([Encrypted games](encrypted-games.md#shiina-rio-games)) |
+| `… is encrypted, and vnt didn't find the game's keys in its executable.` (Shiina Rio) | Check that the game's program is in the game folder. Otherwise extract the scripts with GARbro and use `vnt unpack --from-folder` ([Encrypted games](encrypted-games.md#shiina-rio-games)) |
+| `… uses an extra encryption step vnt doesn't support.` (Shiina Rio) | Extract the scripts with GARbro and use `vnt unpack --from-folder` ([Encrypted games](encrypted-games.md#shiina-rio-games)) |
 | `warning: … of the extracted scripts don't match the game's archive index` | The files come from another version of the game, or are damaged. Extract them again from the game you're translating |
 | `The … scripts hold no text vnt recognizes.` | The scripts are a kind vnt doesn't handle yet. `vnt inspect` shows which |
 | `… can't be decompressed. The archive may be encrypted.` | See [Encrypted games](encrypted-games.md) |

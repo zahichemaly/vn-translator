@@ -7,7 +7,8 @@ namespace Vnt.ShiinaRio;
 
 /// <summary>
 /// Builds the <c>vnt inspect</c> report for a Shiina Rio game: RIO.INI and the folder the registry says the game
-/// reads, each archive's files and how many are encrypted, and where the scripts are.
+/// reads, each archive's files and how many are encrypted, where the scripts are, and whether the game's keys for
+/// the encrypted ones were found in its executable.
 /// </summary>
 internal static class ShiinaRioInspector
 {
@@ -22,6 +23,9 @@ internal static class ShiinaRioInspector
         var archiveRows = new List<InspectionRow>();
         var stories = new List<(string Archive, int Count, int Encrypted)>();
         var systems = new List<(string Archive, int Count, int Encrypted)>();
+        bool searched = false;
+        WarcScheme? keys = null;
+        int unsupported = 0;
         foreach (string path in engine.FindArchives(gameDirectory, null))
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -35,6 +39,12 @@ internal static class ShiinaRioInspector
                 archiveRows.Add(new InspectionRow(label, Describe(reader)));
                 Count(reader, name, ShiinaRioEngine.IsStoryScript, stories);
                 Count(reader, name, ShiinaRioEngine.IsSystemScript, systems);
+                if (!searched && reader.WarcEntries.Any(e => ShiinaRioEngine.IsStoryScript(e.Path) && e.Row.IsEncrypted))
+                {
+                    searched = true;
+                    keys = engine.FindKeys(gameDirectory, reader);
+                    unsupported = reader.WarcEntries.Count(e => ShiinaRioEngine.IsStoryScript(e.Path) && e.Row.UsesDecodeTable);
+                }
             }
             catch (VntException ex)
             {
@@ -43,11 +53,17 @@ internal static class ShiinaRioInspector
         }
 
         sections.Add(new InspectionSection("Archives", archiveRows));
-        sections.Add(new InspectionSection("Scripts",
-        [
-            new InspectionRow(".TXT story scripts", DescribePlaces(stories)),
-            new InspectionRow(".SCN system scripts", DescribePlaces(systems)),
-        ]));
+        var scriptRows = new List<InspectionRow>
+        {
+            new(".TXT story scripts", DescribePlaces(stories)),
+            new(".SCN system scripts", DescribePlaces(systems)),
+        };
+        if (searched)
+        {
+            scriptRows.Add(new InspectionRow("Keys", keys is null ? "not found in the game's executables" : $"found in {keys.Executable}"));
+        }
+
+        sections.Add(new InspectionSection("Scripts", scriptRows));
 
         int storyCount = stories.Sum(s => s.Count);
         int encryptedStories = stories.Sum(s => s.Encrypted);
@@ -55,12 +71,18 @@ internal static class ShiinaRioInspector
         {
             findings.Add("No .TXT scripts were found in the game's archives.");
         }
-        else if (encryptedStories > 0)
+        else if (encryptedStories > 0 && keys is null)
         {
             findings.Add(
-                $"{encryptedStories} of the {storyCount} .TXT scripts are encrypted with the game's own keys, which vnt " +
-                "can't read yet. Extract them with GARbro, which knows many Shiina Rio games, and use " +
-                "'vnt unpack --from-folder'.");
+                $"{encryptedStories} of the {storyCount} .TXT scripts are encrypted with the game's own keys, and vnt " +
+                "didn't find them in the game's executables. Extract the scripts with GARbro, which knows many Shiina " +
+                "Rio games, and use 'vnt unpack --from-folder'.");
+        }
+        else if (unsupported > 0)
+        {
+            findings.Add(
+                $"{unsupported} of the {storyCount} .TXT scripts use an extra encryption step vnt doesn't support. " +
+                "Extract the scripts with GARbro and use 'vnt unpack --from-folder'.");
         }
 
         string? engineName = ini is { IsShiinaRio: true, Version: { } version } ? $"Shiina Rio {version} (from RIO.INI)" : null;

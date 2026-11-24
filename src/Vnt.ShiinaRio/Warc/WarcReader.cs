@@ -5,9 +5,9 @@ using Vnt.Core.Engines;
 namespace Vnt.ShiinaRio.Warc;
 
 /// <summary>
-/// Reads WARC 1.7 archives (Shiina Rio): the header, the encrypted index, and the contents of entries stored
-/// without the game's encryption, raw or YPK-compressed. Encrypted contents need the game's own keys, so files
-/// from GARbro come in through <c>unpack --from-folder</c> instead.
+/// Reads WARC 1.7 archives (Shiina Rio): the header, the encrypted index, and the contents of entries, raw or
+/// YPK-compressed. Encrypted contents need the game's own keys (<see cref="Scheme"/>), which the engine finds in the
+/// game's executable; without them, files from GARbro come in through <c>unpack --from-folder</c> instead.
 /// </summary>
 public sealed class WarcReader : IArchiveReader
 {
@@ -121,17 +121,24 @@ public sealed class WarcReader : IArchiveReader
         }
     }
 
+    /// <summary>The game's own keys for encrypted entries, when the engine found them; null otherwise.</summary>
+    public WarcScheme? Scheme { get; internal set; }
+
     /// <summary>The entry's bytes as stored in the archive, tag included.</summary>
     public async Task<byte[]> ReadStoredAsync(WarcRow row, CancellationToken cancellationToken)
     {
-        if ((ulong)row.Offset + row.StoredSize > (ulong)_stream.Length)
-        {
-            throw new VntException($"{row.Name} in {_name} lies outside the file, so the archive is damaged.");
-        }
-
-        var stored = new byte[row.StoredSize];
+        var stored = new byte[CheckPlacement(row)];
         _stream.Position = row.Offset;
         await _stream.ReadExactlyAsync(stored, cancellationToken);
+        return stored;
+    }
+
+    /// <summary>The entry's bytes as stored in the archive, read synchronously (for the key search).</summary>
+    internal byte[] ReadStored(WarcRow row)
+    {
+        var stored = new byte[CheckPlacement(row)];
+        _stream.Position = row.Offset;
+        _stream.ReadExactly(stored);
         return stored;
     }
 
@@ -140,17 +147,34 @@ public sealed class WarcReader : IArchiveReader
         WarcRow row = entry is WarcEntry warc
             ? warc.Row
             : throw new ArgumentException("The entry doesn't come from a WARC archive.", nameof(entry));
-        if (row.IsEncrypted)
+        if (row.UsesDecodeTable)
         {
             throw new VntException(
-                $"{row.Name} in {_name} is encrypted with the game's own keys, which vnt can't read yet. Extract the " +
-                "game's files with GARbro and use 'vnt unpack --from-folder'.");
+                $"{row.Name} in {_name} uses an extra encryption step vnt doesn't support. Extract the game's files " +
+                "with GARbro and use 'vnt unpack --from-folder'.");
+        }
+
+        if (row.IsEncrypted && Scheme is null)
+        {
+            throw new VntException(
+                $"{row.Name} in {_name} is encrypted, and vnt didn't find the game's keys in its executable. Extract " +
+                "the game's files with GARbro and use 'vnt unpack --from-folder'.");
         }
 
         byte[] stored = await ReadStoredAsync(row, cancellationToken);
+        if (row.IsEncrypted && stored.Length > WarcFormat.EntryHeaderSize)
+        {
+            WarcKeyCipher.DecryptEntry(stored.AsSpan(WarcFormat.EntryHeaderSize), Scheme!);
+        }
+
         byte[] contents = Unpack(stored, row);
         await destination.WriteAsync(contents, cancellationToken);
     }
+
+    private uint CheckPlacement(WarcRow row) =>
+        (ulong)row.Offset + row.StoredSize <= (ulong)_stream.Length
+            ? row.StoredSize
+            : throw new VntException($"{row.Name} in {_name} lies outside the file, so the archive is damaged.");
 
     /// <summary>The contents of an unencrypted stored entry: YPK unpacked, or the bytes as they are.</summary>
     internal byte[] Unpack(byte[] stored, WarcRow row)
@@ -173,10 +197,23 @@ public sealed class WarcReader : IArchiveReader
     public void Dispose() => _stream.Dispose();
 }
 
-/// <summary>The WARC format for the pipeline: a patch is a copy of the original archive (see <see cref="WarcWriter"/>).</summary>
-public sealed class WarcArchiveFormat : IArchiveFormat
+/// <summary>
+/// The WARC format for the pipeline. Archives with encrypted entries get the game's keys from
+/// <paramref name="findKeys"/>; a patch is a copy of the original archive (see <see cref="WarcWriter"/>).
+/// </summary>
+/// <param name="findKeys">The game's keys for an archive's folder, checked against the open archive; null to skip.</param>
+public sealed class WarcArchiveFormat(Func<string, WarcReader, WarcScheme?>? findKeys = null) : IArchiveFormat
 {
-    public IArchiveReader Open(string archivePath) => WarcReader.Open(archivePath);
+    public IArchiveReader Open(string archivePath)
+    {
+        WarcReader reader = WarcReader.Open(archivePath);
+        if (findKeys is not null && reader.WarcEntries.Any(e => e.Row.IsEncrypted))
+        {
+            reader.Scheme = findKeys(Path.GetDirectoryName(Path.GetFullPath(archivePath))!, reader);
+        }
+
+        return reader;
+    }
 
     public async Task<ArchiveBuildResult> BuildAsync(
         string outputPath, IReadOnlyList<PackFile> files, string? originalArchive, string projectDirectory, CancellationToken cancellationToken)

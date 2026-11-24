@@ -77,6 +77,37 @@ public sealed class FifthGameTests
     }
 
     [TestMethod]
+    public async Task KeysFromBrExe_DecryptEveryScript()
+    {
+        string game = GameOrSkip();
+        Dictionary<string, byte[]> scripts = ScriptsOrSkip(game);
+        var engine = new ShiinaRioEngine();
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        using var reader = (WarcReader)engine.Archive!.Open(Vnt.Core.Pipeline.Installer.FindOriginal(game, "BR_T.WAR"));
+        TimeSpan search = watch.Elapsed;
+
+        WarcScheme scheme = reader.Scheme ?? throw new AssertFailedException("No keys found in the game's executable.");
+        Assert.AreEqual("BR.EXE", scheme.Executable, ignoreCase: true);
+        Assert.AreEqual(2480, scheme.Version);
+        Assert.AreEqual(33438, scheme.Image.Length, "The image runs 68 bytes past the JPEG's end marker.");
+        CollectionAssert.AreEqual(new uint[] { 0xFBFBF8F6, 0xFBE6EDF0, 0x00FBF0FA, 0, 0 }, scheme.Helper);
+        Assert.AreEqual(WarcScheme.RegionBytes, scheme.Region.Length);
+        Assert.IsTrue(search < TimeSpan.FromSeconds(10), $"The key search took {search}.");
+
+        int decrypted = 0;
+        foreach (WarcEntry entry in reader.WarcEntries.Where(e => e.Path.EndsWith(".TXT", StringComparison.OrdinalIgnoreCase)))
+        {
+            using var output = new MemoryStream();
+            await reader.ExtractAsync(entry, output, CancellationToken.None);
+            CollectionAssert.AreEqual(scripts[entry.Path], output.ToArray(), entry.Path);
+            decrypted += entry.Row.IsEncrypted ? 1 : 0;
+        }
+
+        Assert.AreEqual(80, decrypted);
+    }
+
+    [TestMethod]
     public async Task ExtractedScripts_MatchTheIndex()
     {
         string game = GameOrSkip();
@@ -159,7 +190,7 @@ public sealed class FifthGameTests
     }
 
     [TestMethod]
-    public async Task UnencryptedScripts_Extract_AndEncryptedOnesPointToGarbro()
+    public async Task WithoutTheKeys_UnencryptedScriptsExtract_AndEncryptedOnesPointToGarbro()
     {
         string game = GameOrSkip();
         using WarcReader reader = WarcReader.Open(Path.Combine(game, "BR_T.WAR"));
@@ -196,6 +227,8 @@ public sealed class FifthGameTests
         InspectionSection scripts = report.Sections.Single(s => s.Title == "Scripts");
         Assert.AreEqual("88 in BR_T.WAR (80 encrypted)", scripts.Rows.Single(r => r.Label == ".TXT story scripts").Value);
         Assert.AreEqual("6 in BR_S.WAR (6 encrypted)", scripts.Rows.Single(r => r.Label == ".SCN system scripts").Value);
+        Assert.AreEqual("found in BR.EXE", scripts.Rows.Single(r => r.Label == "Keys").Value);
+        Assert.IsFalse(report.Findings.Any(f => f.Contains("GARbro", StringComparison.Ordinal)), string.Join("\n", report.Findings));
         Assert.AreEqual(
             "WARC 1.7, 92 files (84 encrypted), 11 leftover rows: 88 .txt, 4 .bin",
             report.Sections.Single(s => s.Title == "Archives").Rows.Single(r => r.Label == "BR_T.WAR").Value);

@@ -13,8 +13,9 @@ in a real game:
   is needed)
 
 Shiina Rio games (`.WAR` archives) can be translated end to end too, tested in a real game:
-- **Getting the text:** the story's `.TXT` scripts come from files extracted by GARbro, through
-  `vnt unpack --from-folder`. The engine encrypts them with each game's own keys.
+- **Getting the text:** the engine encrypts the story's `.TXT` scripts with each game's own keys. `vnt unpack`
+  finds them in the game's program and decrypts the scripts itself; files extracted by GARbro still work, through
+  `vnt unpack --from-folder`.
 - **The patch:** a copy of the script archive with the translations in it. `vnt install` keeps the original as
   `.BAK`.
 - **Not yet:** the choices.

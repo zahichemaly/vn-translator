@@ -94,10 +94,10 @@ other engines can be added later without changing the core.
   - **Tested** offline against the APIs' documented answers; not yet run against the live services.
   - **Next:** a live `--check` with each provider, then the real-game trial (7.6): the first scenario translated
     and read in the game.
-- **Phase 8 (Shiina Rio engine): part 1 done** (2026-11-24), planned in [PHASE-8-SHIINA-RIO.md](PHASE-8-SHIINA-RIO.md), from
+- **Phase 8 (Shiina Rio engine): part 1 and native decryption done** (2026-11-24), planned in [PHASE-8-SHIINA-RIO.md](PHASE-8-SHIINA-RIO.md), from
   probes of a fifth test game ([TEST-GAME5.md](TEST-GAME5.md)).
-  - **Archives:** WARC. Every index reads with the engine's built-in key; entry contents need per-game keys, so
-    they come from GARbro through `--from-folder` until native decryption (8.6, after the phase).
+  - **Archives:** WARC. Every index reads with the engine's built-in key; entry contents need per-game keys,
+    which vnt finds in the game's executable (8.6). GARbro through `--from-folder` is the fallback.
   - **Part 1, the story:** Shift-JIS `.TXT` scripts, 32,709 messages in 88 files.
   - **Part 2, the choices:** strings in the compiled `SRC_MAIN.SCN`.
   - **The patch:** a rebuilt copy of the script archive with the translated scripts stored unencrypted, which
@@ -126,6 +126,12 @@ other engines can be added later without changing the core.
     - **Long lines:** split into more messages, with the speaker repeated.
     - **`validate`:** checks speaker names.
     - **Docs:** the user docs cover the engine.
+  - **8.6, native decryption (done 2026-11-24, ahead of 8.5 by choice):**
+    - **The keys:** taken from `BR.EXE` on disk. Its loader's XOR is undone by a majority vote over `.data`;
+      the image, the region PNG and the helper numbers follow the key string there, and test decryptions pick
+      their exact bounds.
+    - **`unpack`** reads all 88 scripts without GARbro, identical to its copies; `inspect` says where the keys
+      were found.
   - **Next:** 8.5, the choices in `SRC_MAIN.SCN`.
 - **Also open:** phase 3's remaining UI text (`.tjs`).
 
@@ -616,7 +622,7 @@ Built in phase 7. Only the parts listed under "Prepared now" are built earlier. 
 | 5 | **`.scn` scenarios** *(done)*: PSB reader/writer, compressed wrapper, extraction and reinsertion | Reading then writing every `.scn` gives an identical value tree (byte-for-byte copies aren't practical, see above), and a test line shows up in the game |
 | 6 | **Polish** *(done)*: `status`, `validate`, `names.json`, `glossary.json`, word wrap, merging when unpacking again, docs | Usable for a real translation |
 | 7 | **AI translation:** `Vnt.Translation` with one translator given rich context: golden prompt, VNDB characters and story (`vnt context`), names, glossary. Anthropic, OpenAI and local OpenAI-compatible providers, scene batching, checks, cache, `--estimate`, `--batch` | `vnt translate` fills a test script with a Claude, a GPT and a local model, placeholders survive, a re-run skips finished lines, refusals are reported, and `vnt context` gets both test games' characters right |
-| 8 | **Shiina Rio engine** *(part 1 done)*: `Vnt.ShiinaRio` with WARC archives and archive-replacing patches. Part 1: `.TXT` story scripts; part 2: choices in `SRC_MAIN.SCN`. See [PHASE-8-SHIINA-RIO.md](PHASE-8-SHIINA-RIO.md) | The fifth test game shows translated lines, names and choices in English, and `vnt uninstall` restores its archives |
+| 8 | **Shiina Rio engine** *(part 1 and native decryption done)*: `Vnt.ShiinaRio` with WARC archives and archive-replacing patches. Part 1: `.TXT` story scripts; part 2: choices in `SRC_MAIN.SCN`. See [PHASE-8-SHIINA-RIO.md](PHASE-8-SHIINA-RIO.md) | The fifth test game shows translated lines, names and choices in English, and `vnt uninstall` restores its archives |
 | Later | Per-game decryption and patch encryption ([Unsupported encryption](#unsupported-encryption-later)), our own `version.dll` replacement, CSV/PO export, strings inside `.tjs` files, more engines | |
 
 Phase 5 swaps with phase 3 if `inspect` shows the game only uses `.scn` files.

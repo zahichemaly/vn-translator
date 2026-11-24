@@ -7,12 +7,16 @@ namespace Vnt.ShiinaRio.Warc;
 /// Bytes 0 and 1 are never changed, so both directions start from the same values.
 /// </summary>
 /// <remarks>
-/// Written from GARbro's description of the format (MIT; see dev-docs/PLAN.md, References). Entry contents add a
-/// per-game image and key to this; reading them is a later milestone.
+/// Written from GARbro's description of the format (MIT; see dev-docs/PLAN.md, References). Entry contents add the
+/// game's own keys (<see cref="WarcScheme"/>): one byte of an image, chosen by the length, changes the starting point,
+/// and a SHA-1-like step over bytes 44–108 hides bytes 4–44 (<see cref="WarcEntryKey"/>).
 /// </remarks>
 internal static class WarcKeyCipher
 {
     private const int CoveredLength = 1024;
+
+    /// <summary>Entries longer than this get the SHA-1-like step; the stream cipher then starts this far in.</summary>
+    private const int HelperLength = 0x80;
 
     /// <summary>"Crypt Type 20011002 - Copyright(C) 2000 Y.Yamada/STUDIO " and よしくん, in Shift-JIS.</summary>
     private static readonly byte[] Key = BuildKey();
@@ -22,12 +26,18 @@ internal static class WarcKeyCipher
     /// The length the engine decrypts: for the index, the size of its fixed index buffer, which can be longer than
     /// the bytes stored in the file. Only the first 1 KB is changed, and no byte depends on later ones.
     /// </param>
-    public static void Decrypt(Span<byte> data, uint seedLength) => Apply(data, seedLength, encrypt: false);
+    public static void Decrypt(Span<byte> data, uint seedLength) => Apply(data, seedLength, encrypt: false, scheme: null);
 
     /// <summary>The inverse of <see cref="Decrypt"/>.</summary>
-    public static void Encrypt(Span<byte> data, uint seedLength) => Apply(data, seedLength, encrypt: true);
+    public static void Encrypt(Span<byte> data, uint seedLength) => Apply(data, seedLength, encrypt: true, scheme: null);
 
-    private static void Apply(Span<byte> data, uint seedLength, bool encrypt)
+    /// <summary>Decrypts an entry's stored bytes after its 8-byte tag, in place, with the game's own keys.</summary>
+    public static void DecryptEntry(Span<byte> payload, WarcScheme scheme) => Apply(payload, (uint)payload.Length, encrypt: false, scheme);
+
+    /// <summary>The inverse of <see cref="DecryptEntry"/>.</summary>
+    public static void EncryptEntry(Span<byte> payload, WarcScheme scheme) => Apply(payload, (uint)payload.Length, encrypt: true, scheme);
+
+    private static void Apply(Span<byte> data, uint seedLength, bool encrypt, WarcScheme? scheme)
     {
         if (seedLength < 3 || data.Length < 3)
         {
@@ -38,6 +48,21 @@ internal static class WarcKeyCipher
         var random = new Lcg(seedLength);
         int a = unchecked((sbyte)data[0] ^ (sbyte)seedLength);
         int b = unchecked((sbyte)data[1] ^ (sbyte)(seedLength / 2));
+
+        uint factor = 0;
+        int start = 0;
+        if (scheme is not null)
+        {
+            // One byte of the image, at a place chosen by the generator, moves the starting point.
+            int index = (int)(random.Next() * (scheme.Image.Length / 4294967296.0));
+            factor = WarcEntryKey.Spread(unchecked(random.State + scheme.Image[index])) & 0xFFFFFFF;
+            if (end > HelperLength && scheme.Version > 2350)
+            {
+                WarcEntryKey.Apply(data[4..], scheme); // its own inverse: it reads bytes it doesn't change
+                start = HelperLength;
+                end -= HelperLength;
+            }
+        }
 
         // The engine (MSVC) converts a negative double to a 32-bit integer with wrap-around. .NET saturates
         // out-of-range conversions, so go through int: the value always fits (|Si(x)| < 2).
@@ -54,12 +79,12 @@ internal static class WarcKeyCipher
             angle = 360.0 - angle;
         }
 
-        int x = (byte)GammaVariate(random, angle) % Key.Length;
+        int x = (int)(unchecked(factor + (byte)GammaVariate(random, angle)) % (uint)Key.Length);
         int n = 0;
         for (int i = 2; i < end; i++)
         {
             byte k = (byte)(Key[n] ^ Key[x]);
-            byte d = data[i];
+            byte d = data[start + i];
             if (encrypt)
             {
                 x = d % Key.Length;
@@ -75,7 +100,7 @@ internal static class WarcKeyCipher
                 x = d % Key.Length;
             }
 
-            data[i] = d;
+            data[start + i] = d;
             if (++n >= Key.Length)
             {
                 n = 0;

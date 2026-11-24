@@ -22,6 +22,10 @@ public sealed class ShiinaRioEngine : IEngine
 
     private readonly Func<string?, RegisteredInstall?> _registry;
 
+    /// <summary>The game's keys found for each game folder, so the executable is searched once.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, WarcScheme?> _schemes =
+        new(StringComparer.OrdinalIgnoreCase);
+
     public ShiinaRioEngine()
         : this(RegisteredInstall.Read)
     {
@@ -31,13 +35,35 @@ public sealed class ShiinaRioEngine : IEngine
     internal ShiinaRioEngine(Func<string?, RegisteredInstall?> registry)
     {
         _registry = registry;
+        Archive = new WarcArchiveFormat(FindKeys);
     }
 
     public string Id => "shiinario";
 
     public string DisplayName => "Shiina Rio";
 
-    public IArchiveFormat? Archive { get; } = new WarcArchiveFormat();
+    public IArchiveFormat? Archive { get; }
+
+    /// <summary>
+    /// The game's own keys for encrypted entries, from its executable, checked by decrypting entries of
+    /// <paramref name="archive"/> (see <see cref="ExecutableKeys"/>). Null when none of its executables gives them.
+    /// </summary>
+    internal WarcScheme? FindKeys(string gameDirectory, WarcReader archive)
+    {
+        string key = Path.GetFullPath(gameDirectory);
+        if (_schemes.TryGetValue(key, out WarcScheme? known))
+        {
+            return known;
+        }
+
+        WarcScheme? found = ExecutableKeys.Find(gameDirectory, RioIni.Load(gameDirectory)?.SchemeVersion, archive);
+        if (found is not null || archive.WarcEntries.Any(e => e.Row.IsEncrypted))
+        {
+            _schemes[key] = found;
+        }
+
+        return found;
+    }
 
     public IReadOnlyList<IScriptFormat> ScriptFormats { get; } = [new RioTxtScriptFormat()];
 

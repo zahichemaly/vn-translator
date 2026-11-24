@@ -57,8 +57,8 @@ Found 50,504 lines in 110 scripts.
 Next: vnt export
 ```
 
-**Shiina Rio games** encrypt their story scripts with the game's own keys, so `unpack` takes them from another
-tool instead: see [Encrypted games](encrypted-games.md#shiina-rio-games).
+**Shiina Rio games** encrypt their story scripts with the game's own keys, which `unpack` finds in the game's
+program. If it can't, it says so: see [Encrypted games](encrypted-games.md#shiina-rio-games).
 
 More: [unpack](commands/unpack.md).
 
