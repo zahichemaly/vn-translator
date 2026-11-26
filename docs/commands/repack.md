@@ -61,6 +61,10 @@ project and stays the same from then on.
   from.
 - **What's in it:** a copy of that archive, built from the original, with the translated scripts swapped in.
   Every other file in it stays exactly as the game shipped it.
+- **Tables of speaker names:** some games look speakers up by name, such as the table that picks each speaker's
+  face. `repack` writes your translated names into it too, so translated speakers keep their faces, and says so
+  ("Wrote the translated names into FAUTOTBL.BIN too"). In a project unpacked with an older vnt, run
+  `vnt unpack` and `vnt import` again first.
 - **Installing it:** `vnt install` keeps the original as `BR_T.WAR.BAK` (see [install](install.md#shiina-rio-games)).
 - **Engine 2.49 and later:** the game's extra encryption steps reach the patch's files too, so `repack` applies
   them in reverse, for the games in vnt's list (see [Encrypted games](../encrypted-games.md#version-249-and-later)).

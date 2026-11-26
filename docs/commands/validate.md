@@ -42,7 +42,9 @@ These games can't show some characters, so `validate` reports each one as an err
 - **Converted for you:** curly quotes, `…` and `—` become `"`, `'`, `...` and `--`. In the game's font they would be
   drawn twice as wide as the letters around them.
 - **Speaker names** must be 18 bytes at most (18 plain letters, or 9 Japanese ones), the most the name plate
-  shows. Longer names come out garbled or not at all, and much longer ones crash the game.
+  shows. Longer names come out garbled or not at all, and much longer ones crash the game. A game that also looks
+  speakers up by name, such as the table that picks each speaker's face, has room for 31 or 35 bytes there;
+  `validate` reports a name that doesn't fit.
 - **Choices** are one line of at most 44 characters, which fits the menu box.
 - **Interface text** (menu bar, message boxes) is one line, no longer than the Japanese in bytes: its `note` says
   how many characters fit (see [Menus and interface](../interface.md#shiina-rio-a-limit-for-each-line)).

@@ -1,10 +1,13 @@
+using System.Text.Json.Nodes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Vnt.Cli.Tests.Fakes;
 using Vnt.Core.Engines;
 using Vnt.Core.Images;
 using Vnt.Core.Models;
 using Vnt.Core.Pipeline;
 using Vnt.ShiinaRio;
 using Vnt.ShiinaRio.S25;
+using Vnt.ShiinaRio.Txt;
 using Vnt.ShiinaRio.Warc;
 using Vnt.Testing;
 
@@ -129,6 +132,59 @@ public sealed class ShiinaRioGameTests
                 keys.WarcEntries.Select(e => e.Path).ToArray(), patch.WarcEntries.Select(e => e.Path).ToArray(), $"{archive} keeps every entry.");
         }
 
+        pipeline.AssertNothingInstalled();
+    }
+
+    /// <summary>
+    /// The tables the game looks speakers up in by name, with a speaker in them and how many times: NUKITASHI's faces and
+    /// BLOODY RONDO's standing pictures (one per picture of the character). Libra has none.
+    /// </summary>
+    private static readonly Dictionary<string, (string Table, string Archive, string Speaker, int Copies)> NameTables = new()
+    {
+        ["bloody-rondo"] = ("WINTBL.BIN", "BR_T.WAR", "ルナ", 4),
+        ["nukitashi"] = ("FAUTOTBL.BIN", "NUKITASHI_T.WAR", "麻沙音", 1),
+    };
+
+    /// <summary>
+    /// A speaker translated in names.json is translated in the table the game looks speakers up in too, in the archive
+    /// the game reads the table from. Read back through the game's own keys and extra steps, every copy of the name in
+    /// the table is the translation.
+    /// </summary>
+    [TestMethod]
+    [DynamicData(nameof(Games))]
+    public async Task TranslatedSpeakers_GoIntoTheTablesTheGameLooksThemUpIn(string id)
+    {
+        var engine = new ShiinaRioEngine();
+        using GamePipeline pipeline = await GamePipeline.UnpackAsync(id, engine);
+        await pipeline.Cli.RunOkAsync("export");
+        bool hasTable = NameTables.TryGetValue(id, out var expected);
+        string namesFile = Path.Combine(pipeline.Project, "translation", "names.json");
+        JsonNode names = JsonNode.Parse(File.ReadAllText(namesFile))!;
+        JsonNode entry = names["names"]!.AsArray().First(n => !hasTable || n!["source"]!.GetValue<string>() == expected.Speaker)!;
+        entry["translation"] = GamePipeline.Name;
+        File.WriteAllText(namesFile, names.ToJsonString());
+
+        await pipeline.Cli.RunOkAsync("import");
+        StringAssert.Contains((await pipeline.Cli.RunOkAsync("validate")).Out, ": 0 errors");
+        CliResult repack = await pipeline.Cli.RunOkAsync("repack");
+
+        if (!hasTable)
+        {
+            Assert.IsFalse(repack.Out.Contains("Wrote the translated names into", StringComparison.Ordinal), repack.Out);
+            return;
+        }
+
+        StringAssert.Contains(repack.Out, $"Wrote the translated names into {expected.Table} too, where the game looks speakers up by name.");
+        using var keys = (WarcReader)engine.Archive!.Open(Installer.FindOriginal(pipeline.Game.Folder, expected.Archive));
+        using WarcReader patch = WarcReader.Open(Path.Combine(pipeline.Project, "build", expected.Archive));
+        patch.Scheme = keys.Scheme;
+        patch.EngineVersion = keys.EngineVersion;
+        using var output = new MemoryStream();
+        await patch.ExtractAsync(patch.WarcEntries.Single(e => e.Path == expected.Table), output, CancellationToken.None);
+        string[] speakers = [.. RioNameTableFormat.Fields(expected.Table, output.ToArray())!.Select(f => f.Name)];
+
+        Assert.AreEqual(expected.Copies, speakers.Count(s => s == GamePipeline.Name));
+        Assert.IsFalse(speakers.Contains(expected.Speaker));
         pipeline.AssertNothingInstalled();
     }
 

@@ -87,6 +87,8 @@ Speaker names, translated once and used everywhere they appear:
 - **`source`** is the name as the game shows it, and **`lines`** is how many lines that speaker has.
 - **Most frequent first,** so the main characters come first.
 - **Leave a name empty** to keep it in Japanese.
+- **Names the game looks things up by:** some Shiina Rio games find a speaker's face or standing picture by the
+  name. `repack` writes your translations into those tables too, so nothing else is needed.
 
 ## Interface pictures
 

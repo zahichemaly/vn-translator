@@ -125,6 +125,18 @@ python -I -X utf8 .claude/skills/new-game-bringup/scripts/s25_survey.py compare 
 | `compare` | vnt's PNGs match the probe's decoding | Incremental frames (Libra) decode once per row reference |
 | named but not shipped | Scripts name pictures the game doesn't have | NUKITASHI's `b\eyecom*.s25` |
 
+Then the tables the game looks speakers up in by name, from a folder of every file (`vnt unpack --all`):
+
+```
+python -I -X utf8 .claude/skills/new-game-bringup/scripts/rio_name_tables.py tables "<project>\raw"
+python -I -X utf8 .claude/skills/new-game-bringup/scripts/rio_name_tables.py faces "<project>\raw"
+```
+
+| Survey line | What to check | What happened before |
+|---|---|---|
+| a file with speaker names | A table vnt must write translated names into; a new one needs `RioNameTableFormat` to know its layout | NUKITASHI's faces (`FAUTOTBL.BIN`), BLOODY RONDO's standing pictures (`WINTBL.BIN`) |
+| `faces`: a table speaker, no `$FACE`, no face set | With `$FACE_AUTO,1` the game shows that speaker's face by itself, found by name | NUKITASHI: 3,365 messages; `「くうぅ……っ！？」` checked in the game |
+
 **Read the game's own scripts** when they're readable (`raw/`, or the extracted folder). They settle questions
 the survey can't:
 - **`system/Initialize.tjs`:** patch loading order, flat patches.

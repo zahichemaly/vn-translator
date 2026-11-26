@@ -123,6 +123,24 @@ the game files on 2026-11-23; the game folder wasn't modified. They are the basi
   "Interface text and pictures").
 - **Disc check:** `START.SCN` asks for the game disc when it's missing; the folder also holds the official NoDVD patch.
 
+### Standing pictures looked up by speaker name (`WINTBL.BIN`, 2026-11-27)
+
+Found while checking NUKITASHI's face table (dev-docs/games/nukitashi.md); `rio_name_tables.py tables` in the bring-up
+skill reads it.
+
+- **What it is:** `WINTBL.BIN`, in `BR_T.WAR` with the story scripts, lists the speakers each of 44 standing pictures
+  shows: `ru_01p.s25` to `ru_04p.s25` show `ルナ` and `少女`, `co_01.s25` shows `コーデリア`, `女`, `テレジア`, `女性`
+  and `？？？`, and so on. 84 names, 19 different, each a speaker of the scripts. The scripts show these pictures with
+  `$L_MONT,…,st\ri_03.s25,…`. `START.SCN` loads the table with `montbl.bin`, `movtbl.bin` and `voitbl.bin`.
+- **Layout:** records of 404 bytes: the picture (36 bytes), 10 speaker names of 36 bytes (unused ones empty), then
+  two 4-byte numbers, `348, 0` (`300, -80` for `sa_03` and `sa_04`). An empty record ends the table. 18,180 bytes.
+- **What it's for:** not known. Something about the speaker's standing picture, maybe where its window or balloon
+  goes (the numbers look like a position). It's keyed by the name in `【】`, so a translated name the table doesn't
+  have would lose it, as NUKITASHI's faces would.
+- **What vnt does:** `repack` writes translated names into the table too (every copy: `ルナ` is in 4 records), and the
+  table goes into `BR_T.WAR`. A name takes at most 35 bytes there; the name plate's 18 is lower.
+- **Not checked in the game:** the names checked in rounds 1 to 7 (`真紅郎`, `男１`, …) aren't in the table.
+
 ## The folder's state
 
 - **The current `BR_T.WAR` isn't the original.** Dated 2025-03-08, it was rebuilt by another tool, and its
@@ -383,9 +401,12 @@ two. `patch_install.py` installed it in the registered install.
 
 ## Still to check in the game
 
-Nothing: the questions of milestone 8.0 are all answered. Unencrypted entries (round 1), English text and
-line breaks (rounds 1, 2 and 4), message grouping (round 1), special characters and line starts (rounds 3 to 7),
-and names (round 7).
+The questions of milestone 8.0 are all answered. Unencrypted entries (round 1), English text and line breaks
+(rounds 1, 2 and 4), message grouping (round 1), special characters and line starts (rounds 3 to 7), and names
+(round 7).
+
+- **`WINTBL.BIN`:** what changes when a speaker it lists, such as `ルナ`, is translated, with and without the
+  translated table.
 
 ## How tests use it
 
@@ -394,8 +415,9 @@ and are skipped when it isn't on the PC:
 - **`BloodyRondoTests`:** the indexes, the keys from `BR.EXE`, the scripts and the menus, read from the game's own
   archives. The 88 scripts vnt decrypts must give the SHA-256 of the probe's copies
   (`0fd03f16…cce722`, over each upper-case name and its contents), so the extracted folder isn't needed. Checked on
-  2026-11-26: the registered install's `BR_T.WAR` gives the same bytes as the probe's copies.
+  2026-11-26: the registered install's `BR_T.WAR` gives the same bytes as the probe's copies. The standing picture
+  table (`WINTBL.BIN`): the probe's 84 names, and a translated one.
 - **`ShiinaRioGameTests`:** the whole pipeline, as for every Shiina Rio game: 32,745 lines in 82 scripts (32,709
   messages, 32 options and 4 interface texts) and 2,705 interface pictures. A translated line, name, menu option
   and interface text, and an edited picture, are read back from the patched `BR_T.WAR`, `BR_S.WAR` and `BR_D.WAR`
-  with the game's keys.
+  with the game's keys. A translated `ルナ` is read back from the patched `WINTBL.BIN`, in all 4 records.

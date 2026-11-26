@@ -123,12 +123,38 @@ bring-up skill lists it; vnt finds the same (`ScnStrings`).
 - **Not checked in the game:** the game's folder is under Program Files, where `vnt install` needs write access.
   The same pictures were checked in the fifth and sixth games.
 
-### Faces looked up by speaker name (`FAUTOTBL.BIN`)
+### Faces looked up by speaker name (`FAUTOTBL.BIN`, 2026-11-27)
 
-- **What it is:** `FAUTOTBL.BIN` in `NUKITASHI_T.WAR` maps 14 speaker names (`麻沙音`, `文乃`, …) to face pictures
-  (`ASANE`, `FUMINO`, …, the `*_01F.S25` files).
-- **The risk:** if the engine picks the face window's picture by the name in `【】`, a translated name loses its
-  face. Not checked in the game; vnt doesn't change this table.
+`rio_name_tables.py` in the bring-up skill reads the table and counts how the scripts use faces.
+
+- **What it is:** `FAUTOTBL.BIN`, in `NUKITASHI_T.WAR` with the story scripts, maps 14 faces to their speakers:
+  `ASANE` to `麻沙音`, `JUN` to `淳之介`, … `TOUKA` to `桐香`. `START.SCN` loads it with the other tables
+  (`voitbl.bin`, `movtbl.bin`, then `fautotbl.bin`).
+- **Layout,** 1,208 bytes:
+  - **Two lists of 14,** each ended by an empty record: the faces (`ASANE`, for `f\ASANE_01F.s25`), then the
+    speakers, in the same order.
+  - **A record:** a 4-byte number counting from 0, then the name. A face's record is 36 bytes (a 32-byte name), a
+    speaker's 44 (a 40-byte field, all zero after the name).
+  - **The first two words:** the offsets of the first face's name (8) and of the first speaker's name (0x224). The
+    second stands where the first face's number would be.
+- **What it's for, checked in the game:** every script starts with `$FACE_AUTO,1`. Then a line of one of the
+  table's speakers that no `$FACE` gave a face gets the speaker's face by itself, found by the name in `【】`. In the
+  Japanese game Junnosuke's face shows at `「くうぅ……っ！？」`, which has no `$FACE` before it (the script clears the
+  face with `$FACE` right after). With `【Junnosuke】` in the scripts and the table as shipped, it doesn't; with
+  `Junnosuke` in the table too, it does (rounds 3 to 5 of "In-game tests"). So a translated name the table doesn't
+  have loses these faces.
+- **How many lines:** 3,365 messages of the table's speakers have no face set and no `$FACE` before them
+  (`rio_name_tables.py faces`), and 766 more come right after a `$FACE` that clears the face.
+- **Faces `$FACE` sets don't use it:** with translated names and the table as shipped, Junnosuke's face showed where
+  a `$FACE` set it, and went away when Touka spoke (round 3). A first guess, that the game checks such faces
+  against the speaker through the table, was wrong.
+- **What vnt does:** `repack` writes the translated names into the speakers' list too, and the table goes into
+  `NUKITASHI_T.WAR` with the scripts. A name takes at most 31 bytes there, and `validate` reports a longer one; the
+  18-byte limit for the name plate is lower anyway.
+- **`【A/B】` names:** the table has the part before the `/` (`文乃` for `【文乃/吹子】`). If the game looks faces up
+  by that part, a translation of `文乃/吹子` should start with the translation of `文乃` and a `/`. Not checked.
+- **Projects unpacked before:** their `raw/` has no table. `vnt unpack` again, then `vnt import`, since unpacking
+  doesn't keep the imported `names.json` in `store/`.
 
 ## Word wrap
 
@@ -146,23 +172,93 @@ bring-up skill lists it; vnt finds the same (`ScnStrings`).
 
 ## In-game tests
 
-None yet. `vnt install` writes into the game's folder, which its installer put in a folder Windows protects, so
-it needs write access there.
+`vnt install` writes into the game's folder, which its installer put in a folder Windows protects, so it needs a
+PowerShell run as administrator. The game reads our patch (round 2 below).
+
+### Faces with translated names: prepared (2026-11-27)
+
+- **The patch:** the `nukitashi` project of the debug `vnt.exe` translates six names and no lines: `淳之介` as
+  `Junnosuke`, `桐香` as `Touka`, `麻沙音` as `Asane`, and their `/？？？` forms as `Junnosuke/???`, `Touka/???` and
+  `Asane/???`. `build\NUKITASHI_T.WAR` has them in the scripts and in `FAUTOTBL.BIN`. Copies are in the project's
+  `face-test` folder: `with-fix` (the same) and `before-fix` (the names in the scripts only, as vnt did before).
+- **What to look at,** in a new game's prologue (`01_C_00.TXT`):
+  - **Junnosuke's face** at `「まだぁあああ――！」`, the first line with a `$FACE` (`JUN_01F`), and again at
+    `（すまない、美子――）`. It shows in the Japanese game.
+  - **When Touka speaks right after that** (`「いくら煙を撒いたところで…」`, with her standing picture and no new
+    `$FACE`): whether his face goes away, as it should in the Japanese game.
+  - **The name plate of `Touka/???`:** `Touka/???`, `???` or `Touka`.
+  - **With `before-fix`:** whether Junnosuke's face is missing or wrong at the same lines. That would show the table
+    is what the game looks faces up in.
+
+### The Japanese game, round 1 (2026-11-27)
+
+The patch wasn't installed: the game folder still held the original `NUKITASHI_T.WAR` and no `.BAK`, and the patch
+was still in `build`. So the name plates were in Japanese, and this round shows how the unpatched game behaves:
+
+- **Junnosuke's face showed** at `「まだぁあああ――！」` and at `（すまない、美子――）`.
+- **It went away when Touka spoke right after,** though no `$FACE` came in between. So with `$FACE_AUTO,1` the game
+  hides a face whose owner isn't the speaker, as `FAUTOTBL.BIN` would let it.
+
+### Faces with translated names, round 2 (2026-11-27)
+
+`vnt install`, from a PowerShell run as administrator, put the `with-fix` patch in and kept the original as
+`NUKITASHI_T.WAR.BAK`. In a new game's prologue:
+
+- **The game read the patch:** the name plates showed `Junnosuke` and `Touka`.
+- **Faces `$FACE` sets:** Junnosuke's face showed at `「まだぁあああ――！」` and `（すまない、美子――）`, and went away when
+  Touka spoke right after, as in the Japanese game. They do without the translated table too (round 3).
+- **Not checked:** the faces the game picks by name (`「くうぅ……っ！？」`, round 4), and what the plate shows for
+  `Touka/???`.
+- **Afterwards:** `vnt uninstall`, run as administrator, put the original `NUKITASHI_T.WAR` back from the `.BAK`.
+
+### Without the translated table, round 3 (2026-11-27)
+
+The `before-fix` build: `【Junnosuke】` and `【Touka/???】` in the scripts, `FAUTOTBL.BIN` as the game ships it
+(checked byte for byte).
+
+- **The same as round 2:** Junnosuke's face showed at `「まだぁあああ――！」` and `（すまない、美子――）`, and went away
+  when Touka spoke right after.
+- **So the face that `$FACE` sets doesn't go through the table.** The 9,831 messages where another speaker's face
+  is still set don't show that the game matches speakers to faces: something else hides the face there (maybe the
+  change of speaker, or the drawing commands in between).
+- **What the table is for is still open.** One guess fits the scripts: with `$FACE_AUTO,1` the game shows the
+  speaker's face by itself when no `$FACE` set one. `「くうぅ……っ！？」` (淳之介, after `桐香`'s `「ふふっ――」`) has no
+  `$FACE` before it, and the script clears the face with `$FACE` right after it, which makes sense only if one shows.
+  To check: whether a face shows there in the Japanese game, and not with `before-fix`.
+- **`「くうぅ……っ！？」` with `before-fix`:** no face. Then `vnt uninstall` put the original archive back, to look at
+  the same line in the Japanese game.
+
+### The Japanese game, round 4 (2026-11-27)
+
+- **`「くうぅ……っ！？」`: Junnosuke's face shows,** with no `$FACE` before it. The game picked it by itself from the
+  name, through `FAUTOTBL.BIN`, since `before-fix` (the same line as `【Junnosuke】`, the table as shipped) showed
+  none. So vnt's translated table is needed.
+
+### With the translated table, round 5 (2026-11-27)
+
+The `with-fix` build, checked in the game folder: the same scripts as `before-fix`, and `FAUTOTBL.BIN` with
+`Junnosuke`, `Touka` and `Asane`.
+
+- **`「くうぅ……っ！？」`: Junnosuke's face shows,** as in the Japanese game. The translated table brings back the face
+  the game picks by name.
+- **Afterwards:** `vnt uninstall`, run as administrator, put the original `NUKITASHI_T.WAR` back.
 
 ## How tests use it
 
 Tests read its folder from the game map ([GAMES.md](../GAMES.md), `tests/games.json`) and are skipped when it isn't on
 the PC:
 - **`NukitashiTests`:** the keys and the known game's steps, clean text in every script, the probe's counts, round
-  trips, the menus, a patch read back through the game's steps, and the system pictures (`SYS.S25`: 453 frames, 3
-  of them 0×0, and one replaced).
+  trips, the menus, a patch read back through the game's steps, the system pictures (`SYS.S25`: 453 frames, 3
+  of them 0×0, and one replaced), and the face table (its 14 faces and speakers, which the scripts use, and
+  translated names).
 - **`ShiinaRioGameTests`:** the whole pipeline, as for every Shiina Rio game: 49,095 lines in 136 scripts and 1,180
   interface pictures. A translated line, name, menu option and interface text, and an edited picture, are read back
-  from the patched `NUKITASHI_T.WAR`, `NUKITASHI_S.WAR` and `NUKITASHI_D.WAR` through the game's steps.
+  from the patched `NUKITASHI_T.WAR`, `NUKITASHI_S.WAR` and `NUKITASHI_D.WAR` through the game's steps. A
+  translated `麻沙音` is read back from the patched `FAUTOTBL.BIN`.
 
 ## Not checked yet
 
-- Everything in the game: that it reads our patch, the wrap width and rows of the 1600-wide window, and the name
-  plate's length limit.
+- In the game: the wrap width and rows of the 1600-wide window, and the name plate's length limit. It reads our
+  patch and shows English names (round 2 of "In-game tests").
 - Which half of a `【A/B】` name the plate shows, and so which half to translate.
 - Whether the `$TITLE` scene titles show anywhere (the save screen, the backlog).

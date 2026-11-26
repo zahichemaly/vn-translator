@@ -133,6 +133,17 @@ public sealed class Validator
             }
         }
 
+        // Names the game also looks speakers up by must fit the tables it looks them up in.
+        Dictionary<string, string> translatedNames = names?.Translations() ?? new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach ((string path, IScriptFormat format) in translatedNames.Count == 0 ? [] : Repacker.FindNameTables(project, engine))
+        {
+            byte[] table = await File.ReadAllBytesAsync(SafePaths.Combine(project.RawDirectory, path), cancellationToken);
+            foreach ((string source, string problem) in format.CheckNames(path, table, translatedNames))
+            {
+                issues.Add(new ValidationIssue(IssueSeverity.Error, NamesFile.FileName, source, $"the name '{translatedNames[source]}': {problem}"));
+            }
+        }
+
         int checkedImages = CheckImages(project, images, issues);
         return new ValidationResult(issues, checkedLines, untranslated, namesUntranslated, shrunk, split, checkedImages);
     }

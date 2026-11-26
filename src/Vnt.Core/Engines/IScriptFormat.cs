@@ -65,6 +65,21 @@ public interface IScriptFormat
     IReadOnlyList<string> CheckName(string name) => [];
 
     /// <summary>
+    /// Whether the format's files are tables the game looks speakers up in by the name the scripts give them, such as
+    /// one that finds each speaker's face picture. They hold no lines: <c>repack</c> puts the translated speaker names
+    /// into them with <see cref="Inject"/>, without translations, so the game still finds the translated speakers.
+    /// </summary>
+    bool IsNameTable => false;
+
+    /// <summary>
+    /// For a name table (<see cref="IsNameTable"/>): why translated names can't go into it, such as a name longer than
+    /// the room the table has for it, each with the name as the game writes it. <c>validate</c> reports them, and
+    /// <see cref="Inject"/> refuses them.
+    /// </summary>
+    /// <param name="names">Speaker name as it appears in the game → English name.</param>
+    IReadOnlyList<(string Name, string Problem)> CheckNames(string path, byte[] data, IReadOnlyDictionary<string, string> names) => [];
+
+    /// <summary>
     /// Whether the format's scripts can use text as lookup keys (see <see cref="FindLookupKeys"/>), so <c>unpack</c>
     /// reads every script of the format for keys before extracting any lines.
     /// </summary>

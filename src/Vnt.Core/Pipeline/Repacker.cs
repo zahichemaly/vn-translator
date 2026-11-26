@@ -24,9 +24,14 @@ public sealed record RepackOptions(bool WrapTest = false, string? WrapTestScript
 /// <param name="SmallestScale">The smallest size used for those lines, in percent.</param>
 /// <param name="SplitLines">Lines too long for the message window, split into several messages.</param>
 /// <param name="ImageCount">Edited interface images put into the patch.</param>
+/// <param name="NameTables">
+/// Tables the game looks speakers up in by name (see <see cref="IScriptFormat.IsNameTable"/>) that took translated
+/// names, by path.
+/// </param>
 public sealed record RepackResult(
     IReadOnlyList<string> PatchPaths, int ScriptCount, int LineCount, int NameCount, WrapTestInfo? WrapTest = null,
-    string? Encryption = null, int ShrunkLines = 0, int SmallestScale = 100, int SplitLines = 0, int ImageCount = 0)
+    string? Encryption = null, int ShrunkLines = 0, int SmallestScale = 100, int SplitLines = 0, int ImageCount = 0,
+    IReadOnlyList<string>? NameTables = null)
 {
     /// <summary>The first built patch archive (the only one, except when a patch replaces several archives).</summary>
     public string PatchPath => PatchPaths[0];
@@ -235,6 +240,22 @@ public sealed class Repacker
             packFiles.Add(new PackFile(entryPath, file));
         }
 
+        // Tables the game looks speakers up in by name take the translated names too, or it wouldn't find them.
+        var tables = new List<string>();
+        foreach ((string path, IScriptFormat format) in options.WrapTest || names.Count == 0 ? [] : FindNameTables(project, engine))
+        {
+            byte[] original = await File.ReadAllBytesAsync(SafePaths.Combine(project.RawDirectory, path), cancellationToken);
+            byte[] patched = format.Inject(path, original, new PatchContent(new Dictionary<string, string>(), names), profile);
+            if (!patched.AsSpan().SequenceEqual(original))
+            {
+                string target = SafePaths.Combine(filesDirectory, path);
+                FileSystem.EnsureParentDirectory(target);
+                await File.WriteAllBytesAsync(target, patched, cancellationToken);
+                AddFile(path, target);
+                tables.Add(path);
+            }
+        }
+
         foreach ((ImageEntry image, string stored) in images.Where(i => i.Image.Container is null))
         {
             AddFile(image.Path, stored);
@@ -256,7 +277,7 @@ public sealed class Repacker
             string patchPath = Path.Combine(project.BuildDirectory, patchFileName!);
             ArchiveBuildResult built = await archive.BuildAsync(patchPath, packFiles, null, project.Root, cancellationToken);
             return new RepackResult(
-                [patchPath], scriptCount, lineCount, names.Count, testInfo, built.Encryption, shrunk, smallestScale, split, images.Count);
+                [patchPath], scriptCount, lineCount, names.Count, testInfo, built.Encryption, shrunk, smallestScale, split, images.Count, tables);
         }
 
         // A patch that replaces archives: one per game archive the patched files come from, each built from its original.
@@ -287,7 +308,32 @@ public sealed class Repacker
 
         List<string> replaced = [.. groups.Select(g => g.Key)];
         await project.UpdateAsync(c => c with { PatchFileNames = replaced }, cancellationToken);
-        return new RepackResult(patchPaths, scriptCount, lineCount, names.Count, testInfo, encryption, shrunk, smallestScale, split, images.Count);
+        return new RepackResult(
+            patchPaths, scriptCount, lineCount, names.Count, testInfo, encryption, shrunk, smallestScale, split, images.Count, tables);
+    }
+
+    /// <summary>
+    /// The tables in <c>raw/</c> that the game looks speakers up in by name (see <see cref="IScriptFormat.IsNameTable"/>),
+    /// by path, with their format.
+    /// </summary>
+    internal static List<(string Path, IScriptFormat Format)> FindNameTables(Project project, IEngine engine)
+    {
+        var tables = new List<(string, IScriptFormat)>();
+        if (!engine.ScriptFormats.Any(f => f.IsNameTable) || !Directory.Exists(project.RawDirectory))
+        {
+            return tables;
+        }
+
+        foreach (string file in Directory.EnumerateFiles(project.RawDirectory, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+        {
+            if (SafePaths.Normalize(SafePaths.ToRelative(project.RawDirectory, file)) is { } path
+                && engine.ScriptFormats.FirstOrDefault(f => f.CanHandle(path)) is { IsNameTable: true } format)
+            {
+                tables.Add((path, format));
+            }
+        }
+
+        return tables;
     }
 
     /// <summary>The interface images with an imported edit in <c>store/images</c>, with the edited file.</summary>

@@ -191,6 +191,13 @@ its first message is "So bright...".
   characters.
 - **vnt reads both layouts** and keeps the value bytes when it writes a menu back. Not checked in this game.
 
+## No table of speaker names (2026-11-27)
+
+NUKITASHI looks faces up by speaker name (`FAUTOTBL.BIN`) and BLOODY RONDO standing pictures (`WINTBL.BIN`), so a
+translated name must go into those tables too. Libra has none: `rio_name_tables.py tables` finds no speaker name in
+its `.BIN` files. `EMOTBL.BIN` has Japanese keys, but they're what `$EMOTION` commands name (`$EMOTION,6,デ空8`),
+which vnt doesn't translate. `VOITBL.BIN` names voices by their file names (`KRN`, `MRI`).
+
 ## Interface pictures (2026-11-27)
 
 The title screen, menus, buttons and settings screens are `.S25` images in `LIBRAES_D.WAR`, as in the other two

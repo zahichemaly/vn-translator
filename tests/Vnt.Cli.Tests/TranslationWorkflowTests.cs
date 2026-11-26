@@ -338,4 +338,43 @@ public sealed class TranslationWorkflowTests
         Assert.AreEqual(1, validate.Code);
         AssertMentions(validate.Out + validate.Err, "the name 'Haru #1': '#' would start a comment");
     }
+
+    /// <summary>
+    /// A table the game looks speakers up in by name, like Shiina Rio's faces, takes the translated names, in the archive
+    /// it came from (here the official patch's). It stays out of the patch while no name of it is translated, and
+    /// validate reports a name it has no room for.
+    /// </summary>
+    [TestMethod]
+    public async Task TranslatedNames_GoIntoTheTablesTheGameLooksSpeakersUpIn()
+    {
+        using var cli = new TestCli(new FakeEngine { ReplacesArchive = true });
+        string game = FakeGame.Create(cli.Temp);
+        const string table = "tables/faces.fakenames";
+        FakeGame.AddToArchive(Path.Combine(game, "patch.fakearc"), new() { [table] = System.Text.Encoding.UTF8.GetBytes("ハル=HARU\nアキ=AKI\n") });
+        string project = cli.ProjectDirectory("Some Game");
+        await cli.RunOkAsync("init", game);
+        await cli.RunOkAsync("unpack");
+        await cli.RunOkAsync("export");
+        string build = Path.Combine(project, "build");
+
+        TranslateName(project, "ナツ", "Natsu");
+        await cli.RunOkAsync("import");
+        CliResult untouched = await cli.RunOkAsync("repack");
+        Assert.IsFalse(untouched.Out.Contains(table, StringComparison.Ordinal), untouched.Out);
+        Assert.AreEqual("ハル=HARU\nアキ=AKI\n", FakeGame.ReadArchive(Path.Combine(build, "patch.fakearc"))[table], "No name of the table is translated.");
+
+        TranslateName(project, "ハル", "Haruhiko-sama");
+        CliResult validate = await cli.RunAsync("validate");
+        Assert.AreEqual(1, validate.Code);
+        AssertMentions(validate.Out, $"error: ハル: the name 'Haruhiko-sama': longer than {FakeNameTableFormat.Room} characters, the room in faces.fakenames");
+
+        TranslateName(project, "ハル", "Haru");
+        await cli.RunOkAsync("import");
+        StringAssert.Contains((await cli.RunOkAsync("validate")).Out, ": 0 errors");
+        CliResult repack = await cli.RunOkAsync("repack");
+
+        AssertMentions(repack.Out, $"Wrote the translated names into {table} too, where the game looks speakers up by name.");
+        Assert.AreEqual("Haru=HARU\nアキ=AKI\n", FakeGame.ReadArchive(Path.Combine(build, "patch.fakearc"))[table]);
+        Assert.IsFalse(FakeGame.ReadArchive(Path.Combine(build, "data.fakearc")).ContainsKey(table), "The table goes where the game reads it from.");
+    }
 }

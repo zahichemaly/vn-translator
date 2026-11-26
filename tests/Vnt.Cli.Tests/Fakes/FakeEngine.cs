@@ -23,10 +23,13 @@ internal sealed class FakeEngine : IEngine
 
     public IArchiveFormat? Archive { get; } = new FakeArchiveFormat();
 
-    /// <summary>The engine's one script format, so tests can change how it behaves.</summary>
+    /// <summary>The engine's script format, so tests can change how it behaves.</summary>
     public FakeScriptFormat Format { get; } = new();
 
-    public IReadOnlyList<IScriptFormat> ScriptFormats => [Format];
+    /// <summary>Tables the game looks speakers up in by name (see <see cref="FakeNameTableFormat"/>).</summary>
+    public FakeNameTableFormat NameTables { get; } = new();
+
+    public IReadOnlyList<IScriptFormat> ScriptFormats => [Format, NameTables];
 
     public double Detect(string gameDirectory) => File.Exists(Path.Combine(gameDirectory, MarkerFile)) ? 1 : 0;
 
@@ -289,6 +292,46 @@ internal sealed class FakeArchiveFormat : IArchiveFormat
 
         public void Dispose() => _zip.Dispose();
     }
+}
+
+/// <summary>
+/// A table the game looks speakers up in by name, standing in for Shiina Rio's face table: <c>*.fakenames</c>, a
+/// <c>name=picture</c> line for each speaker. It has room for names of up to <see cref="Room"/> characters.
+/// </summary>
+internal sealed class FakeNameTableFormat : IScriptFormat
+{
+    public const int Room = 8;
+
+    public string Id => "fakenames";
+
+    public bool IsNameTable => true;
+
+    public bool CanHandle(string path) => path.EndsWith(".fakenames", StringComparison.OrdinalIgnoreCase);
+
+    public IReadOnlyList<TextUnit> Extract(string path, byte[] data, GameProfile profile) => [];
+
+    public byte[] Inject(string path, byte[] data, PatchContent content, GameProfile profile)
+    {
+        string[] lines = Encoding.UTF8.GetString(data).Split('\n');
+        for (int i = 0; i < lines.Length; i++)
+        {
+            string[] parts = lines[i].Split('=', 2);
+            if (parts.Length == 2 && content.Names.TryGetValue(parts[0], out string? english))
+            {
+                lines[i] = english.Length <= Room ? $"{english}={parts[1]}" : throw new Vnt.Core.VntException($"No room for '{english}'.");
+            }
+        }
+
+        return Encoding.UTF8.GetBytes(string.Join('\n', lines));
+    }
+
+    public IReadOnlyList<(string Name, string Problem)> CheckNames(string path, byte[] data, IReadOnlyDictionary<string, string> names) =>
+        [.. Encoding.UTF8.GetString(data).Split('\n')
+            .Select(line => line.Split('=', 2)[0])
+            .Where(name => names.TryGetValue(name, out string? english) && english.Length > Room)
+            .Select(name => (name, $"longer than {Room} characters, the room in {Path.GetFileName(path)}"))];
+
+    public IReadOnlyList<string> CheckTranslation(string translation) => [];
 }
 
 /// <summary>

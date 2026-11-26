@@ -267,6 +267,11 @@ internal static class PipelineCommands
                 (result.NameCount > 0 ? $" and {Count(result.NameCount, "speaker name")}." : "."));
         }
 
+        if (result.NameTables is { Count: > 0 } tables)
+        {
+            context.Out.WriteLine($"Wrote the translated names into {string.Join(", ", tables)} too, where the game looks speakers up by name.");
+        }
+
         if (result.ImageCount > 0)
         {
             context.Out.WriteLine($"Added {Count(result.ImageCount, "edited interface image")}.");

@@ -213,6 +213,40 @@ public sealed class NukitashiTests
         CollectionAssert.AreEqual(shipped.ToArray(), kept.ToArray(), untouched.Path);
     }
 
+    /// <summary>
+    /// FAUTOTBL.BIN, in the archive of the story scripts, maps 14 faces to the speakers they belong to, as a probe of the
+    /// file lists them. Each face is a picture the scripts set with <c>$FACE,f\NAME_01F.s25</c>, and each speaker a
+    /// name of their <c>【】</c> lines. Translated names replace the speakers, and the faces stay.
+    /// </summary>
+    [TestMethod]
+    public async Task TheFaceTable_MapsTheScriptsFacesToTheirSpeakers_AndTakesTranslatedNames()
+    {
+        string game = GameOrSkip();
+        byte[] table = (await ReadAsync(game, "NUKITASHI_T.WAR", p => p == "FAUTOTBL.BIN"))["FAUTOTBL.BIN"];
+        SortedDictionary<string, byte[]> scripts = await ReadStoryScriptsAsync(game);
+        var format = new Txt.RioNameTableFormat();
+        string[] speakers = ["麻沙音", "文乃", "ヒナミ", "仁浦", "郁子", "淳之介", "光姫", "美岬", "奈々瀬", "蘭", "礼", "防人老人", "手嶋", "桐香"];
+        string[] faces = ["ASANE", "FUMINO", "HINAMI", "HITOURA", "IKUKO", "JUN", "KOUKI", "MISAKI", "NANASE", "RAN", "REI", "SAKIMORI", "TESHIMA", "TOUKA"];
+
+        IReadOnlyList<Txt.RioNameTableFormat.NameField> fields = Txt.RioNameTableFormat.Fields("FAUTOTBL.BIN", table)
+            ?? throw new AssertFailedException("The table isn't read.");
+
+        Assert.AreEqual(1208, table.Length);
+        CollectionAssert.AreEqual(speakers, fields.Select(f => f.Name).ToArray());
+        CollectionAssert.AreEqual(faces, faces.Select((_, i) => System.Text.Encoding.ASCII.GetString(table, 8 + (36 * i), faces[i].Length)).ToArray());
+        string text = string.Concat(scripts.Values.Select(RioText.ShiftJis.GetString));
+        var txt = new Txt.RioTxtScriptFormat();
+        HashSet<string?> named = [.. scripts.SelectMany(s => txt.Extract(s.Key, s.Value, Profile)).Select(u => u.Speaker)];
+        Assert.IsTrue(faces.All(f => text.Contains($"$FACE,f\\{f}_01F.s25", StringComparison.OrdinalIgnoreCase)), "Every face is set by the scripts.");
+        Assert.IsTrue(speakers.All(named.Contains), "Every speaker speaks.");
+
+        var english = speakers.Select((s, i) => (s, faces[i][0] + faces[i][1..].ToLowerInvariant())).ToDictionary(p => p.s, p => p.Item2);
+        byte[] patched = format.Inject("FAUTOTBL.BIN", table, new PatchContent(new Dictionary<string, string>(), english), Profile);
+
+        CollectionAssert.AreEqual(english.Values.ToArray(), Txt.RioNameTableFormat.Fields("FAUTOTBL.BIN", patched)!.Select(f => f.Name).ToArray());
+        CollectionAssert.AreEqual(table[..fields[0].Offset], patched[..fields[0].Offset], "The faces stay.");
+    }
+
     [TestMethod]
     public async Task Inspect_NamesTheKnownGame_AndFindsNothingItCantRead()
     {

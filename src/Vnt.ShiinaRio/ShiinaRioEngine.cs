@@ -102,8 +102,11 @@ public sealed class ShiinaRioEngine : IEngine
         }
     }
 
-    /// <summary>The story's <c>.TXT</c> scripts, and the choice menus of the compiled <c>.SCN</c> system scripts.</summary>
-    public IReadOnlyList<IScriptFormat> ScriptFormats { get; } = [new RioTxtScriptFormat(), new RioScnScriptFormat()];
+    /// <summary>
+    /// The story's <c>.TXT</c> scripts, the choice menus and interface text of the compiled <c>.SCN</c> system scripts,
+    /// and the tables that look speakers up by name, which take the translated names.
+    /// </summary>
+    public IReadOnlyList<IScriptFormat> ScriptFormats { get; } = [new RioTxtScriptFormat(), new RioScnScriptFormat(), new RioNameTableFormat()];
 
     /// <summary>The patch replaces the archive that holds the scripts; the original is kept as <c>.BAK</c>.</summary>
     public PatchKind Patch => PatchKind.ReplacesArchive;

@@ -54,6 +54,37 @@ public sealed class BloodyRondoTests
         return scripts;
     }
 
+    /// <summary>
+    /// WINTBL.BIN, in BR_T.WAR, lists the speakers each of 44 standing pictures shows, as a probe of the file lists them:
+    /// 84 names, 19 different, each a speaker of the scripts' <c>【】</c> lines. A translated name replaces every one of
+    /// its copies.
+    /// </summary>
+    [TestMethod]
+    public async Task TheStandingPictureTable_ListsTheScriptsSpeakers_AndTakesTranslatedNames()
+    {
+        string game = GameOrSkip();
+        using var reader = (WarcReader)new ShiinaRioEngine().Archive!.Open(Vnt.Core.Pipeline.Installer.FindOriginal(game, "BR_T.WAR"));
+        using var output = new MemoryStream();
+        await reader.ExtractAsync(reader.WarcEntries.Single(e => e.Path == "WINTBL.BIN"), output, CancellationToken.None);
+        byte[] table = output.ToArray();
+        var txt = new Txt.RioTxtScriptFormat();
+        HashSet<string?> named = [.. (await ReadScriptsAsync(game)).SelectMany(s => txt.Extract(s.Key, s.Value, Profile)).Select(u => u.Speaker)];
+
+        string[] speakers = [.. Txt.RioNameTableFormat.Fields("WINTBL.BIN", table)?.Select(f => f.Name) ?? throw new AssertFailedException("The table isn't read.")];
+
+        Assert.AreEqual(45 * 404, table.Length, "44 pictures and the empty record.");
+        Assert.AreEqual(84, speakers.Length);
+        Assert.AreEqual(19, speakers.Distinct().Count());
+        Assert.AreEqual(4, speakers.Count(s => s == "ルナ"), "ru_01p.s25 to ru_04p.s25.");
+        Assert.IsTrue(speakers.All(named.Contains), "Every name in the table speaks.");
+
+        byte[] patched = new Txt.RioNameTableFormat().Inject(
+            "WINTBL.BIN", table, new PatchContent(new Dictionary<string, string>(), new Dictionary<string, string> { ["ルナ"] = "Luna" }), Profile);
+        string[] after = [.. Txt.RioNameTableFormat.Fields("WINTBL.BIN", patched)!.Select(f => f.Name)];
+
+        CollectionAssert.AreEqual(speakers.Select(s => s == "ルナ" ? "Luna" : s).ToArray(), after);
+    }
+
     [TestMethod]
     public async Task Scripts_GiveTheProbesCounts()
     {

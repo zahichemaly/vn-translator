@@ -167,6 +167,18 @@ other engines can be added later without changing the core.
   - **Confirmed in the game** (2026-11-27): edited title buttons showed in BLOODY RONDO and Libra, where unedited
     incremental frames that vnt rewrote looked as before. NUKITASHI's folder needs admin rights to install into.
   - **Not checked in the game:** translated interface text (the choice label, NUKITASHI's menu bar).
+- **Speaker names in lookup tables (Shiina Rio): built** (2026-11-27).
+  - **The tables:** with `$FACE_AUTO,1`, NUKITASHI shows a speaker's face by itself on lines no `$FACE` gave one,
+    found by name in `FAUTOTBL.BIN`. BLOODY RONDO lists the speakers of each standing picture in `WINTBL.BIN`. Libra
+    has neither. A translated name the table doesn't have loses those faces ([nukitashi.md](games/nukitashi.md),
+    "Faces looked up by speaker name").
+  - **In vnt:** a script format can be a name table (`IScriptFormat.IsNameTable`). `unpack` extracts it, `repack`
+    writes the translated names into it and puts it into the archive it came from, and `validate` reports a name
+    the table has no room for (`CheckNames`). A table laid out otherwise is reported by `unpack` and left alone.
+  - **Confirmed in the game** (2026-11-27, nukitashi.md, "In-game tests"): the Japanese game shows Junnosuke's face
+    at a line with no `$FACE`. A patch with his translated name in the scripts but not in the table doesn't, and
+    vnt's patch, with the name in the table too, does. Faces that `$FACE` sets don't use the table.
+  - **Not checked in the game:** what `WINTBL.BIN` changes in BLOODY RONDO.
 - **UI text and images (KiriKiri): built** (2026-11-24), planned in [UI-TEXT-AND-IMAGES.md](UI-TEXT-AND-IMAGES.md).
   This finishes phase 3's remaining UI text.
   - **Text:** the new `.tjs` format finds the strings players see (menu items, captions, tooltips, message boxes)
