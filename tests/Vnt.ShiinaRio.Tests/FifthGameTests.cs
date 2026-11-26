@@ -214,6 +214,53 @@ public sealed class FifthGameTests
         StringAssert.Contains(error.Message, "GARbro");
     }
 
+    /// <summary>
+    /// The choices (8.5): 16 menus of 2 options in SRC_MAIN.SCN and none in the other system scripts, counted by the
+    /// research probe (scn_choices.py). A translated menu is appended and its one reference repointed; this layout
+    /// showed in the game (dev-docs/TEST-GAME5.md).
+    /// </summary>
+    [TestMethod]
+    public async Task ChoiceMenus_AreInSrcMain_AndATranslatedOneIsAppended()
+    {
+        string game = GameOrSkip();
+        var engine = new ShiinaRioEngine();
+        var format = new Vnt.ShiinaRio.Scn.RioScnScriptFormat();
+        using var reader = (WarcReader)engine.Archive!.Open(Vnt.Core.Pipeline.Installer.FindOriginal(game, "BR_S.WAR"));
+        var scripts = new Dictionary<string, byte[]>();
+        foreach (WarcEntry entry in reader.WarcEntries)
+        {
+            using var output = new MemoryStream();
+            await reader.ExtractAsync(entry, output, CancellationToken.None);
+            scripts[entry.Path] = output.ToArray();
+        }
+
+        Dictionary<string, int> counts = scripts.ToDictionary(s => s.Key, s => format.Extract(s.Key, s.Value, Profile).Count);
+        IReadOnlyList<Vnt.Core.Models.TextUnit> units = format.Extract("SRC_MAIN.SCN", scripts["SRC_MAIN.SCN"], Profile);
+
+        Assert.AreEqual(32, counts["SRC_MAIN.SCN"]);
+        Assert.AreEqual(0, counts.Where(c => c.Key != "SRC_MAIN.SCN").Sum(c => c.Value));
+        Assert.AreEqual(16, units.Select(u => u.Context!.Label).Distinct().Count());
+        CollectionAssert.AreEqual(new[] { "実は彼女なんだ", "ただの従妹だ" }, units.Take(2).Select(u => u.Source).ToArray());
+
+        byte[] original = scripts["SRC_MAIN.SCN"];
+        var translations = new Dictionary<string, string>
+        {
+            ["SRC_MAIN.SCN#m01.1"] = "She's actually my girlfriend",
+            ["SRC_MAIN.SCN#m01.2"] = "She's just my cousin",
+        };
+        byte[] patched = format.Inject("SRC_MAIN.SCN", original, new PatchContent(translations, PatchContent.NoNames), Profile);
+
+        const int reference = 0x354; // the one "84 <block>" pointing at the first menu, from the probe
+        Assert.AreEqual(0x32E, BitConverter.ToInt32(original, reference + 1));
+        Assert.AreEqual(original.Length, BitConverter.ToInt32(patched, reference + 1));
+        byte[] block = [2, .. RioText.ShiftJis.GetBytes("She's actually my girlfriend"), 0, .. RioText.ShiftJis.GetBytes("She's just my cousin"), 0];
+        CollectionAssert.AreEqual(block, patched[original.Length..]);
+        CollectionAssert.AreEqual(
+            units.Skip(2).Select(u => u.Source).ToArray(),
+            format.Extract("SRC_MAIN.SCN", patched, Profile).Select(u => u.Source).ToArray(),
+            "The other menus stay as they were; nothing points at the old first block any more.");
+    }
+
     [TestMethod]
     public async Task Detect_AndInspect_DescribeTheGame()
     {

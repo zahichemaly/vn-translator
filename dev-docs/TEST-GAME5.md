@@ -305,6 +305,34 @@ How the game's own executable gives everything the content cipher needs, so no r
   - **The search order:** the smallest executable first (the NoDVD patch, then `UNINST.EXE`, then `BR.EXE`), so
     the 47 MB update installers are never read.
 
+## Choices (8.5, 2026-11-26)
+
+- **Read with vnt's own keys:** all six `.SCN` files of `BR_S.WAR` decrypt (flags `0x80000003`). Only
+  `SRC_MAIN.SCN` (36,629 bytes) has menus: 16 of 2 options.
+- **Bytecode:** 2-byte opcodes, operands with a type byte (`04` and an int32, `12`/`92` and a zero-terminated
+  name, `10` and a string, `84` and an absolute address in the file). `SRC_MAIN.SCN` holds 91 address operands.
+  It ends with `6C 02`.
+- **A menu is data the code jumps over:**
+
+  ```
+  58 02 84 4B 03 00 00           goto 0x34B
+  02 実は彼女なんだ 00 ただの従妹だ 00   at 0x32E: the count, then the options
+  CF 03 01 00 12 70 00           (declares p)
+  8E 03 84 2E 03 00 00 92 70 00  p := 0x32E
+  83 02 …                        the menu, which reads p
+  ```
+
+  Each menu's block has exactly one reference (the `84` operand putting it into `p`).
+- **Translated menus are appended:** the new block goes after the last instruction and its reference is
+  repointed; the old block stays as unused data. No other address moves.
+- **In the game:**
+  - **A trial** (built by a temporary test): the first menu in English, "She's actually my girlfriend" and "She's
+    only my cousin, nothing more than that" (44 characters), with `OP001.TXT` cut to 8 messages so the menu came
+    quickly. Both options showed, the long one nearly filling its bar (about 46 characters fit).
+  - **A patch built by vnt** (`unpack`, `export`, `import`, `validate`, `repack`, `install`, with only
+    `BR_S.WAR` patched): the same menu showed vnt's options, and the game carried on after the choice.
+- **The opening:** `OP001.TXT` (1,326 message lines) ends right before this menu, with 真紅郎's 「え、ええと、コイツは……」.
+
 ## Still to check in the game
 
 These decide the design and are milestone 8.0 of the plan:

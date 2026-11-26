@@ -2,6 +2,7 @@ using Vnt.Core;
 using Vnt.Core.Engines;
 using Vnt.Core.Pipeline;
 using Vnt.Core.Text;
+using Vnt.ShiinaRio.Scn;
 using Vnt.ShiinaRio.Txt;
 using Vnt.ShiinaRio.Warc;
 
@@ -99,7 +100,8 @@ public sealed class ShiinaRioEngine : IEngine
         }
     }
 
-    public IReadOnlyList<IScriptFormat> ScriptFormats { get; } = [new RioTxtScriptFormat()];
+    /// <summary>The story's <c>.TXT</c> scripts, and the choice menus of the compiled <c>.SCN</c> system scripts.</summary>
+    public IReadOnlyList<IScriptFormat> ScriptFormats { get; } = [new RioTxtScriptFormat(), new RioScnScriptFormat()];
 
     /// <summary>The patch replaces the archive that holds the scripts; the original is kept as <c>.BAK</c>.</summary>
     public PatchKind Patch => PatchKind.ReplacesArchive;

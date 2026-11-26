@@ -20,7 +20,7 @@ puts everything back.
   - **Shiina Rio** games, which use `.WAR` archives.
 - **Story text:**
   - **KiriKiri:** compiled `.scn` scenarios and KAG `.ks` scripts.
-  - **Shiina Rio:** `.TXT` scripts.
+  - **Shiina Rio:** `.TXT` scripts, and the choices in the compiled `.SCN` system scripts.
   - **Both:** speaker names too.
 - **Encrypted games:** KiriKiri games are supported with files extracted by another tool; Shiina Rio games are
   decrypted with the keys in the game's program (see [Encrypted games](encrypted-games.md)).

@@ -1,7 +1,11 @@
 # Phase 8 — Shiina Rio engine (plan)
 
-**Status:** part 1 done (8.0–8.4, 2026-11-24), and 8.6, native decryption, done ahead of part 2 (2026-11-24);
-8.5, the choices, is next. The findings this plan rests on are in [TEST-GAME5.md](TEST-GAME5.md).
+**Status:** done: part 1 (8.0–8.4, 2026-11-24), 8.6, native decryption (2026-11-24), and part 2, 8.5, the choices
+(2026-11-26). Every item of [Done when](#done-when) is met. Four small in-game confirmations stay open (8.0
+below), and the [Later](#later) list. The findings this plan rests on are in [TEST-GAME5.md](TEST-GAME5.md).
+- **8.5:** the 32 options of `SRC_MAIN.SCN` are lines to translate; a translated menu is appended to the script
+  and its one reference repointed, so no address moves. vnt's own patch showed the options in the game, and the
+  game carried on after a choice.
 - **8.6:** `vnt unpack` reads the test game's encrypted scripts itself, with keys it finds in `BR.EXE`; GARbro is
   only the fallback now.
 - **A second game (v2.50, [TEST-GAME6.md](TEST-GAME6.md)):** unpacks and patches end to end, checked in the game.
@@ -440,7 +444,7 @@ next to it, renamed. There's no backup folder. For each patch file, `BR_T.WAR` f
 | | **Before part 2, by choice: native decryption** | |
 | 8.6 | **Native decryption** *(done 2026-11-24)* of entry contents, moved ahead of 8.5 | `unpack` works without GARbro |
 | | **Part 2: the choices** | |
-| 8.5 | **Choices** in `SRC_MAIN.SCN`, with `BR_S.WAR` as a second replaced archive | Item 6 of [Done when](#done-when): translated choices show in the game |
+| 8.5 | **Choices** *(done 2026-11-26)* in `SRC_MAIN.SCN`, with `BR_S.WAR` as a second replaced archive | Item 6 of [Done when](#done-when): translated choices show in the game |
 
 ### 8.5: Choices
 
@@ -455,6 +459,23 @@ next to it, renamed. There's no backup folder. For each patch file, `BR_T.WAR` f
   core change.
 - **Checks in the game first,** as in 8.0: one changed choice, longer than the original, stored unencrypted.
 - **Also in reach:** the `《選択肢》` label and other short strings in `START.SCN`, if the game shows them.
+- **Result (done 2026-11-26; TEST-GAME5.md, "Choices"):**
+  - **Addresses are absolute,** as feared: 91 address operands in `SRC_MAIN.SCN` alone, so a longer string in
+    place would move everything after it.
+  - **But menus are data, jumped over:** `58 02 84 [end]` (goto), then the block (a count and the options), then
+    `8E 03 84 [block] 92 p` (p := the block) and the menu instruction. Each of the 16 menus has exactly one
+    reference.
+  - **So translated menus are appended:** the new block goes at the end of the file and the reference is
+    repointed (`Scn/ScnMenus.cs`). Nothing moves, so saved games and every jump stay valid; the old block stays as
+    unused data. No disassembler was needed.
+  - **Two layouts:** 2.48 keeps count then strings; 2.50 (the sixth game, 17 menus, 36 options) puts a value
+    byte before each option. Both are read, and the value bytes kept.
+  - **The format:** `Scn/RioScnScriptFormat.cs`, kind `choice`, IDs `SRC_MAIN.SCN#m01.1` (menu, option), the
+    menu's other options in the note. Options are one line of at most 44 columns: 44 fit the menu box in the
+    game (about 46 would).
+  - **In the game:** a trial with a cut-down opening, then a patch built entirely by vnt, showed the English
+    options, and the game carried on after the choice.
+  - **Not done:** the `《選択肢》` label and other strings in `START.SCN`.
 
 ### 8.6: Native decryption
 
@@ -523,9 +544,11 @@ next to it, renamed. There's no backup folder. For each patch file, `BR_T.WAR` f
 
 ### Later
 
-- WARC 1.0–1.6 and YLZ
-- the extra schemes of v2.49 and v2.50 games (the extra seed and image, and the flags that need a decode table)
+- WARC 1.0–1.6, and the YLZ and YH1 compressions
+- the 11 extra-step variants of v2.49+ games that are custom code (vnt has 5 of the 16, and the decode tables)
+- the `《選択肢》` label and other strings in `START.SCN`
 - text inside `.S25` images (title and menus)
+- the "archive changed since unpack" warning ([Risks](#risks), 7)
 
 ## Risks
 
@@ -540,7 +563,8 @@ next to it, renamed. There's no backup folder. For each patch file, `BR_T.WAR` f
    keep translations clear of them.
 4. **Choices need compiled-bytecode changes** (8.5). If strings are referenced by offset, longer English choices
    need every reference fixed, which means understanding much more of the `.SCN` format. Menus (images) stay
-   untranslated in this phase.
+   untranslated in this phase. **Resolved:** a menu's options are found through one address, so translated
+   menus are appended and nothing moves (see [8.5](#85-choices)).
 5. **Other Shiina Rio games differ:** the name field size, the index size, the WARC version and extra schemes.
    The reader detects each variant and says what isn't supported, rather than guessing.
 6. **Floating-point differences:** the cipher depends on exact `double` results. A last-bit difference between

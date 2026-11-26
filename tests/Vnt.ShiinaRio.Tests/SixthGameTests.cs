@@ -118,6 +118,38 @@ public sealed class SixthGameTests
         }
     }
 
+    /// <summary>
+    /// Engine 2.50 keeps a value byte before each option: 17 menus and 36 options in SRC_MAIN.SCN, counted by the
+    /// research probe (scn_choices.py). A translated option keeps its menu's value bytes.
+    /// </summary>
+    [TestMethod]
+    public async Task ChoiceMenus_UseTheLayoutWithValueBytes()
+    {
+        string game = GameOrSkip();
+        var format = new Vnt.ShiinaRio.Scn.RioScnScriptFormat();
+        var profile = new GameProfile(new System.Text.Json.Nodes.JsonObject());
+        using var reader = (WarcReader)new ShiinaRioEngine().Archive!.Open(Installer.FindOriginal(game, "LIBRAES_S.WAR"));
+        using var output = new MemoryStream();
+        await reader.ExtractAsync(reader.WarcEntries.Single(e => e.Path == "SRC_MAIN.SCN"), output, CancellationToken.None);
+        byte[] original = output.ToArray();
+
+        IReadOnlyList<Vnt.Core.Models.TextUnit> units = format.Extract("SRC_MAIN.SCN", original, profile);
+        byte[] patched = format.Inject(
+            "SRC_MAIN.SCN", original,
+            new PatchContent(new Dictionary<string, string> { ["SRC_MAIN.SCN#m01.2"] = "Follow Calen, then." }, PatchContent.NoNames),
+            profile);
+
+        Assert.AreEqual(36, units.Count);
+        Assert.AreEqual(17, units.Select(u => u.Context!.Label).Distinct().Count());
+        CollectionAssert.AreEqual(new[] { "Go with Mari.", "Follow Calen.", "Call up Aoi." }, units.Take(3).Select(u => u.Source).ToArray());
+        byte[] block =
+        [
+            3, 0, .. RioText.ShiftJis.GetBytes("Go with Mari."), 0, 1, .. RioText.ShiftJis.GetBytes("Follow Calen, then."), 0,
+            2, .. RioText.ShiftJis.GetBytes("Call up Aoi."), 0,
+        ];
+        CollectionAssert.AreEqual(block, patched[original.Length..]);
+    }
+
     [TestMethod]
     public async Task Inspect_NamesTheKnownGame_AndFindsNothingItCantRead()
     {

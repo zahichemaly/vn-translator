@@ -42,7 +42,7 @@ internal static class ExtractedFiles
         var wrongSize = new List<string>();
         var unknown = new List<string>();
         foreach (string file in Directory.EnumerateFiles(extractedFolder, "*", SearchOption.AllDirectories)
-                     .Where(ShiinaRioEngine.IsStoryScript)
+                     .Where(f => ShiinaRioEngine.IsStoryScript(f) || ShiinaRioEngine.IsSystemScript(f))
                      .Order(StringComparer.Ordinal))
         {
             string name = Path.GetFileName(file);

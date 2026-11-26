@@ -119,6 +119,22 @@ public sealed class RioTxtScriptFormat : IScriptFormat
 
     public IReadOnlyList<string> CheckTranslation(string translation)
     {
+        List<string> problems = CheckCharacters(translation);
+        string start = translation.TrimStart();
+        if (start.StartsWith(';') || start.StartsWith('【'))
+        {
+            problems.Add($"a line can't start with '{start[0]}': the game reads it as a {(start[0] == ';' ? "comment" : "speaker name")}");
+        }
+
+        return problems;
+    }
+
+    /// <summary>
+    /// Characters the engine can't show, anywhere it draws text: the forbidden ones and anything outside Shift-JIS.
+    /// Also used for choices (<see cref="Scn.RioScnScriptFormat"/>).
+    /// </summary>
+    internal static List<string> CheckCharacters(string translation)
+    {
         var problems = new List<string>();
         foreach ((char character, string reason) in Forbidden)
         {
@@ -135,12 +151,6 @@ public sealed class RioTxtScriptFormat : IScriptFormat
             problems.Add(
                 $"{string.Join(" ", missing.Select(c => $"'{c}'"))} can't be written in Shift-JIS, the only encoding the " +
                 "game reads");
-        }
-
-        string start = translation.TrimStart();
-        if (start.StartsWith(';') || start.StartsWith('【'))
-        {
-            problems.Add($"a line can't start with '{start[0]}': the game reads it as a {(start[0] == ';' ? "comment" : "speaker name")}");
         }
 
         return problems;

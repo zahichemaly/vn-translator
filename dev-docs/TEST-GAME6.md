@@ -178,3 +178,14 @@ its first message is "So bright...".
    - **What `install` did:** it renamed `LIBRAES_P1.WAR` to `.BAK` and kept the existing `LIBRAES_T.WAR.BAK`.
    - **Result:** "perfect": the markers showed, and the long line came as two messages that fit the box. `vnt
      uninstall` then put both originals back.
+
+## Choices (2026-11-26)
+
+- **Where:** `SRC_MAIN.SCN` in `LIBRAES_S.WAR` (and an identical copy in `LIBRAES_S-B.WAR`), 66,037 bytes,
+  flagged `0xC0000003` (decode table after unpacking).
+- **The same structure as the fifth game's** (a block the code jumps over, found through one `84` address
+  operand), with one difference: **a value byte before each option** (`03 | 00 Go with Mari. 00 | 01 Follow
+  Calen. 00 | 02 Call up Aoi. 00`).
+- **17 menus, 36 options,** some with 3 options; one reference each. The longest English option has 39
+  characters.
+- **vnt reads both layouts** and keeps the value bytes when it writes a menu back. Not checked in this game.
