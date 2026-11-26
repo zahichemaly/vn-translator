@@ -1,48 +1,55 @@
 {
-  "note": "The test games on this PC, read by the real-game tests (tests/Shared/TestGames.cs). A game whose folder isn't there is skipped. A relative path starts at the repository's root, and %VARIABLES% are expanded, so no user name is needed. 'fromFolder' is the folder of files another tool extracted from an encrypted game, inside the game's folder. Map and notes: dev-docs/GAMES.md.",
+  "note": "The test games and where they are on this PC: the only place their folders are set. Real-game tests read it (tests/Shared/TestGames.cs), and a game whose folder isn't there is skipped. 'path' is relative to the repository's root, or absolute with %VARIABLES% instead of a user name. 'notes' is the game's notes in dev-docs/games/. 'fromFolder' is the folder of files another tool extracted from an encrypted game, inside the game's folder. Overview: dev-docs/GAMES.md.",
   "games": [
     {
       "id": "beyond-clouds",
       "title": "Beyond Clouds",
       "engine": "kirikiri",
-      "path": "games/vn-game1"
+      "path": "games/vn-game1",
+      "notes": "dev-docs/games/beyond-clouds.md"
     },
     {
       "id": "nikuniku",
       "title": "Nikuniku",
       "engine": "kirikiri",
       "path": "games/vn-game2",
+      "notes": "dev-docs/games/nikuniku.md",
       "fromFolder": "data"
     },
     {
       "id": "meiki",
       "title": "Meiki",
       "engine": "kirikiri",
-      "path": "games/vn-game3"
+      "path": "games/vn-game3",
+      "notes": "dev-docs/games/meiki.md"
     },
     {
       "id": "tsukikage",
       "title": "Tsukikage",
       "engine": "kirikiri",
-      "path": "games/vn-game4"
+      "path": "games/vn-game4",
+      "notes": "dev-docs/games/tsukikage.md"
     },
     {
       "id": "bloody-rondo",
       "title": "BLOODY RONDO",
       "engine": "shiinario",
-      "path": "D:/VNs/3rdEye/BLOODY RONDO"
+      "path": "D:/VNs/3rdEye/BLOODY RONDO",
+      "notes": "dev-docs/games/bloody-rondo.md"
     },
     {
       "id": "libra",
       "title": "Libra of the Vampire Princess",
       "engine": "shiinario",
-      "path": "D:/VNs/Libra"
+      "path": "D:/VNs/Libra",
+      "notes": "dev-docs/games/libra.md"
     },
     {
       "id": "nukitashi",
       "title": "NUKITASHI",
       "engine": "shiinario",
-      "path": "%ProgramFiles(x86)%/Qruppo/抜きゲーみたいな島に住んでる貧乳はどうすりゃいいですか？"
+      "path": "%ProgramFiles(x86)%/Qruppo/抜きゲーみたいな島に住んでる貧乳はどうすりゃいいですか？",
+      "notes": "dev-docs/games/nukitashi.md"
     }
   ]
 }

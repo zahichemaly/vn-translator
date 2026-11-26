@@ -7,7 +7,7 @@ in-game test patch described below is installed by `vnt install` and removed by 
 | | |
 |---|---|
 | Title | 冥契のルペルカリア (2021) |
-| Location | `games/vn-game3` in this repo (git ignores it; game files are never committed) |
+| Location | The `path` of `meiki` in `tests/games.json`, in the repo's `games/` folder (git ignores it; game files are never committed) |
 | Engine | KiriKiri 2 (`冥契のルペルカリア.exe`) with plain KAG |
 | Script system | `.ks` scenarios (Shift-JIS) for the story and the system; no `.scn` |
 | Main difference from the first two games | **The story is in `.ks` scripts**, which vnt couldn't read before |

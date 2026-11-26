@@ -10,7 +10,7 @@ folder from the game map ([GAMES.md](../GAMES.md)): `LibraTests`, and the whole 
 | | |
 |---|---|
 | Title | Libra of the Vampire Princess, the Steam release in English, with its X-rated patch |
-| Location | `D:\VNs\Libra`, outside the repo |
+| Location | The `path` of `libra` in `tests/games.json`, outside the repo |
 | Engine | Shiina Rio v2.50 (`LIBRAeS.exe`; `RIO.INI` starts with `[Rio Shiina v2.50]`) |
 | Archives | WARC 1.7 (`LIBRAES_*.WAR`) |
 | Script system | `.TXT` story scripts: 65 in `LIBRAES_T.WAR`, 66 in `LIBRAES_P1.WAR` (from the X-rated patch), 1 in `LIBRAES_D.WAR`; `.SCN` in `LIBRAES_S.WAR` and `LIBRAES_S-B.WAR` |

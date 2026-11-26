@@ -6,7 +6,7 @@ on 2026-11-22; nothing in the game folder was modified.
 | | |
 |---|---|
 | Title | ひこうき雲の向こう側 (FLAT, 2012) |
-| Location | `games/vn-game1` in this repo (git ignores it; game files are never committed) |
+| Location | The `path` of `beyond-clouds` in `tests/games.json`, in the repo's `games/` folder (git ignores it; game files are never committed) |
 | Engine | KiriKiri 2 (`TVP(KIRIKIRI) 2 core / Scripting Platform for Win32`, © 1997–2008) |
 | Script system | KAGEX-style: compiled `.ks.scn` scenarios (PSB) for the story, `.ks` / `.tjs` for the system and UI |
 | Rating | Adult title (the readme says it isn't for players under 18) |

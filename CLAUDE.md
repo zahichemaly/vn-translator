@@ -33,12 +33,12 @@ the site in [docs/](docs/index.md). Plan and decisions: [dev-docs/PLAN.md](dev-d
     `<!-- {% endraw %} -->`, or the Pages build fails.
   - **When a command changes,** update its page in `docs/commands/`.
 - **`dev-docs/`:** internal documents, not published: the plan (`PLAN.md`), the Phase 7 plan, the user journey
-  (`JOURNEY.md`), the game map (`GAMES.md`), and one note per test game in `games/`, named after it
+  (`JOURNEY.md`), the list of test games (`GAMES.md`), and one note per test game in `games/`, named after it
   (`games/beyond-clouds.md`). Code comments may point here, but nothing vnt prints may: users have only `vnt.exe`.
   Messages say what to do instead.
 - **`games/`:** a place to keep test games locally, one folder per game. Git ignores everything in it except
   `.gitkeep`: game files are gigabytes and copyrighted, and are never committed. Some test games live outside it;
-  the game map says where.
+  `tests/games.json` says where.
 
 ## Rules
 
@@ -70,14 +70,16 @@ the site in [docs/](docs/index.md). Plan and decisions: [dev-docs/PLAN.md](dev-d
 - **Manual runs:** use the debug build where it is, `artifacts/bin/Vnt.Cli/debug/vnt.exe`, after `dotnet build`;
   don't copy it into a scratch folder. Its projects go to `projects/` next to it (one per game, named after its
   map ID), and `vnt.settings.json` remembers the active project. Pass `--project <name>` to be sure which one runs.
-- **Real-game tests:** the game map, `tests/games.json`, gives each game's folder; `dev-docs/GAMES.md` is the same
-  map for people. Nothing to set: a game whose folder isn't on the PC is skipped.
+- **Real-game tests:** the game map, `tests/games.json`, gives each game's folder (`path`) and its notes (`notes`,
+  `dev-docs/games/<id>.md`). Nothing to set: a game whose folder isn't on the PC is skipped. `dev-docs/GAMES.md`
+  lists the games for people, without paths.
   - **Per engine:** `tests/Vnt.Cli.Tests/Games/KiriKiriGameTests.cs` and `ShiinaRioGameTests.cs` run the whole
     pipeline on every game of their engine in the map, translating dialogue, a name, interface text or a choice,
     and an image.
   - **Per game:** `tests/Vnt.KiriKiri.Tests/Games/` and `tests/Vnt.ShiinaRio.Tests/Games/`, one class per game.
-  - **Paths:** relative to the repo root, or absolute with `%VARIABLES%` instead of a user name. A game that moves
-    changes in both maps.
+  - **Paths:** set only in `tests/games.json`, relative to the repo root or absolute with `%VARIABLES%` instead of
+    a user name. Notes, docs and skills never repeat them (`GameMapTests` checks the notes); a game that moves
+    changes there alone.
   - **Encrypted games:** Nikuniku's tests read the files extracted into its `data` folder (`fromFolder`), checked
     against `data.xp3`'s index.
 
@@ -88,8 +90,8 @@ the site in [docs/](docs/index.md). Plan and decisions: [dev-docs/PLAN.md](dev-d
     expect, and they fail.
   - **Close the game first:** a running game locks `patch.xp3`.
   - **Shiina Rio games read the registered install:** a Shiina Rio game reads its archives from the folder its
-    registry key names (`InstPath`), wherever it's started from. The map points at those installs (BLOODY RONDO on
-    `D:`, NUKITASHI in `Program Files`), so in-game checks go there.
+    registry key names (`InstPath`), wherever it's started from. The map's paths are those installs, so in-game
+    checks go there.
 - **Line endings:** the working copy mixes CRLF and LF files.
   - **The Edit tool:** keeps each file's line endings.
   - **Scripts that rewrite files:** keep the file's line endings too (read the bytes, replace, write them back).

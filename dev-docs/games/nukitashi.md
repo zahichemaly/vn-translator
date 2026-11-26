@@ -8,7 +8,7 @@ wasn't modified.
 | | |
 |---|---|
 | Title | 抜きゲーみたいな島に住んでる貧乳はどうすりゃいいですか？ (Qruppo) |
-| Location | `%ProgramFiles(x86)%\Qruppo\抜きゲーみたいな島に住んでる貧乳はどうすりゃいいですか？`, the install its registry key names |
+| Location | The `path` of `nukitashi` in `tests/games.json`: the install its registry key names |
 | Engine | Shiina Rio v2.50 (`NUKITASHI.EXE`; `RIO.INI` starts with `[椎名里緒 v2.50]`), a 1600×900 window |
 | Archives | WARC 1.7 (`NUKITASHI_*.WAR`) |
 | Script system | `.TXT` story scripts: 132 in `NUKITASHI_T.WAR`, 2 in `NUKITASHI_D.WAR`; `.SCN` in `NUKITASHI_S.WAR` |
@@ -102,7 +102,8 @@ From `rio_txt_survey.py`, matching what vnt finds:
 
 ## In-game tests
 
-None yet. `vnt install` writes into `Program Files`, which needs the game's folder to be writable.
+None yet. `vnt install` writes into the game's folder, which its installer put in a folder Windows protects, so
+it needs write access there.
 
 ## How tests use it
 

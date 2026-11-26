@@ -7,8 +7,8 @@ description: Bring up vnt on a visual novel it hasn't been tested with, step by 
 
 The procedure that found seven problems in Nikuniku (dev-docs/games/nikuniku.md), five in Meiki
 (dev-docs/games/meiki.md) and two in NUKITASHI (dev-docs/games/nukitashi.md). Work through it in order; each step
-lists what went wrong before, so look there first. The test games and their folders are in the game map,
-dev-docs/GAMES.md.
+lists what went wrong before, so look there first. The test games, their folders and their notes are in the game
+map, tests/games.json (dev-docs/GAMES.md lists them for people).
 
 **Ground rules:**
 - **The game folder is read-only,** except for `vnt install`.
@@ -21,10 +21,13 @@ dev-docs/GAMES.md.
 
 1. **Pick an ID:** short and lower-case, after the game's name (`tsukikage`, `bloody-rondo`). It names the game's
    notes (`dev-docs/games/<id>.md`), its test class and its project.
-2. **Add it to both maps:** an entry in `tests/games.json` (`id`, `title`, `engine`, `path`, and `fromFolder` for
-   an encrypted game's extracted files) and a row in `dev-docs/GAMES.md`.
+2. **Add it to the map:** an entry in `tests/games.json` (`id`, `title`, `engine`, `path`, `notes` pointing at
+   `dev-docs/games/<id>.md`, and `fromFolder` for an encrypted game's extracted files), and a row in
+   `dev-docs/GAMES.md` (title, engine, a link to the notes; no path).
    - **Paths:** relative to the repo root for `games/`, otherwise absolute, with `%ProgramFiles(x86)%`-style
-     variables instead of a user name: both files are committed.
+     variables instead of a user name: the file is committed.
+   - **Only there:** never write the game's folder in its notes, other docs or skills; say "its `path` in
+     `tests/games.json`" instead. `GameMapTests` fails when a note repeats a path, or an entry's notes are missing.
    - **Shiina Rio:** use the install its registry key names (`vnt inspect` shows it), since the game reads that one.
 3. **Build** (`dotnet build`, see CLAUDE.md) and use the debug build where it is,
    `artifacts/bin/Vnt.Cli/debug/vnt.exe`, not a copy in a scratch folder. Projects go to its `projects/` folder.
@@ -212,6 +215,7 @@ Write `dev-docs/games/<id>.md`, named after the game's ID in the map, with the s
 - not checked yet
 
 Then:
-- **The map:** the game's row in `dev-docs/GAMES.md` links its notes; check `tests/games.json` matches.
+- **The map:** the entry's `notes` in `tests/games.json` points at the new file, and the game's row in
+  `dev-docs/GAMES.md` links it. The notes' Location row names the map entry, not the folder.
 - **PLAN.md:** add a status bullet for the game.
 - **Commit:** only when the user asks.

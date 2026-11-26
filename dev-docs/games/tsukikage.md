@@ -6,7 +6,7 @@ and the probe scripts on 2026-11-26; the game folder wasn't modified.
 | | |
 |---|---|
 | Title | 月影のシミュラクル 解放の羽 |
-| Location | `games/vn-game4` in this repo (git ignores it; game files are never committed) |
+| Location | The `path` of `tsukikage` in `tests/games.json`, in the repo's `games/` folder (git ignores it; game files are never committed) |
 | Engine | KiriKiri Z (`tuki2.exe`) with KAGEX |
 | Script system | Compiled `.txt.scn` scenarios (PSB v3) for the story, `.ks` / `.tjs` for the system and UI; most `.tjs` are compiled |
 | Main difference from the other KiriKiri games | **179 of the 221 `.tjs` scripts are compiled TJS2 bytecode**, so few interface lines are offered |

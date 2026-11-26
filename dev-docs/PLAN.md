@@ -165,7 +165,8 @@ other engines can be added later without changing the core.
   - **Still open:** `.csv` tables (music and scene titles), strings built at run time, `.tlg` pictures.
 - **Test games per engine (done 2026-11-26):** the real-game tests read a game map instead of environment variables,
   and run once per game of each engine.
-  - **The map:** `tests/games.json`, and [GAMES.md](GAMES.md) for people. Each game has its notes in `games/`,
+  - **The map:** `tests/games.json`, the only place a game's folder is set, with a `notes` field pointing at its
+    notes; [GAMES.md](GAMES.md) lists the games for people, without paths. Each game has its notes in `games/`,
     named after it (`games/beyond-clouds.md`, …), in place of the numbered `TEST-GAMEn.md`.
   - **Per engine:** `KiriKiriGameTests` and `ShiinaRioGameTests` run the whole pipeline on every game of the map:
     a dialogue line and its speaker, an interface line or a choice, and an interface image end up in the patch,
@@ -297,7 +298,7 @@ vn-translator/
   Directory.Build.props          shared settings (net10.0, nullable, warnings as errors, output to artifacts/)
   docs/                          the user documentation, published with GitHub Pages
   dev-docs/                      PLAN.md, JOURNEY.md, PHASE-7-AI-TRANSLATION.md, PHASE-8-SHIINA-RIO.md,
-                                 UI-TEXT-AND-IMAGES.md, GAMES.md (the game map), games/<game>.md
+                                 UI-TEXT-AND-IMAGES.md, GAMES.md (the test games), games/<game>.md
   src/
     Vnt.Core/                    knows nothing about KiriKiri
       Models/                    TextUnit, TextKind, TranslationStatus

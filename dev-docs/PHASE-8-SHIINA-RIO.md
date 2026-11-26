@@ -49,7 +49,7 @@ The phase has two parts:
 
 The same commands that translate KiriKiri games work on Shiina Rio (椎名里緒) games:
 `init → inspect → unpack → export → translate → import → repack → install`. The test game is BLOODY†RONDO
-(Shiina Rio v2.48, WARC 1.7 archives), in `games/vn-game5`.
+(Shiina Rio v2.48, WARC 1.7 archives); its folder is set in `tests/games.json`.
 
 ### Done when
 
@@ -122,14 +122,14 @@ install, one look in the game and one restore. The user runs the game; the resul
 - **Restored:** the user put the original `BR_T.WAR` back.
 - **Built:** `rio_check_lines.py` puts checks S2–S5 into `OP001.TXT`, before its first message, with the risky
   line starts last. `warc_replace.py` stores that file in a copy of `BR_T.WAR`: raw for check A (flags
-  `0x00000002`), zlib for check B (`0x00000003`). Both are in `games/vn-game5-checks/` (git-ignored).
+  `0x00000002`), zlib for check B (`0x00000003`). Both are kept in the repo's `games/` folder (git-ignored).
 - **Verified:** read back with the decrypting probe, every other entry of both copies matches the original.
-- **Installed:** check A went into `games/vn-game5` first, which the game turned out not to read (below). The
-  later rounds went into the registered install on `D:`. Both folders hold the original `BR_T.WAR` again.
+- **Installed:** check A went into a copy of the game in the repo first, which the game turned out not to read
+  (below). The later rounds went into the registered install. Both folders hold the original `BR_T.WAR` again.
 - **A hint:** `START.SCN`'s sample message ends in four full-width spaces, as if the game pads rows itself.
 - **First run, not valid:** the game showed its original first line, because it reads the install named in the
-  registry (on `D:`), not `games/vn-game5`.
-- **S1 passed (raw):** with check A copied into the registered install on `D:`, the game showed the check
+  registry, not the copy it was started from.
+- **S1 passed (raw):** with check A copied into the registered install, the game showed the check
   messages. **The game reads a script stored without encryption,** so vnt's patches need no per-game keys.
   Check B (zlib) is still to run.
 - **Round 1 of S2–S5** (details in games/bloody-rondo.md):
@@ -411,8 +411,8 @@ next to it, renamed. There's no backup folder. For each patch file, `BR_T.WAR` f
     `.BAK`), uninstall (the `.BAK` is renamed back).
 - **Real-game tests** on BLOODY RONDO, whose folder comes from the game map ([GAMES.md](GAMES.md)); skipped when
   it isn't on the PC. They need the original `BR_T.WAR` in the folder. (At first they read GARbro's output of
-  `BR_T.WAR` from `vn-game5\data`; since vnt finds the keys, they check its own decryption against the probe's
-  digest.)
+  `BR_T.WAR` from a folder next to the game; since vnt finds the keys, they check its own decryption against the
+  probe's digest.)
   - **Indexes:** every archive's index reads: `BR_T.WAR` has 103 rows for 92 files; `BR_V1.WAR` has 6,617 rows.
   - **Rebuild:** rebuilding `BR_T.WAR` with no changes gives identical entries and an index that decrypts to the
     same rows.

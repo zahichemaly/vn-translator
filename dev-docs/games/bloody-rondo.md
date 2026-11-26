@@ -7,7 +7,7 @@ the game files on 2026-11-23; the game folder wasn't modified. They are the basi
 | | |
 |---|---|
 | Title | BLOODY†RONDO (3rdEye, 2011), updated to 1.01b |
-| Location | `D:\VNs\3rdEye\BLOODY RONDO`, the install its registry key names. A copy in `games/vn-game5` was used at first. |
+| Location | The `path` of `bloody-rondo` in `tests/games.json`: the install its registry key names. A copy in the repo's `games/` folder was used at first. |
 | Engine | Shiina Rio v2.48 (`BR.EXE`; `RIO.INI` starts with `[椎名里緒 v2.48]`) |
 | Archives | WARC 1.7 (`*.WAR`) |
 | Script system | Shift-JIS text scripts (`.TXT`) for the story, compiled `.SCN` files for the system |
@@ -97,8 +97,8 @@ the game files on 2026-11-23; the game folder wasn't modified. They are the basi
     `_t!250,7,3,シルバーバレット/…`), and two have an empty reading (`_t!250,4,1,/ブレード刀`). vnt reads the
     reading up to the `/`.
   - **One ruby sits inside another's base:** `_t!250,2,2,モン/_t!250,5,2,デュナミス/異能`.
-- **Extracted copies:** the research probe decrypted the 88 `.TXT` files from the original `BR_T.WAR` into
-  `games/vn-game5/data`. Each file's zlib checksum confirms its contents, and its size matches the index, so GARbro
+- **Extracted copies:** the research probe decrypted the 88 `.TXT` files from the original `BR_T.WAR` into a
+  `data` folder of the repo's copy. Each file's zlib checksum confirms its contents, and its size matches the index, so GARbro
   gives the same bytes. The tests now keep only their digest (see "How tests use it").
 - **Message length:** up to 89 characters, median 24.
 - **Messages in a row:** 410 messages follow another message line directly; the rest are separated by blank lines
@@ -139,14 +139,14 @@ the game files on 2026-11-23; the game folder wasn't modified. They are the basi
 - **The registry, not the exe's folder:** `RIO.INI`'s `Reg=software\3rdEye\BLOODY RONDO` names a key under
   `HKEY_CURRENT_USER` with `InstPath`, `DataPath` and `InstMode` (four zero bytes here), written by the installer.
 - **Seen on 2026-11-24:**
-  - **The setup:** `BR.EXE` was started from `games/vn-game5`, but the key points at another install of the game,
-    on `D:`.
-  - **Saves:** the game wrote its system save into `D:`'s `savedata`, not the repo's.
-  - **Archives:** it showed the original first line, not the check archive installed in `games/vn-game5`, so it
-    most likely read `D:`'s `BR_T.WAR` too.
+  - **The setup:** `BR.EXE` was started from the repo's copy, but the key points at another install of the game,
+    the registered install.
+  - **Saves:** the game wrote its system save into the registered install's `savedata`, not the repo's.
+  - **Archives:** it showed the original first line, not the check archive installed in the repo's copy, so it
+    most likely read the registered install's `BR_T.WAR` too.
 - **What it means for vnt:** a copied or moved game keeps reading the registered install. `init`, `inspect` and
   `install` have to read this key and use, or at least warn about, the folder it names.
-- **Confirmed:** copied into the `D:` install, the same check archive showed. The game reads its archives from
+- **Confirmed:** copied into the registered install, the same check archive showed. The game reads its archives from
   `InstPath`.
 
 ## Unencrypted entries work
@@ -242,7 +242,7 @@ S1–S6 again, each symbol alone and between two letters (`S1 asterisk: * and a*
 
 ## Installing with `.BAK` (2026-11-24)
 
-The install rule of the plan, tried in the registered install on `D:` with `patch_install.py` and two one-line
+The install rule of the plan, tried in the registered install with `patch_install.py` and two one-line
 patches.
 
 - **First install:** `BR_T.WAR` was renamed to `BR_T.WAR.BAK` and the patch moved in. The game showed the
@@ -250,16 +250,16 @@ patches.
 - **Installing again:** with `BR_T.WAR.BAK` already there, it was kept unchanged (same contents and time) and
   only `BR_T.WAR` was replaced. The game showed the new patch's line.
 - **Uninstall:** renaming `BR_T.WAR.BAK` back gave the original file, byte for byte, with no `.BAK` or temporary
-  file left. The `D:` install is back to its original state.
+  file left. The registered install is back to its original state.
 - **An underscore hides a whole message:** the first try's test line named `BR_T.WAR.BAK`. The line showed only
   in the backlog, with an empty dialogue box; without the underscore it showed. `_T` is read as a code even in
   upper case.
 
 ## First patch built by vnt (2026-11-24)
 
-The whole pipeline, with the published `vnt.exe`, on the registered install on `D:`.
-- **Steps:** `unpack --from-folder` (the 88 scripts in `games/vn-game5/data`), then 24 opening lines of `OP001.TXT`
-  translated by hand, and 3 speaker names (`男１`, `男２`, `女１`). Then `config game` pointing at `D:`,
+The whole pipeline, with the published `vnt.exe`, on the registered install.
+- **Steps:** `unpack --from-folder` (the probe's 88 extracted scripts), then 24 opening lines of `OP001.TXT`
+  translated by hand, and 3 speaker names (`男１`, `男２`, `女１`). Then `config game` pointing at the registered install,
   `config wrap auto`, `import`, `validate`, `repack` and `install`.
 - **What `vnt` reported:** 48-column fixed word wrap with 3 rows, no errors or warnings, one line split into two
   messages, 4 scripts patched (the names occur in 3 more), and `BR_T.WAR` renamed to `BR_T.WAR.BAK`.
@@ -368,12 +368,12 @@ and names (round 7).
 
 ## How tests use it
 
-Tests read its folder, the registered install on `D:`, from the game map ([GAMES.md](../GAMES.md),
-`tests/games.json`) and are skipped when it isn't on the PC:
+Tests read its folder, the registered install, from the game map (`tests/games.json`, [GAMES.md](../GAMES.md))
+and are skipped when it isn't on the PC:
 - **`BloodyRondoTests`:** the indexes, the keys from `BR.EXE`, the scripts and the menus, read from the game's own
   archives. The 88 scripts vnt decrypts must give the SHA-256 of the probe's copies
   (`0fd03f16…cce722`, over each upper-case name and its contents), so the extracted folder isn't needed. Checked on
-  2026-11-26: the `D:` install's `BR_T.WAR` gives the same bytes as the probe's copies.
+  2026-11-26: the registered install's `BR_T.WAR` gives the same bytes as the probe's copies.
 - **`ShiinaRioGameTests`:** the whole pipeline, as for every Shiina Rio game: 32,741 lines in 81 scripts (32,709
   messages and 32 options), a translated line, name and menu option read back from the patched `BR_T.WAR` and
   `BR_S.WAR` with the game's keys.

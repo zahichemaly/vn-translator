@@ -7,7 +7,7 @@ in-game test patch described below is installed by `vnt install` and removed by 
 | | |
 |---|---|
 | Title | 死に逝く君、館に芽吹く憎悪 (Bug System, 2016) |
-| Location | `games/vn-game2` in this repo (git ignores it; game files are never committed) |
+| Location | The `path` of `nikuniku` in `tests/games.json`, in the repo's `games/` folder (git ignores it; game files are never committed) |
 | Engine | KiriKiri 2 (`bug02_yakata.exe`) with KAGEX |
 | Script system | Compiled `.txt.scn` scenarios (PSB) for the story, `.ks` / `.tjs` for the system and UI |
 | Rating | Adult title |

@@ -8,11 +8,12 @@ namespace Vnt.Testing;
 /// <param name="Id">The game's name in tests and in <c>dev-docs/games/</c>, such as <c>beyond-clouds</c>.</param>
 /// <param name="Engine">The engine's ID: <see cref="TestGames.KiriKiri"/> or <see cref="TestGames.ShiinaRio"/>.</param>
 /// <param name="Folder">The game's folder on this PC, as a full path.</param>
+/// <param name="Notes">The full path of the game's notes in <c>dev-docs/games/</c>.</param>
 /// <param name="FromFolder">
 /// For an encrypted game, the full path of the files another tool extracted, which <c>vnt unpack --from-folder</c>
 /// reads; null for the others.
 /// </param>
-internal sealed record TestGame(string Id, string Title, string Engine, string Folder, string? FromFolder)
+internal sealed record TestGame(string Id, string Title, string Engine, string Folder, string Notes, string? FromFolder)
 {
     public override string ToString() => Id;
 }
@@ -64,7 +65,7 @@ internal static class TestGames
             string? fromFolder = game.TryGetProperty("fromFolder", out JsonElement extracted) ? Resolve(folder, extracted.GetString()!) : null;
             games.Add(new TestGame(
                 game.GetProperty("id").GetString()!, game.GetProperty("title").GetString()!, game.GetProperty("engine").GetString()!,
-                folder, fromFolder));
+                folder, Resolve(RepositoryRoot, game.GetProperty("notes").GetString()!), fromFolder));
         }
 
         return games;
