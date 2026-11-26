@@ -4,29 +4,20 @@ using Vnt.Core.Models;
 using Vnt.KiriKiri.Ks;
 using Vnt.KiriKiri.Text;
 using Vnt.KiriKiri.Xp3;
+using Vnt.Testing;
 
 namespace Vnt.KiriKiri.Tests;
 
 /// <summary>
-/// Checks against the third test game (dev-docs/TEST-GAME3.md), whose story is in KAG .ks scripts. They run only when
-/// VNT_TEST_GAME3 points to its folder; nothing in the game folder is changed.
+/// Checks against Meiki (dev-docs/games/meiki.md), whose story is in KAG .ks scripts. Its folder comes from the game
+/// map (tests/games.json); the tests are skipped when it isn't on this PC. Nothing in the game folder is changed.
 /// </summary>
 [TestClass]
-public sealed class ThirdGameTests
+public sealed class MeikiTests
 {
     private static readonly GameProfile Profile = new(new System.Text.Json.Nodes.JsonObject());
 
-    private static string GameOrSkip()
-    {
-        string? game = Environment.GetEnvironmentVariable("VNT_TEST_GAME3");
-        if (string.IsNullOrEmpty(game))
-        {
-            Assert.Inconclusive("Set VNT_TEST_GAME3 to the third test game's folder to run this test.");
-            return "";
-        }
-
-        return game;
-    }
+    private static string GameOrSkip() => TestGames.FolderOrSkip("meiki");
 
     private static async Task<Dictionary<string, byte[]>> ReadKsFilesAsync(string game)
     {

@@ -14,6 +14,11 @@
     <UseArtifactsOutput>true</UseArtifactsOutput>
   </PropertyGroup>
 
+  <!-- Real-game tests read the game map (tests/games.json) and its relative folders from the repository's root. -->
+  <ItemGroup Condition="'$(MSBuildProjectName.EndsWith(`.Tests`))' == 'True'">
+    <AssemblyMetadata Include="RepositoryRoot" Value="$(MSBuildThisFileDirectory)" />
+  </ItemGroup>
+
   <!-- vnt.exe is published trimmed, so warn early about code that trimming would break. -->
   <PropertyGroup Condition="'$(MSBuildProjectName.EndsWith(`.Tests`))' != 'True'">
     <EnableTrimAnalyzer>true</EnableTrimAnalyzer>

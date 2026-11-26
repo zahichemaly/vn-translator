@@ -8,7 +8,8 @@ namespace Vnt.ShiinaRio.Tests;
 
 /// <summary>
 /// vnt's list of known games (imported from GARbro's database), the extra steps of engine 2.49 and later, and the
-/// decode table. The real thing is checked on the sixth test game by <see cref="SixthGameTests"/>.
+/// decode table. The real thing is checked on Libra and NUKITASHI by <see cref="LibraTests"/> and
+/// <see cref="NukitashiTests"/>.
 /// </summary>
 [TestClass]
 public sealed class KnownSchemesTests
@@ -64,6 +65,30 @@ public sealed class KnownSchemesTests
         CollectionAssert.AreEqual(Data()[..0x3FF], small, "Files under 0x400 bytes are left alone.");
     }
 
+    /// <summary>
+    /// UshimitsuCrypt (NUKITASHI) has only a step after unpacking: the first 0x40 words XORed with the key, on files of
+    /// 0x100 bytes or more. The known answer comes from the probe.
+    /// </summary>
+    [TestMethod]
+    public void Ushimitsu_XorsTheFirstWordsAfterUnpacking_AndNothingBefore()
+    {
+        var step = new WarcExtraStep("UshimitsuCrypt", Seed, null, WarcExtraStep.DefaultEncryptedSize, WarcExtraStep.DefaultMinLength, WarcExtraStep.DefaultPostOffset);
+        byte[] before = Data();
+        byte[] after = Data();
+        byte[] small = Data()[..0xFF];
+
+        step.BeforeUnpacking(before);
+        step.AfterUnpacking(after);
+        step.AfterUnpacking(small);
+
+        Assert.IsTrue(step.IsSupported);
+        CollectionAssert.AreEqual(Data(), before, "No step before unpacking.");
+        Assert.AreEqual("fbaf209da1249443bc3fe6c1da97a5f631b0fd61681bc9485be1ec8e120d20c4", Convert.ToHexStringLower(SHA256.HashData(after)));
+        CollectionAssert.AreEqual(Data()[..0xFF], small, "Files under 0x100 bytes are left alone.");
+        step.AfterUnpacking(after);
+        CollectionAssert.AreEqual(Data(), after, "The step is its own inverse.");
+    }
+
     /// <summary>The counts come from garbro_schemes.py's output, which read GARbro's database on its own.</summary>
     [TestMethod]
     public void TheList_HoldsGarbrosGames_AndFindsThemByHelperOrExecutable()
@@ -77,7 +102,7 @@ public sealed class KnownSchemesTests
 
         Assert.AreEqual(126, all.Count);
         Assert.AreEqual(35, all.Count(s => s.Extra is not null));
-        Assert.AreEqual(14, all.Count(s => s.Extra is { IsSupported: true }));
+        Assert.AreEqual(17, all.Count(s => s.Extra is { IsSupported: true }), "14, and the 3 games with UshimitsuCrypt.");
         Assert.AreEqual("Libra of the Vampire Princess", libra.Title);
         Assert.AreEqual(new WarcExtraStep("YuruPlusCrypt", Seed, libra.Extra!.Table, 0x100, 0x400, 0x204), libra.Extra);
         Assert.AreEqual(3266, libra.Extra.Table!.Length);

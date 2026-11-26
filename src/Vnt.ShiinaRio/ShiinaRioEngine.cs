@@ -231,9 +231,9 @@ public sealed class ShiinaRioEngine : IEngine
     /// format has no size code, so long ones are split into more messages instead. The window size in RIO.INI tells
     /// which of the two measured layouts the game has:
     /// <list type="bullet">
-    /// <item>800×600 (the fifth test game, dev-docs/TEST-GAME5.md): ＭＳ ゴシック, monospaced, broken by the engine
+    /// <item>800×600 (the fifth test game, dev-docs/games/bloody-rondo.md): ＭＳ ゴシック, monospaced, broken by the engine
     /// after 57 columns; 3 rows. Rows of at most 48 columns.</item>
-    /// <item>1280 wide (the sixth, TEST-GAME6.md): a proportional font the engine breaks at spaces after about 56
+    /// <item>1280 wide (the sixth, dev-docs/games/libra.md): a proportional font the engine breaks at spaces after about 56
     /// characters; 4 rows, a 5th runs into the buttons. Rows of at most 52 columns, under the game's own, so it never
     /// breaks them again; 4 rows also stay under the length that crashes it (between 254 and 399 characters).</item>
     /// </list>

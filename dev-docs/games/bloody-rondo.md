@@ -1,13 +1,13 @@
-# Fifth test game
+# BLOODY RONDO
 
-The first game on the Shiina Rio engine (椎名里緒), which vnt doesn't support yet. Findings come from probes of
+The first game on the Shiina Rio engine (椎名里緒), which vnt didn't support at first. Findings come from probes of
 the game files on 2026-11-23; the game folder wasn't modified. They are the basis of the plan in
-[PHASE-8-SHIINA-RIO.md](PHASE-8-SHIINA-RIO.md).
+[PHASE-8-SHIINA-RIO.md](../PHASE-8-SHIINA-RIO.md).
 
 | | |
 |---|---|
 | Title | BLOODY†RONDO (3rdEye, 2011), updated to 1.01b |
-| Location | `games/vn-game5` in this repo (git ignores it; game files are never committed) |
+| Location | `D:\VNs\3rdEye\BLOODY RONDO`, the install its registry key names. A copy in `games/vn-game5` was used at first. |
 | Engine | Shiina Rio v2.48 (`BR.EXE`; `RIO.INI` starts with `[椎名里緒 v2.48]`) |
 | Archives | WARC 1.7 (`*.WAR`) |
 | Script system | Shift-JIS text scripts (`.TXT`) for the story, compiled `.SCN` files for the system |
@@ -97,9 +97,9 @@ the game files on 2026-11-23; the game folder wasn't modified. They are the basi
     `_t!250,7,3,シルバーバレット/…`), and two have an empty reading (`_t!250,4,1,/ブレード刀`). vnt reads the
     reading up to the `/`.
   - **One ruby sits inside another's base:** `_t!250,2,2,モン/_t!250,5,2,デュナミス/異能`.
-- **Extracted copies** for the real-game tests are in `games/vn-game5/data` (88 `.TXT` files). They were decrypted
-  from the original `BR_T.WAR` by the research probe. Each file's zlib checksum confirms its contents, and its
-  size matches the index, so GARbro gives the same bytes.
+- **Extracted copies:** the research probe decrypted the 88 `.TXT` files from the original `BR_T.WAR` into
+  `games/vn-game5/data`. Each file's zlib checksum confirms its contents, and its size matches the index, so GARbro
+  gives the same bytes. The tests now keep only their digest (see "How tests use it").
 - **Message length:** up to 89 characters, median 24.
 - **Messages in a row:** 410 messages follow another message line directly; the rest are separated by blank lines
   or commands. Whether two such lines are one message or two is still to be checked in the game.
@@ -365,3 +365,15 @@ two. `patch_install.py` installed it in the registered install.
 Nothing: the questions of milestone 8.0 are all answered. Unencrypted entries (round 1), English text and
 line breaks (rounds 1, 2 and 4), message grouping (round 1), special characters and line starts (rounds 3 to 7),
 and names (round 7).
+
+## How tests use it
+
+Tests read its folder, the registered install on `D:`, from the game map ([GAMES.md](../GAMES.md),
+`tests/games.json`) and are skipped when it isn't on the PC:
+- **`BloodyRondoTests`:** the indexes, the keys from `BR.EXE`, the scripts and the menus, read from the game's own
+  archives. The 88 scripts vnt decrypts must give the SHA-256 of the probe's copies
+  (`0fd03f16…cce722`, over each upper-case name and its contents), so the extracted folder isn't needed. Checked on
+  2026-11-26: the `D:` install's `BR_T.WAR` gives the same bytes as the probe's copies.
+- **`ShiinaRioGameTests`:** the whole pipeline, as for every Shiina Rio game: 32,741 lines in 81 scripts (32,709
+  messages and 32 options), a translated line, name and menu option read back from the patched `BR_T.WAR` and
+  `BR_S.WAR` with the game's keys.

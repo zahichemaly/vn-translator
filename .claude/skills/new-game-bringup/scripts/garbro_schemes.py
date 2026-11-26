@@ -19,9 +19,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from nrbf import Obj, Reader  # noqa: E402
 
 # What vnt learned from games that GARbro's database lacks, merged into the matching scheme. Each is checked on the
-# game's own files (dev-docs/TEST-GAMEn.md).
+# game's own files (dev-docs/games/<game>.md). GARbro calls UshimitsuCrypt's seed m_key; KnownSchemes.cs reads both.
 FINDINGS = {
-    # TEST-GAME6: GARbro has no decode table for this game; the one 49 of its games share decodes all 51 flagged
+    # Libra: GARbro has no decode table for this game; the one 49 of its games share decodes all 51 flagged
     # scripts of LIBRAES_T.WAR.
     "Libra of the Vampire Princess": {"decodeTableOf": "Bloody Rondo"},
 }

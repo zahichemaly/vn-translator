@@ -1,4 +1,4 @@
-# Third test game
+# Meiki
 
 A third KiriKiri game, and the first whose story is in KAG `.ks` scripts instead of compiled `.scn` scenarios.
 Findings come from an inspection of the game files on 2026-11-23; the game's own files weren't modified. The
@@ -40,7 +40,7 @@ in-game test patch described below is installed by `vnt install` and removed by 
 | Macros | `scenario/macro/*.ks` | 15 | Character, background and window macros (`name`, `rireki-c`, `mess`) |
 | Plugins | `others/*.ks` | 15 | `LayerMotionPlugin.ks` ends with 11 lines of demo text |
 | Interface text | `system/*.tjs`, `others/afterinit.tjs` | 6 scripts | 93 lines (2026-11-24); 2 more left out as lookup keys. `afterinit.tjs` adds 16 menu items with `new KAGMenuItem(` and each argument on its own line |
-| Interface pictures | `image/`, `system/` | 219 | Buttons, dialogs and config captions. Faces (`kao/`), CGs (`eff/`) and gallery thumbnails (`cg-sam/`) are art, which taught vnt those folder names ([UI-TEXT-AND-IMAGES.md](UI-TEXT-AND-IMAGES.md)) |
+| Interface pictures | `image/`, `system/` | 219 | Buttons, dialogs and config captions. Faces (`kao/`), CGs (`eff/`) and gallery thumbnails (`cg-sam/`) are art, which taught vnt those folder names ([UI-TEXT-AND-IMAGES.md](../UI-TEXT-AND-IMAGES.md)) |
 
 ## Scenario text
 
@@ -192,9 +192,9 @@ Each word-wrap test patch was installed as `patch.xp3`, then removed with `vnt u
 
 ## How tests use it
 
-Tests that need this game read its location from the `VNT_TEST_GAME3` environment variable and are skipped when
-it isn't set (`ThirdGameTests` and one test in `RealGamePipelineTests`). They read `data.xp3` directly, since
-it isn't encrypted.
+Tests read its folder from the game map ([GAMES.md](../GAMES.md), `tests/games.json`) and are skipped when it
+isn't on the PC: `MeikiTests`, and in `KiriKiriGameTests` the whole pipeline, as for every KiriKiri game, and a
+line wrapped with `[r]`. They read `data.xp3` directly, since it isn't encrypted.
 
 ## Not checked yet
 

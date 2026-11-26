@@ -9,7 +9,7 @@ namespace Vnt.ShiinaRio.Tests;
 
 /// <summary>
 /// The game's own keys: the entry cipher, and finding the keys in a made-up executable (<see cref="FakeRioExecutable"/>).
-/// The real thing is checked on the test game by <see cref="FifthGameTests"/>.
+/// The real thing is checked on the test game by <see cref="BloodyRondoTests"/>.
 /// </summary>
 [TestClass]
 public sealed class ExecutableKeysTests
@@ -145,7 +145,7 @@ public sealed class ExecutableKeysTests
     }
 
     /// <summary>
-    /// Version 2.50 (dev-docs/TEST-GAME6.md): the picture runs on past the notice's zero byte through an extra block,
+    /// Version 2.50 (dev-docs/games/libra.md): the picture runs on past the notice's zero byte through an extra block,
     /// more random bytes come before the PNG, and the entries the extra steps change are refused.
     /// </summary>
     [TestMethod]

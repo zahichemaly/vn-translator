@@ -83,3 +83,8 @@ print(f"after unpacking (seed at 0x204): {digest(b)}")
 b = data()
 decode(b)
 print(f"decode table: {digest(b)}")
+# UshimitsuCrypt: only after unpacking, the first 0x40 words XORed with the key (GARbro's m_key), from 0x100 bytes.
+b = data()
+for i in range(0x40):
+    xor_word(b, 4 * i, SEED)
+print(f"UshimitsuCrypt after unpacking: {digest(b)}")

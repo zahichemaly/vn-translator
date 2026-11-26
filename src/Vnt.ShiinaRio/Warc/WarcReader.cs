@@ -309,7 +309,7 @@ public sealed class WarcArchiveFormat(
 
     /// <summary>
     /// The extra steps a patch for this game must apply (engine 2.49 and later): the game applies its own to every
-    /// file of a patch too, encrypted or not (checked in the sixth test game, dev-docs/TEST-GAME6.md). Null for older
+    /// file of a patch too, encrypted or not (checked in the sixth test game, dev-docs/games/libra.md). Null for older
     /// games and for known games without them.
     /// </summary>
     private WarcExtraStep? ExtraSteps(string originalArchive)

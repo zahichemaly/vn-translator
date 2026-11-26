@@ -5,7 +5,7 @@ namespace Vnt.ShiinaRio;
 /// <summary>
 /// Where the game's installer said it lives: the <c>InstPath</c> and <c>DataPath</c> values of the registry key
 /// that RIO.INI's <c>Reg</c> names, under HKEY_CURRENT_USER. The game reads its archives from <c>InstPath</c>, not
-/// from the folder it starts from, so a copied game keeps reading the original install (dev-docs/TEST-GAME5.md).
+/// from the folder it starts from, so a copied game keeps reading the original install (dev-docs/games/bloody-rondo.md).
 /// </summary>
 /// <param name="Key">The key as RIO.INI gives it, such as <c>software\3rdEye\GAME</c>.</param>
 public sealed record RegisteredInstall(string Key, string? InstallPath, string? DataPath)

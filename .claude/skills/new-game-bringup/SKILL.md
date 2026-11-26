@@ -1,12 +1,14 @@
 ---
 name: new-game-bringup
-description: Bring up vnt on a visual novel it hasn't been tested with, step by step - inspect, unpack, survey the .scn or .ks scripts, round-trip checks, a few translated lines, in-game tests, and a dev-docs/TEST-GAMEn.md write-up. Use when the user asks to test vnt on another game, or when a game gives no text, wrong text, broken codes or a patch the game rejects.
+description: Bring up vnt on a visual novel it hasn't been tested with, step by step - add it to the game map, inspect, unpack, survey the .scn, .ks or Shiina Rio .TXT scripts, round-trip checks, the per-engine pipeline tests, a few translated lines, in-game tests, and a dev-docs/games/<game>.md write-up. Use when the user asks to test vnt on another game, or when a game gives no text, wrong text, broken codes, unreadable archives or a patch the game rejects.
 ---
 
 # Bringing up vnt on a new game
 
-The procedure that found seven problems in the second test game (dev-docs/TEST-GAME2.md) and five in the third
-(dev-docs/TEST-GAME3.md). Work through it in order; each step lists what went wrong before, so look there first.
+The procedure that found seven problems in Nikuniku (dev-docs/games/nikuniku.md), five in Meiki
+(dev-docs/games/meiki.md) and two in NUKITASHI (dev-docs/games/nukitashi.md). Work through it in order; each step
+lists what went wrong before, so look there first. The test games and their folders are in the game map,
+dev-docs/GAMES.md.
 
 **Ground rules:**
 - **The game folder is read-only,** except for `vnt install`.
@@ -15,18 +17,28 @@ The procedure that found seven problems in the second test game (dev-docs/TEST-G
 - **Probes are read-only too:** inspect with vnt and the probe scripts, don't modify the game.
 - **Archives that fail their checksums:** switch to the `encrypted-games` skill for steps 2–3, then come back.
 
-## 1. Set up a scratch workspace
+## 1. Add the game to the map, then inspect it
 
-1. Publish (see CLAUDE.md), then copy `artifacts/publish/Vnt.Cli/release_win-x64/vnt.exe` into a scratch folder.
-   Projects go to its `projects/` folder.
-2. `vnt init "<game folder>"` creates the project and reports word-wrap detection.
-3. `vnt inspect` reports:
+1. **Pick an ID:** short and lower-case, after the game's name (`tsukikage`, `bloody-rondo`). It names the game's
+   notes (`dev-docs/games/<id>.md`), its test class and its project.
+2. **Add it to both maps:** an entry in `tests/games.json` (`id`, `title`, `engine`, `path`, and `fromFolder` for
+   an encrypted game's extracted files) and a row in `dev-docs/GAMES.md`.
+   - **Paths:** relative to the repo root for `games/`, otherwise absolute, with `%ProgramFiles(x86)%`-style
+     variables instead of a user name: both files are committed.
+   - **Shiina Rio:** use the install its registry key names (`vnt inspect` shows it), since the game reads that one.
+3. **Build** (`dotnet build`, see CLAUDE.md) and use the debug build where it is,
+   `artifacts/bin/Vnt.Cli/debug/vnt.exe`, not a copy in a scratch folder. Projects go to its `projects/` folder.
+4. `vnt init "<game folder>" --name <id>` creates the project and reports word-wrap detection. Pass
+   `--project <id>` to the later commands.
+5. `vnt inspect` reports:
    - **Archives:** in load order, with header, index, decoy entry and `time` chunks.
    - **Encryption:** the share of sampled files that fail their checksums.
    - **Scripts:** counts per type (`.scn`, `.ks`, `.tjs`, …).
    - **Patch loading:** how the game loads patches (read from `system/Initialize.tjs`) and which root files of
      `data.xp3` can't be replaced.
    - **Our patch name:** `patch.xp3`, or the next free number.
+   - **Shiina Rio:** `RIO.INI`, the registered install, the archives, `Keys  found in <exe>`, and the known game
+     with its extra steps. A step marked "not supported yet" means vnt needs its code (see step 3).
 
 ## 2. Unpack and count
 
@@ -34,8 +46,14 @@ The procedure that found seven problems in the second test game (dev-docs/TEST-G
 - **Compare the counts** with anything independent: VNDB, a readme, an earlier patch, or the survey in step 3.
 - **0 lines found:** `unpack` warns about it. Check which files the script formats accept (`CanHandle`) and what
   `vnt inspect` lists.
-  - **Before:** `.scn` was limited to `*.ks.scn`, and the second game's scenarios are `*.txt.scn`.
-  - **Before:** `.ks` wasn't read at all, and the third game's story is in `.ks` scripts.
+  - **Before:** `.scn` was limited to `*.ks.scn`, and Nikuniku's scenarios are `*.txt.scn`.
+  - **Before:** `.ks` wasn't read at all, and Meiki's story is in `.ks` scripts.
+- **Shiina Rio "its zlib data is damaged":** the keys vnt found are wrong for some entries, most likely the
+  picture's length. NUKITASHI's small entries allowed two lengths; larger ones settle it once vnt knows the game's
+  extra steps. Probe each length against every encrypted zlib entry (see `ExecutableKeys`).
+- **Shiina Rio "extra encryption step … not supported yet":** port the variant from GARbro's
+  `ArcFormats/ShiinaRio/WarcEncryption.cs` (MIT) into `WarcExtraStep`, with a known answer from
+  `warc_extra_vectors.py`. NUKITASHI's `UshimitsuCrypt` was one.
 - **Duplicate-name warning from `--from-folder`:** the folder has copies made by other tools. Use a folder with
   only the game's own files, or check the kept copy is the original.
 
@@ -72,6 +90,21 @@ python -I .claude/skills/new-game-bringup/scripts/ks_survey.py "<project>\raw"
 | literal `[` or `《` in text | Ruby shows as `[よみ]字`; check `《…》` isn't misread | The third game uses `《…》` as title brackets |
 | (vnt's line count is too high) | Tag lines read as text: a stray quote in a tag | `charac="…"" leftc=…` in 40 tags; KAG only quotes at a value's start |
 
+For Shiina Rio, the `.TXT` story scripts, then each archive's index:
+
+```
+python -I -X utf8 .claude/skills/new-game-bringup/scripts/rio_txt_survey.py "<project>\raw"
+python -I -X utf8 .claude/skills/new-game-bringup/scripts/warc_index.py "<game>\<NAME>_T.WAR"
+```
+
+| Survey line | What to check | What happened before |
+|---|---|---|
+| messages | vnt's dialogue count; the choices come on top, from `SRC_MAIN.SCN` | NUKITASHI: 49,079 messages and 5 options |
+| speakers | `【名前】` lines become `names.json`; names over 18 bytes don't show | `【A/B】` names in NUKITASHI, still to check in the game |
+| inline codes | Ruby shows as `[よみ]字`; malformed codes stay as written | NUKITASHI's scripts write 5 rubies wrong |
+| `.TXT` files that aren't story | A font's license read as messages | `ROUNDED-X-MGENPLUS-1M.TXT` in `NUKITASHI_D.WAR` |
+| flags | `0x40000000`/`0x20000000` need the known game's decode table | Most of NUKITASHI's entries |
+
 **Read the game's own scripts** when they're readable (`raw/`, or the extracted folder). They settle questions
 the survey can't:
 - **`system/Initialize.tjs`:** patch loading order, flat patches.
@@ -84,16 +117,31 @@ the survey can't:
 
 ## 4. Round trips and real-game tests
 
-Add opt-in tests for the game in the style of `SecondGameTests` and `RealGamePipelineTests`:
-- **Gating:** they run only when `VNT_TEST_GAMEn` is set.
+**The per-engine tests run on the game as soon as it's in the map** (step 1). Run them first:
+
+```powershell
+& "C:\Program Files\dotnet\dotnet.exe" test --project tests/Vnt.Cli.Tests --filter "FullyQualifiedName~Games"
+```
+
+- **What they check:** `KiriKiriGameTests` and `ShiinaRioGameTests` (in `tests/Vnt.Cli.Tests/Games/`) run the whole
+  pipeline: every script takes its Japanese back unchanged, and a dialogue line, its speaker's name, an interface
+  line or a choice, and an interface image end up in the patch, read back as the game reads it. Nothing is
+  installed.
+- **Its counts:** add the game's `vnt unpack` line to the class's `Unpacked` list, with where each number comes
+  from.
+
+**Then the game's own class**, `tests/Vnt.<Engine>.Tests/Games/<Game>Tests.cs`, in the style of `TsukikageTests`
+(KiriKiri) or `NukitashiTests` (Shiina Rio):
+- **Its folder:** `TestGames.FolderOrSkip("<id>")`; never an environment variable.
 - **Round trip:** every `.scn` file reads, writes and reads back to an identical value tree.
 - **Counts:** dialogue lines and choices; IDs are unique.
 - **Codes and line breaks:** no line break is a placeholder, and no code is left outside a placeholder.
 - **Untouched lines:** putting every line's Japanese back into the original file changes nothing.
 - **Wrap detection:** the detected width, font and `minScale`.
-- **Whole pipeline:** `init` → `unpack` → `export` → a translated line → `import` → `repack`, then read the line
-  back from the built patch.
-- **Leave no trace:** compare the game folder's `.xp3` files before and after, so nothing is installed.
+- **Shiina Rio:** the keys (executable, version, picture length, helper numbers, known game), every script
+  decrypted to clean text, the menus, and a patch read back through the game's steps.
+- **What only this game shows:** a pipeline test in the engine's class, named after the game (like
+  `Nikuniku_FromExtractedFiles_PatchDecryptsTheWayTheGameDoes`).
 
 **Counts in tests:** take them from an independent probe. Before trusting a number, check it with a second
 method (for example the survey and vnt).
@@ -142,12 +190,13 @@ Ask the user before each launch, and say exactly what to look at.
    - **What to check:** the translated opening lines show, names show, and line breaks fall where vnt put them.
 5. **Clean up:**
    - **Remove the patch:** `vnt uninstall`, with the game closed, since a running game locks `patch.xp3`.
-   - **Rerun the tests:** every test, with all `VNT_TEST_GAME*` variables set. Tests fail while a test patch is
+   - **Rerun the tests:** every test; the game map gives every game's folder. Tests fail while a test patch is
      installed.
 
 ## 7. Record it
 
-Write `dev-docs/TEST-GAMEn.md` with the same sections as `dev-docs/TEST-GAME2.md`:
+Write `dev-docs/games/<id>.md`, named after the game's ID in the map, with the same sections as
+`dev-docs/games/nikuniku.md` (or `nukitashi.md` for Shiina Rio):
 - title table
 - files in the game folder
 - archive format
@@ -163,5 +212,6 @@ Write `dev-docs/TEST-GAMEn.md` with the same sections as `dev-docs/TEST-GAME2.md
 - not checked yet
 
 Then:
+- **The map:** the game's row in `dev-docs/GAMES.md` links its notes; check `tests/games.json` matches.
 - **PLAN.md:** add a status bullet for the game.
 - **Commit:** only when the user asks.

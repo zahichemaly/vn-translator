@@ -65,9 +65,10 @@ internal static class KnownSchemes
             WarcExtraStep? extra = null;
             if (s.TryGetProperty("extra", out JsonElement e))
             {
+                // GARbro calls the seed m_key in UshimitsuCrypt.
                 extra = new WarcExtraStep(
                     e.GetProperty("variant").GetString()!,
-                    Number(e, "seed", 0),
+                    Number(e, "seed", Number(e, "m_key", 0)),
                     Table(e, "table"),
                     (int)Number(e, "encryptedSize", WarcExtraStep.DefaultEncryptedSize),
                     (int)Number(e, "minLength", WarcExtraStep.DefaultMinLength),

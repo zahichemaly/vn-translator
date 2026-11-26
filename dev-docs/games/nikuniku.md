@@ -1,6 +1,6 @@
-# Second test game
+# Nikuniku
 
-A second KiriKiri game, used to check that `vnt` works beyond the first test game ([TEST-GAME1.md](TEST-GAME1.md)).
+A second KiriKiri game, used to check that `vnt` works beyond the first test game ([beyond-clouds.md](beyond-clouds.md)).
 Findings come from an inspection of the game files on 2026-11-23; the game's own files weren't modified. The
 in-game test patch described below is installed by `vnt install` and removed by `vnt uninstall`.
 
@@ -60,7 +60,7 @@ The readme gives that patch's line counts (17,394 lines, 23 choices), which matc
     encryption, whose key tables live in the game's `.tpm` plugin.
 - **What this means for `vnt`:**
   - **Reading:** the archives can't be read until the per-game decryption slot exists (see
-    [Unsupported encryption](PLAN.md#unsupported-encryption-later)).
+    [Unsupported encryption](../PLAN.md#unsupported-encryption-later)).
   - **Getting the files:** the files have to come from another tool through `vnt unpack --from-folder`.
   - **Loading our patch:** the game also decrypts our patch, so an unencrypted one crashes it. `unpack
     --from-folder` learns the game's key stream from one extracted original, and `repack` encrypts the patch
@@ -72,7 +72,7 @@ The readme gives that patch's line counts (17,394 lines, 23 choices), which matc
 |---|---|---|---|
 | Story scenarios | `data.xp3` → `scn/*.txt.scn` | 69 | PSB version 2, not encrypted inside, not MDF-compressed |
 | Data tables | `scn/charvoice.scn`, `classlist.scn`, `scenelist.scn` | 3 | PSB without scenes, so no text |
-| System / UI scripts | `data.xp3` | 31 `.ks`, 183 `.tjs` | 291 interface lines in 36 `.tjs` scripts, 8 more left out as lookup keys (2026-11-24, [UI-TEXT-AND-IMAGES.md](UI-TEXT-AND-IMAGES.md)) |
+| System / UI scripts | `data.xp3` | 31 `.ks`, 183 `.tjs` | 291 interface lines in 36 `.tjs` scripts, 8 more left out as lookup keys (2026-11-24, [UI-TEXT-AND-IMAGES.md](../UI-TEXT-AND-IMAGES.md)) |
 | UI data | `data.xp3` | 26 `.csv`, 35 `.func`, 114 `.txt` | Not checked yet |
 | Fonts | `data.xp3` → `sysscn/` | 8 | Six Source Han Sans JP weights (`.otf`), plus `MTLc3m.ttf` and `MTLmr3m.ttf` |
 
@@ -293,8 +293,9 @@ smaller and `%;` restores the size. The test patch was then removed with `vnt un
 
 ## How tests use it
 
-Tests that need this game read its location from the `VNT_TEST_GAME2` environment variable and are skipped
-when it isn't set (`SecondGameTests` and one test in `RealGamePipelineTests`).
+Tests read its folder from the game map ([GAMES.md](../GAMES.md), `tests/games.json`) and are skipped when it
+isn't on the PC: `NikunikuTests`, and in `KiriKiriGameTests` the whole pipeline, as for every KiriKiri game, and the
+patch decrypted the way the game does. The map's `fromFolder` names the `data` folder.
 
 They read the extracted files in the game's `data/` folder, but only those that match `data.xp3`'s index. If
 that folder is removed, the tests need it again: extract `data.xp3` with another tool into `data/`.

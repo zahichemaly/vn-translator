@@ -5,7 +5,7 @@ using Vnt.ShiinaRio.Warc;
 namespace Vnt.ShiinaRio.Tests;
 
 /// <summary>
-/// Builds a small stand-in for a Shiina Rio executable, laid out like the test game's BR.EXE (dev-docs/TEST-GAME5.md,
+/// Builds a small stand-in for a Shiina Rio executable, laid out like the test game's BR.EXE (dev-docs/games/bloody-rondo.md,
 /// "The keys inside BR.EXE"): a PE file whose <c>.data</c> section holds the key string; the image, a JPEG followed
 /// by a Shift-JIS text, its zero byte and padding to 4 bytes; a 48×48 PNG region; and the five helper numbers, all
 /// XORed with a key that repeats every 256 bytes. Everything is generated from a seed; nothing comes from a real game.
@@ -21,7 +21,7 @@ internal static class FakeRioExecutable
 
     /// <summary>
     /// Keys made from <paramref name="seed"/>: the image is a JPEG plus <paramref name="notice"/>, if any, and then,
-    /// as in version 2.50 (dev-docs/TEST-GAME6.md), the notice's zero byte and an extra block of
+    /// as in version 2.50 (dev-docs/games/libra.md), the notice's zero byte and an extra block of
     /// <paramref name="extra"/> random bytes.
     /// </summary>
     public static WarcScheme Scheme(int seed, int version = 2480, string? notice = Notice, int extra = 0, string executable = "GAME.EXE")

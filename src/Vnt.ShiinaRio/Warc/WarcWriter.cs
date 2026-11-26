@@ -9,8 +9,8 @@ namespace Vnt.ShiinaRio.Warc;
 /// replaced files are appended after it, stored with zlib and without the game's encryption, and a new index is
 /// written. Only the replaced files' rows change (offset, sizes, flags), so every other entry and every leftover
 /// row stays exactly as the game shipped it. No per-game keys are needed: the index is encrypted with the engine's
-/// built-in key, and the game reads unencrypted entries (dev-docs/TEST-GAME5.md). From engine 2.49 the game's extra
-/// steps reach unencrypted entries too, so they're applied in reverse (dev-docs/TEST-GAME6.md).
+/// built-in key, and the game reads unencrypted entries (dev-docs/games/bloody-rondo.md). From engine 2.49 the game's extra
+/// steps reach unencrypted entries too, so they're applied in reverse (dev-docs/games/libra.md).
 /// </summary>
 internal static class WarcWriter
 {

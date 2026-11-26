@@ -17,7 +17,7 @@ namespace Vnt.ShiinaRio.Txt;
 /// A translated message is written as one line, its rows joined with the engine's line-break code <c>_r</c>, in
 /// place of the original's lines; everything else stays byte for byte. The engine can't show some characters, and
 /// crashes on braces, so <see cref="CheckTranslation"/> reports them and <see cref="Inject"/> refuses them
-/// (dev-docs/TEST-GAME5.md).
+/// (dev-docs/games/bloody-rondo.md).
 /// </para>
 /// </summary>
 public sealed class RioTxtScriptFormat : IScriptFormat

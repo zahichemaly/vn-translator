@@ -1,57 +1,141 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Vnt.Cli.Tests.Fakes;
+using Vnt.Core.Engines;
+using Vnt.Core.Models;
 using Vnt.KiriKiri;
 using Vnt.KiriKiri.Ks;
 using Vnt.KiriKiri.Psb;
 using Vnt.KiriKiri.Scn;
 using Vnt.KiriKiri.Text;
 using Vnt.KiriKiri.Xp3;
+using Vnt.Testing;
 
-namespace Vnt.Cli.Tests;
+namespace Vnt.Cli.Tests.Games;
 
 /// <summary>
-/// The full pipeline on the real test game with the real KiriKiri engine. Runs only when VNT_TEST_GAME points to
-/// the game; the project lives in a temporary folder and nothing is installed into the game.
+/// The whole pipeline on every KiriKiri game of the game map (tests/games.json), with the real KiriKiri engine, then
+/// what each game taught. A game that isn't on this PC is skipped. Projects live in temporary folders, and nothing is
+/// installed into a game.
 /// </summary>
 [TestClass]
-public sealed class RealGamePipelineTests
+public sealed class KiriKiriGameTests
 {
-    [TestMethod]
-    public async Task TranslatedLine_EndsUpInTheBuiltPatch()
+    public static IEnumerable<object[]> Games => TestGames.Rows(TestGames.KiriKiri);
+
+    /// <summary>
+    /// What <c>vnt unpack</c> reports for each game: lines and scripts, then interface images.
+    /// <list type="bullet">
+    /// <item><b>beyond-clouds:</b> 50,373 scenario lines in 108 .scn files, 131 lines of help and config pages in 2
+    /// .ks scripts, and 346 interface lines in 44 .tjs scripts (320 of them confirmed by an independent regex probe;
+    /// the rest are calls split over several lines and @"…" strings, which the probe can't see). 232 images in uipsd/,
+    /// 74 in image/, 12 in main/ and main/ui/, 12 in sysscn/, 5 in system/, and 2 new pictures at the root of the
+    /// official patch.xp3, which has no folders.</item>
+    /// <item><b>nikuniku:</b> 17,417 scenario lines in 69 .scn files, 167 lines in 6 .ks scripts (help, config and
+    /// test scenes), and 291 interface lines in 36 .tjs scripts (261 confirmed by an independent regex probe). The
+    /// extracted folder has no interface pictures in an editable format.</item>
+    /// <item><b>meiki:</b> 24,538 story lines in 97 .ks scripts, and 93 interface lines in 6 .tjs scripts (74 confirmed
+    /// by an independent regex probe). 214 images in image/ and 5 in system/.</item>
+    /// <item><b>tsukikage:</b> 13,806 scenario lines in 87 .scn files (13,780 dialogue lines and 26 choices, as the
+    /// scn_survey.py probe counts them), 137 lines of help and config pages in 3 .ks scripts, and 11 interface lines in
+    /// the 4 of its plain .tjs scripts that have any; 179 others are compiled.</item>
+    /// </list>
+    /// </summary>
+    private static readonly Dictionary<string, string[]> Unpacked = new()
     {
-        string? game = Environment.GetEnvironmentVariable("VNT_TEST_GAME");
-        if (string.IsNullOrEmpty(game))
+        ["beyond-clouds"] = ["Found 50,850 lines in 154 scripts.", "Found 337 interface images to edit"],
+        ["nikuniku"] = ["Found 17,875 lines in 111 scripts."],
+        ["meiki"] = ["Found 24,631 lines in 103 scripts.", "Found 219 interface images to edit"],
+        ["tsukikage"] = ["Found 13,954 lines in 94 scripts.", "Found 122 interface images to edit"],
+    };
+
+    /// <summary>
+    /// Every script vnt reads gives the same lines back after its Japanese is put back in, with unique IDs: what
+    /// <c>repack</c> does to every line nobody translated.
+    /// </summary>
+    [TestMethod]
+    [DynamicData(nameof(Games))]
+    public async Task EveryScript_TakesItsJapaneseBack_Unchanged(string id)
+    {
+        using GamePipeline pipeline = await GamePipeline.UnpackAsync(id, new KiriKiriEngine());
+        var profile = new GameProfile(new System.Text.Json.Nodes.JsonObject());
+        string raw = Path.Combine(pipeline.Project, "raw");
+        int scripts = 0;
+
+        foreach (string file in Directory.EnumerateFiles(raw, "*", SearchOption.AllDirectories))
         {
-            Assert.Inconclusive("Set VNT_TEST_GAME to the test game's folder to run this test.");
-            return;
+            string path = Path.GetRelativePath(raw, file).Replace('\\', '/');
+            if (pipeline.Engine.ScriptFormats.FirstOrDefault(f => f.CanHandle(path)) is not { } format)
+            {
+                continue;
+            }
+
+            byte[] data = File.ReadAllBytes(file);
+            IReadOnlyList<TextUnit> units = format.Extract(path, data, profile);
+            byte[] same = format.Inject(path, data, new PatchContent(units.ToDictionary(u => u.Id, u => u.Source), PatchContent.NoNames), profile);
+
+            CollectionAssert.AreEqual(Lines(units), Lines(format.Extract(path, same, profile)), path);
+            Assert.AreEqual(units.Count, units.Select(u => u.Id).Distinct().Count(), $"{path}: IDs are unique.");
+            scripts += units.Count > 0 ? 1 : 0;
         }
 
-        using var cli = new TestCli(new KiriKiriEngine());
-        await cli.RunOkAsync("init", game, "--name", "Test Game");
-        string project = cli.ProjectDirectory("Test Game");
+        StringAssert.Contains(pipeline.Unpack.Out, $" lines in {scripts:N0} scripts.", "Every script with text was checked.");
+        static string[] Lines(IEnumerable<TextUnit> units) => [.. units.Select(u => $"{u.Id} {u.Speaker} {u.Source}")];
+    }
 
-        CliResult unpack = await cli.RunOkAsync("unpack");
-        // 50,373 scenario lines in 108 .scn files, 131 lines of help and config pages in 2 .ks scripts, and 346
-        // interface lines in 44 .tjs scripts (320 of them confirmed by an independent regex probe; the rest are calls
-        // split over several lines and @"…" strings, which the probe can't see).
-        StringAssert.Contains(unpack.Out, "Found 50,850 lines in 154 scripts.");
-        Assert.AreEqual("", unpack.Err, "No warnings for a normal unpack.");
+    /// <summary>
+    /// A dialogue line and its speaker's name, an interface line, a choice and an interface picture go from
+    /// <c>export</c> through <c>import</c>, <c>validate</c> and <c>repack</c> into the patch, at its root where the game
+    /// looks, encrypted to match the game when its archives are. Read back as the game reads it, each is translated.
+    /// </summary>
+    [TestMethod]
+    [DynamicData(nameof(Games))]
+    public async Task DialogueInterfaceTextAndImages_EndUpInThePatch(string id)
+    {
+        using GamePipeline pipeline = await GamePipeline.UnpackAsync(id, new KiriKiriEngine());
+        foreach (string expected in Unpacked.GetValueOrDefault(id, []))
+        {
+            StringAssert.Contains(pipeline.Unpack.Out, expected);
+        }
 
-        await cli.RunOkAsync("export");
-        FakeGame.Translate(Path.Combine(project, "translation", "1_01.ks.scn.json"), new() { ["1_01.ks.scn#s2.t0"] = "This is," });
-        StringAssert.Contains((await cli.RunOkAsync("import")).Out, "1 of 50,850 lines translated");
+        await pipeline.TranslateAndRepackAsync();
 
-        CliResult repack = await cli.RunOkAsync("repack");
-        StringAssert.Contains(repack.Out, "Patched 1 script with 1 translated line.");
+        string[] built = Directory.GetFiles(Path.Combine(pipeline.Project, "build"), "*.xp3");
+        Assert.AreEqual(1, built.Length);
+        Assert.AreEqual(new KiriKiriEngine().ChoosePatchFileName(pipeline.Game.Folder), Path.GetFileName(built[0]));
+        using Xp3Reader patch = Xp3Reader.Open(built[0]);
+        Xp3PatchKey? key = Xp3PatchKey.Load(pipeline.Project);
+        Assert.AreEqual(pipeline.Game.FromFolder is not null, key is not null, "An encrypted game's patch is encrypted to match.");
+        async Task<byte[]> ReadAsync(string path)
+        {
+            string name = Path.GetFileName(path);
+            Xp3Entry entry = patch.Xp3Entries.Single(e => e.Path == name);
+            using var buffer = new MemoryStream();
+            if (key is null)
+            {
+                await patch.ExtractAsync(entry, buffer, CancellationToken.None);
+                return buffer.ToArray();
+            }
 
-        using Xp3Reader patch = Xp3Reader.Open(Path.Combine(project, "build", "patch2.xp3"));
-        Xp3Entry entry = patch.Xp3Entries.Single();
-        Assert.AreEqual("1_01.ks.scn", entry.Path, "Stored at the patch root, where the game looks.");
-        using var buffer = new MemoryStream();
-        await patch.ExtractAsync(entry, buffer, CancellationToken.None);
-        var units = new ScnScriptFormat().Extract(entry.Path, buffer.ToArray(), new(new()));
-        Assert.AreEqual("This is,", units.Single(u => u.Id == "1_01.ks.scn#s2.t0").Source);
-        Assert.IsFalse(File.Exists(Path.Combine(game, "patch2.xp3")), "Nothing is installed by this test.");
+            await patch.ExtractUncheckedAsync(entry, buffer, CancellationToken.None);
+            byte[] data = buffer.ToArray();
+            key.Apply(data, name);
+            return data;
+        }
+
+        Assert.IsTrue(pipeline.Translated.Values.Sum(t => t.Count) >= 2, "A dialogue line, and an interface line or a choice.");
+        StringAssert.Contains(pipeline.Import.Out, $"{pipeline.Translated.Values.Sum(t => t.Count)} of ");
+        foreach (string script in pipeline.Translated.Keys)
+        {
+            pipeline.AssertTranslated(script, await ReadAsync(script), data => KiriKiriText.Decode(data).Text);
+        }
+
+        if (pipeline.EditedImage is ({ } image, byte[] bytes))
+        {
+            CollectionAssert.AreEqual(bytes, await ReadAsync(image), image);
+            StringAssert.Contains(pipeline.Repack.Out, "Added 1 edited interface image.");
+        }
+
+        pipeline.AssertNothingInstalled();
     }
 
     /// <summary>
@@ -59,15 +143,9 @@ public sealed class RealGamePipelineTests
     /// go through the pipeline into the patch (dev-docs/UI-TEXT-AND-IMAGES.md).
     /// </summary>
     [TestMethod]
-    public async Task InterfaceTextAndImage_EndUpInTheBuiltPatch()
+    public async Task BeyondClouds_MenuBarCaptionAndQuestionPicture_EndUpInThePatch()
     {
-        string? game = Environment.GetEnvironmentVariable("VNT_TEST_GAME");
-        if (string.IsNullOrEmpty(game))
-        {
-            Assert.Inconclusive("Set VNT_TEST_GAME to the test game's folder to run this test.");
-            return;
-        }
-
+        string game = TestGames.FolderOrSkip("beyond-clouds");
         using var cli = new TestCli(new KiriKiriEngine());
         await cli.RunOkAsync("init", game, "--name", "Test Game");
         string project = cli.ProjectDirectory("Test Game");
@@ -111,19 +189,14 @@ public sealed class RealGamePipelineTests
     }
 
     /// <summary>
-    /// The second test game (dev-docs/TEST-GAME2.md) has encrypted archives, so it's unpacked from the files another
-    /// tool extracted into its data folder. Runs only when VNT_TEST_GAME2 points to the game.
+    /// Nikuniku (dev-docs/games/nikuniku.md) has encrypted archives, so it's unpacked from the files another tool
+    /// extracted into its data folder. The patch, decrypted the way the game does, holds the wrapped line, its file's
+    /// own line-break escapes, and the speech and search copies.
     /// </summary>
     [TestMethod]
-    public async Task SecondGame_FromExtractedFiles_TranslatedLineEndsUpInThePatch()
+    public async Task Nikuniku_FromExtractedFiles_PatchDecryptsTheWayTheGameDoes()
     {
-        string? game = Environment.GetEnvironmentVariable("VNT_TEST_GAME2");
-        if (string.IsNullOrEmpty(game))
-        {
-            Assert.Inconclusive("Set VNT_TEST_GAME2 to the second test game's folder to run this test.");
-            return;
-        }
-
+        string game = TestGames.FolderOrSkip("nikuniku");
         string[] gameArchives = Directory.GetFiles(game, "*.xp3");
         using var cli = new TestCli(new KiriKiriEngine());
         StringAssert.Contains((await cli.RunOkAsync("init", game, "--name", "Second Game")).Out, "Word wrap: not detected");
@@ -185,19 +258,13 @@ public sealed class RealGamePipelineTests
     }
 
     /// <summary>
-    /// The third test game (dev-docs/TEST-GAME3.md) keeps its story in KAG .ks scripts. Runs only when VNT_TEST_GAME3
-    /// points to the game.
+    /// Meiki (dev-docs/games/meiki.md) keeps its story in KAG .ks scripts: the patched script stays UTF-16 with a byte
+    /// order mark, and the wrapped line's breaks are written as [r].
     /// </summary>
     [TestMethod]
-    public async Task ThirdGame_KsScripts_TranslatedLineEndsUpInThePatch()
+    public async Task Meiki_KsScripts_TranslatedLineIsWrappedWithKagLineBreaks()
     {
-        string? game = Environment.GetEnvironmentVariable("VNT_TEST_GAME3");
-        if (string.IsNullOrEmpty(game))
-        {
-            Assert.Inconclusive("Set VNT_TEST_GAME3 to the third test game's folder to run this test.");
-            return;
-        }
-
+        string game = TestGames.FolderOrSkip("meiki");
         string[] gameArchives = Directory.GetFiles(game, "*.xp3");
         using var cli = new TestCli(new KiriKiriEngine());
         await cli.RunOkAsync("init", game, "--name", "Third Game");

@@ -11,26 +11,17 @@ using Vnt.Testing;
 namespace Vnt.KiriKiri.Tests;
 
 /// <summary>
-/// Checks against the second test game (dev-docs/TEST-GAME2.md), whose archives are encrypted. They run only when
-/// VNT_TEST_GAME2 points to its folder, and read the original files that another tool extracted into its
-/// <c>data</c> folder, after checking them against the archive index. Nothing in the game folder is changed.
+/// Checks against Nikuniku (dev-docs/games/nikuniku.md), whose archives are encrypted. Its folder comes from the game
+/// map (tests/games.json); the tests are skipped when it isn't on this PC. They read the original files that another
+/// tool extracted into its <c>data</c> folder, after checking them against the archive index. Nothing in the game
+/// folder is changed.
 /// </summary>
 [TestClass]
-public sealed class SecondGameTests
+public sealed class NikunikuTests
 {
     private static readonly GameProfile Profile = new(new System.Text.Json.Nodes.JsonObject());
 
-    private static string GameOrSkip()
-    {
-        string? game = Environment.GetEnvironmentVariable("VNT_TEST_GAME2");
-        if (string.IsNullOrEmpty(game))
-        {
-            Assert.Inconclusive("Set VNT_TEST_GAME2 to the second test game's folder to run this test.");
-            return "";
-        }
-
-        return game;
-    }
+    private static string GameOrSkip() => TestGames.FolderOrSkip("nikuniku");
 
     /// <summary>
     /// The extracted files that are data.xp3's own: same path, size and Adler-32 as in its index (the index stays

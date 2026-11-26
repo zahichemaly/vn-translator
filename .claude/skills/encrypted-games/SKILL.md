@@ -5,7 +5,7 @@ description: Working with KiriKiri games whose XP3 archives are encrypted - reco
 
 # Encrypted KiriKiri games
 
-The second test game (dev-docs/TEST-GAME2.md) is the worked example: per-game "cxdec" encryption in
+Nikuniku (dev-docs/games/nikuniku.md) is the worked example: per-game "cxdec" encryption in
 `plugin/<game>.tpm`.
 
 ## How it works
@@ -36,7 +36,9 @@ The second test game (dev-docs/TEST-GAME2.md) is the worked example: per-game "c
 - `Xp3Reader.ExtractUncheckedAsync`: reads encrypted bytes without the checksum check.
 - `KiriKiriEngine.LearnPatchEncryptionAsync`.
 - `Unpacker.cs`: calls it after a `--from-folder` unpack.
-- **Tests:** `Xp3PatchKeyTests` (a toy cxdec-shaped cipher), and `SecondGameTests.PatchKey_ComesFromTheLargestExtractedOriginal`.
+- **Tests:** `Xp3PatchKeyTests` (a toy cxdec-shaped cipher), and `NikunikuTests.PatchKey_ComesFromTheLargestExtractedOriginal`.
+  An encrypted game's entry in the game map (`tests/games.json`) has `fromFolder`, the extracted folder, which the
+  per-engine pipeline tests (`KiriKiriGameTests`) unpack from; they decrypt the patch with the project's key.
 
 ## Steps
 
@@ -85,7 +87,7 @@ The second test game (dev-docs/TEST-GAME2.md) is the worked example: per-game "c
   1. The entry's Adler-32 in `build/patch.xp3` equals the donor's hash.
   2. The patched file is smaller than the donor.
   3. Decrypting the entry with the donor's key stream gives a PSB that starts with `PSB`.
-     `RealGamePipelineTests.SecondGame_FromExtractedFiles_TranslatedLineEndsUpInThePatch` shows how.
+     `KiriKiriGameTests.Nikuniku_FromExtractedFiles_PatchDecryptsTheWayTheGameDoes` shows how.
 - **Fallback:** KirikiriTools' `version.dll`.
   - **How it works:** it skips the game's decryption for files whose Adler-32 is 0, which is how vnt writes
     unencrypted patches.

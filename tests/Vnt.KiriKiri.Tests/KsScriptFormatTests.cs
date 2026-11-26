@@ -15,7 +15,7 @@ public sealed class KsScriptFormatTests
     private readonly KsScriptFormat _format = new();
 
     /// <summary>
-    /// A scenario in the style of the third test game (dev-docs/TEST-GAME3.md), with the other KAG constructs vnt
+    /// A scenario in the style of the third test game (dev-docs/games/meiki.md), with the other KAG constructs vnt
     /// must handle: speakers, multi-line messages, inline tags, ruby, script and macro blocks, escapes, labels.
     /// <remarks>
     /// Its line breaks are made "\n" explicitly: a raw string takes the source file's line endings, and Git may check

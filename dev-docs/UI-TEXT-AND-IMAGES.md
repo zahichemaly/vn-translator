@@ -6,7 +6,7 @@ pictures to the same pipeline, starting with KiriKiri and the first test game.
 
 ## What the first test game shows (2026-11-24)
 
-A read-only survey of `data.xp3` and `patch.xp3` (findings in [TEST-GAME1.md](TEST-GAME1.md)):
+A read-only survey of `data.xp3` and `patch.xp3` (findings in [beyond-clouds.md](games/beyond-clouds.md)):
 
 - **Most of the interface is pictures.** The title buttons, every yes/no question, the settings captions and the
   save screen are PNG layers cut from Photoshop files (`uipsd/*.png`, 232 files, laid out by `uipsd/*.csv`).

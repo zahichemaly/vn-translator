@@ -32,7 +32,7 @@ internal static class WarcFormat
 
     /// <summary>
     /// The first engine version (2.49) with per-game extra encryption steps (<see cref="WarcExtraStep"/>): a second
-    /// XOR of large entries before unpacking, and a seed XORed into large files after (dev-docs/TEST-GAME6.md).
+    /// XOR of large entries before unpacking, and a seed XORed into large files after (dev-docs/games/libra.md).
     /// </summary>
     public const int ExtraStepsVersion = 2490;
 

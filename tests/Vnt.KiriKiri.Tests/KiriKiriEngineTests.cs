@@ -138,22 +138,4 @@ public sealed class KiriKiriEngineTests
         Assert.AreEqual("1_01.ks.scn", _engine.GetOverrideKey("scn/1_01.ks.scn"));
         Assert.AreEqual(_engine.GetOverrideKey("scn/1_01.ks.scn"), _engine.GetOverrideKey("1_01.KS.scn"));
     }
-
-    /// <summary>Runs against the real test game when VNT_TEST_GAME points to it (see dev-docs/TEST-GAME1.md).</summary>
-    [TestMethod]
-    public void RealTestGame_IsDetectedAndGetsPatch2()
-    {
-        string? game = Environment.GetEnvironmentVariable("VNT_TEST_GAME");
-        if (string.IsNullOrEmpty(game))
-        {
-            Assert.Inconclusive("Set VNT_TEST_GAME to the test game's folder to run this test.");
-            return;
-        }
-
-        Assert.AreEqual(1.0, _engine.Detect(game));
-        IReadOnlyList<string> archives = _engine.FindArchives(game, null);
-        Assert.AreEqual("data.xp3", Path.GetFileName(archives[0]));
-        Assert.AreEqual("patch.xp3", Path.GetFileName(archives[^1]));
-        Assert.AreEqual("patch2.xp3", _engine.ChoosePatchFileName(game));
-    }
 }

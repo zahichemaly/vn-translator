@@ -14,7 +14,7 @@ internal sealed record ScnOption(byte? Value, string Text);
 internal sealed record ScnMenu(int Start, int End, IReadOnlyList<ScnOption> Options, IReadOnlyList<int> References);
 
 /// <summary>
-/// Finds the choice menus of a Shiina Rio compiled script (dev-docs/TEST-GAME5.md and TEST-GAME6.md, "Choices"). The
+/// Finds the choice menus of a Shiina Rio compiled script (dev-docs/games/bloody-rondo.md and dev-docs/games/libra.md, "Choices"). The
 /// bytecode keeps a menu's options as data inline, jumped over:
 /// <code>
 /// 58 02 84 [end]                 goto end (absolute offset in the file)

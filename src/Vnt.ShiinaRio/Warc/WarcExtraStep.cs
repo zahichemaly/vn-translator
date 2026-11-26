@@ -3,7 +3,7 @@ using System.Buffers.Binary;
 namespace Vnt.ShiinaRio.Warc;
 
 /// <summary>
-/// One game's extra encryption steps, engine 2.49 and later (dev-docs/TEST-GAME6.md). GARbro names the variants and
+/// One game's extra encryption steps, engine 2.49 and later (dev-docs/games/libra.md). GARbro names the variants and
 /// describes them (its "ExtraCrypt" classes; MIT, see THIRD-PARTY-NOTICES.md):
 /// <list type="bullet">
 /// <item>Before unpacking, entries whose stored data is <see cref="MinLength"/> bytes or more, encrypted or not, get
@@ -11,7 +11,9 @@ namespace Vnt.ShiinaRio.Warc;
 /// <item>After unpacking, files of <see cref="MinLength"/> bytes or more get 4 bytes at <see cref="PostOffset"/>
 /// XORed with <see cref="Seed"/>.</item>
 /// </list>
-/// Both are XORs, so each is its own inverse. Other variants are custom code vnt doesn't have yet.
+/// Both are XORs, so each is its own inverse. <c>UshimitsuCrypt</c> has only a second step: the first 0x100 bytes of
+/// a file that unpacks to 0x100 bytes or more are XORed, word by word, with <see cref="Seed"/> (GARbro's
+/// <c>m_key</c>). Other variants are custom code vnt doesn't have yet.
 /// </summary>
 /// <param name="Variant">GARbro's name for it, such as <c>YuruPlusCrypt</c>.</param>
 /// <param name="Table">The table the first step picks bytes from: a picture's file bytes.</param>
@@ -25,14 +27,14 @@ internal sealed record WarcExtraStep(string Variant, uint Seed, byte[]? Table, i
     public bool IsSupported => Variant switch
     {
         "ShojoMamaCrypt" or "YuruPlusCrypt" or "TestamentCrypt" or "MakiFesCrypt" => Table is { Length: > 0 },
-        "KeyAdlerCrypt" => true,
+        "KeyAdlerCrypt" or "UshimitsuCrypt" => true,
         _ => false,
     };
 
     /// <summary>The first step, on an entry's stored data after its 8-byte tag.</summary>
     public void BeforeUnpacking(Span<byte> payload)
     {
-        if (payload.Length < MinLength)
+        if (payload.Length < MinLength || Variant == "UshimitsuCrypt")
         {
             return;
         }
@@ -62,11 +64,24 @@ internal sealed record WarcExtraStep(string Variant, uint Seed, byte[]? Table, i
     /// <summary>The second step, on the unpacked file.</summary>
     public void AfterUnpacking(Span<byte> data)
     {
-        if (data.Length >= MinLength)
+        if (Variant == "UshimitsuCrypt")
+        {
+            if (data.Length >= UshimitsuLength)
+            {
+                for (int at = 0; at < UshimitsuLength; at += 4)
+                {
+                    XorWord(data, at, Seed);
+                }
+            }
+        }
+        else if (data.Length >= MinLength)
         {
             XorWord(data, PostOffset, Seed);
         }
     }
+
+    /// <summary>The bytes <c>UshimitsuCrypt</c> changes, and the smallest file it changes.</summary>
+    private const int UshimitsuLength = 0x100;
 
     /// <summary>A xorshift generator started from the seed plus four offsets; each step's result picks a table byte.</summary>
     private void XorShift(Span<byte> data, uint a, uint b, uint c, uint d)

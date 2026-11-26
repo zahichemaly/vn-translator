@@ -1,0 +1,48 @@
+{
+  "note": "The test games on this PC, read by the real-game tests (tests/Shared/TestGames.cs). A game whose folder isn't there is skipped. A relative path starts at the repository's root, and %VARIABLES% are expanded, so no user name is needed. 'fromFolder' is the folder of files another tool extracted from an encrypted game, inside the game's folder. Map and notes: dev-docs/GAMES.md.",
+  "games": [
+    {
+      "id": "beyond-clouds",
+      "title": "Beyond Clouds",
+      "engine": "kirikiri",
+      "path": "games/vn-game1"
+    },
+    {
+      "id": "nikuniku",
+      "title": "Nikuniku",
+      "engine": "kirikiri",
+      "path": "games/vn-game2",
+      "fromFolder": "data"
+    },
+    {
+      "id": "meiki",
+      "title": "Meiki",
+      "engine": "kirikiri",
+      "path": "games/vn-game3"
+    },
+    {
+      "id": "tsukikage",
+      "title": "Tsukikage",
+      "engine": "kirikiri",
+      "path": "games/vn-game4"
+    },
+    {
+      "id": "bloody-rondo",
+      "title": "BLOODY RONDO",
+      "engine": "shiinario",
+      "path": "D:/VNs/3rdEye/BLOODY RONDO"
+    },
+    {
+      "id": "libra",
+      "title": "Libra of the Vampire Princess",
+      "engine": "shiinario",
+      "path": "D:/VNs/Libra"
+    },
+    {
+      "id": "nukitashi",
+      "title": "NUKITASHI",
+      "engine": "shiinario",
+      "path": "%ProgramFiles(x86)%/Qruppo/抜きゲーみたいな島に住んでる貧乳はどうすりゃいいですか？"
+    }
+  ]
+}

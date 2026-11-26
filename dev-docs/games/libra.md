@@ -1,11 +1,11 @@
-# Sixth test game
+# Libra
 
 The second Shiina Rio game, and the first on engine v2.50. It was tested on 2026-11-24 to see whether vnt's native
-decryption (milestone 8.6, built on [the fifth game](TEST-GAME5.md)) works on another game. vnt now unpacks all
+decryption (milestone 8.6, built on [BLOODY RONDO](bloody-rondo.md)) works on another game. vnt now unpacks all
 132 of its scripts and builds patches the game reads: the keys come from its exe, the v2.50 steps and the decode
 table from vnt's list of known games (imported from GARbro's database). Findings come from vnt's debug build, from
-probes and from in-game checks; after each check the game folder was put back as it was. Real-game tests run when
-`VNT_TEST_GAME6` points to its folder.
+probes and from in-game checks; after each check the game folder was put back as it was. Real-game tests read its
+folder from the game map ([GAMES.md](../GAMES.md)): `LibraTests`, and the whole pipeline in `ShiinaRioGameTests`.
 
 | | |
 |---|---|
@@ -137,7 +137,8 @@ and its source together decrypt every script to clean Shift-JIS text.
   - **Variants vnt has code for:** 14 of the 35 games: the xorshift ones (`ShojoMamaCrypt`, `YuruPlusCrypt`,
     `TestamentCrypt`), `MakiFesCrypt` (the C library's `rand()`), and `KeyAdlerCrypt` (an Adler-32). Only
     `YuruPlusCrypt` is checked on a real game. The other 11 variants are custom code; their games' affected
-    entries are refused, naming the variant.
+    entries are refused, naming the variant. (Since 2026-11-26, `UshimitsuCrypt` too, from NUKITASHI:
+    [nukitashi.md](nukitashi.md).)
   - **Every entry gets the first step,** encrypted or not, as in GARbro's reader; only compressed entries get the
     second.
 - **Could come from the exe instead:** this game's Seed and picture are in its exe (see above), so for games like

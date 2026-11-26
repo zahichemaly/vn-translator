@@ -20,7 +20,8 @@ the site in [docs/](docs/index.md). Plan and decisions: [dev-docs/PLAN.md](dev-d
   - `Context/`: VNDB
   - API keys, the price table, the golden prompt, batching, answer checks, the cache, batch jobs and the runner
 - **`src/Vnt.Cli`:** the `vnt` commands. The interactive model choice is in `Commands/TranslationCommands.cs`.
-- **`tests/`:** MSTest projects. `tests/Shared/` is compiled into each of them. Fakes are in
+- **`tests/`:** MSTest projects. `tests/Shared/` is compiled into each of them. The game map (`tests/games.json`),
+  read by `tests/Shared/TestGames.cs`, tells the real-game tests where each test game is. Fakes are in
   `tests/Vnt.Cli.Tests/Fakes`. The fake AI provider (`tests/Vnt.Translation.Tests/FakeTranslationProvider.cs`) is
   compiled into the CLI tests too, with `FakeHttpHandler` and `VndbFixtures`. Tests never reach a real AI
   service or VNDB: provider tests answer with recorded responses in the shapes the APIs document.
@@ -32,10 +33,12 @@ the site in [docs/](docs/index.md). Plan and decisions: [dev-docs/PLAN.md](dev-d
     `<!-- {% endraw %} -->`, or the Pages build fails.
   - **When a command changes,** update its page in `docs/commands/`.
 - **`dev-docs/`:** internal documents, not published: the plan (`PLAN.md`), the Phase 7 plan, the user journey
-  (`JOURNEY.md`), and one `TEST-GAMEn.md` per test game. Code comments may point here, but nothing vnt prints
-  may: users have only `vnt.exe`. Messages say what to do instead.
+  (`JOURNEY.md`), the game map (`GAMES.md`), and one note per test game in `games/`, named after it
+  (`games/beyond-clouds.md`). Code comments may point here, but nothing vnt prints may: users have only `vnt.exe`.
+  Messages say what to do instead.
 - **`games/`:** a place to keep test games locally, one folder per game. Git ignores everything in it except
-  `.gitkeep`: game files are gigabytes and copyrighted, and are never committed.
+  `.gitkeep`: game files are gigabytes and copyrighted, and are never committed. Some test games live outside it;
+  the game map says where.
 
 ## Rules
 
@@ -50,7 +53,7 @@ the site in [docs/](docs/index.md). Plan and decisions: [dev-docs/PLAN.md](dev-d
 - **Commits:** commit and push only when asked. Commits go straight to `main`, as so far.
 - **Docs:**
   - **Style:** plain sentences, short bullets with bold lead-ins.
-  - **Findings:** record what a game teaches in its `dev-docs/TEST-GAMEn.md`.
+  - **Findings:** record what a game teaches in its `dev-docs/games/<game>.md`.
   - **Status:** keep the "Status" section of `dev-docs/PLAN.md` current.
 
 ## Commands
@@ -64,17 +67,19 @@ the site in [docs/](docs/index.md). Plan and decisions: [dev-docs/PLAN.md](dev-d
 ```
 
 - **Published exe:** `artifacts/publish/Vnt.Cli/release_win-x64/vnt.exe`.
-- **Manual runs:** copy the exe into a scratch folder. Its projects go to `projects/` next to it, and
-  `vnt.settings.json` remembers the active project.
-- **Real-game tests:** set the game folders first, from the repo root. The tests are skipped otherwise:
-
-  ```powershell
-  $env:VNT_TEST_GAME = "$PWD\games\vn-game1"; $env:VNT_TEST_GAME2 = "$PWD\games\vn-game2"; $env:VNT_TEST_GAME3 = "$PWD\games\vn-game3"; $env:VNT_TEST_GAME5 = "$PWD\games\vn-game5"; $env:VNT_TEST_GAME6 = "D:\VNs\Libra"
-  ```
-
-  The second game's tests read the extracted files in `vn-game2\data`, checked against `data.xp3`'s index; the fifth
-  game's read the 88 scripts extracted from `BR_T.WAR` in `vn-game5\data`. The sixth game (Shiina Rio 2.50) is an
-  installed copy outside the repo.
+- **Manual runs:** use the debug build where it is, `artifacts/bin/Vnt.Cli/debug/vnt.exe`, after `dotnet build`;
+  don't copy it into a scratch folder. Its projects go to `projects/` next to it (one per game, named after its
+  map ID), and `vnt.settings.json` remembers the active project. Pass `--project <name>` to be sure which one runs.
+- **Real-game tests:** the game map, `tests/games.json`, gives each game's folder; `dev-docs/GAMES.md` is the same
+  map for people. Nothing to set: a game whose folder isn't on the PC is skipped.
+  - **Per engine:** `tests/Vnt.Cli.Tests/Games/KiriKiriGameTests.cs` and `ShiinaRioGameTests.cs` run the whole
+    pipeline on every game of their engine in the map, translating dialogue, a name, interface text or a choice,
+    and an image.
+  - **Per game:** `tests/Vnt.KiriKiri.Tests/Games/` and `tests/Vnt.ShiinaRio.Tests/Games/`, one class per game.
+  - **Paths:** relative to the repo root, or absolute with `%VARIABLES%` instead of a user name. A game that moves
+    changes in both maps.
+  - **Encrypted games:** Nikuniku's tests read the files extracted into its `data` folder (`fromFolder`), checked
+    against `data.xp3`'s index.
 
 ## Pitfalls
 
@@ -82,8 +87,9 @@ the site in [docs/](docs/index.md). Plan and decisions: [dev-docs/PLAN.md](dev-d
   - **After in-game checks:** run `vnt uninstall`. An installed test patch changes the patch name the tests
     expect, and they fail.
   - **Close the game first:** a running game locks `patch.xp3`.
-  - **Shiina Rio games read the registered install:** the fifth game, started from `games/vn-game5`, still reads
-    the folder its registry key names (`InstPath`). In-game checks go into that folder.
+  - **Shiina Rio games read the registered install:** a Shiina Rio game reads its archives from the folder its
+    registry key names (`InstPath`), wherever it's started from. The map points at those installs (BLOODY RONDO on
+    `D:`, NUKITASHI in `Program Files`), so in-game checks go there.
 - **Line endings:** the working copy mixes CRLF and LF files.
   - **The Edit tool:** keeps each file's line endings.
   - **Scripts that rewrite files:** keep the file's line endings too (read the bytes, replace, write them back).
@@ -102,5 +108,5 @@ the site in [docs/](docs/index.md). Plan and decisions: [dev-docs/PLAN.md](dev-d
 ## Skills
 
 - **`new-game-bringup`:** testing vnt on a game it hasn't seen, or a game where vnt finds no text or the patch
-  misbehaves.
+  misbehaves. It adds the game to the map and gives it a note and a test class.
 - **`encrypted-games`:** archives that fail their checksums, `--from-folder`, the patch key, "invalid psb file".

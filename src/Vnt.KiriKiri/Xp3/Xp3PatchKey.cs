@@ -19,7 +19,7 @@ namespace Vnt.KiriKiri.Xp3;
 /// <para>
 /// This needs no knowledge of the game's keys, only one extracted original at least as large as the largest
 /// patched file. It holds for any scheme that depends only on the hash and the position, such as cxdec
-/// (dev-docs/TEST-GAME2.md).
+/// (dev-docs/games/nikuniku.md).
 /// </para>
 /// </summary>
 public sealed class Xp3PatchKey

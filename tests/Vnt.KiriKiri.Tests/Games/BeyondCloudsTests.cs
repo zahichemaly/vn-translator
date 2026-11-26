@@ -2,6 +2,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Vnt.Core;
 using Vnt.Core.Engines;
 using Vnt.Core.Models;
+using Vnt.Core.Text;
 using Vnt.KiriKiri.Psb;
 using Vnt.KiriKiri.Scn;
 using Vnt.KiriKiri.Text;
@@ -11,23 +12,14 @@ using Vnt.Testing;
 namespace Vnt.KiriKiri.Tests;
 
 /// <summary>
-/// Checks against the real test game (dev-docs/TEST-GAME1.md). They run only when VNT_TEST_GAME points to its folder;
-/// nothing in the game folder is changed.
+/// Checks against Beyond Clouds (dev-docs/games/beyond-clouds.md), the first KiriKiri test game. Its folder comes from
+/// the game map (tests/games.json); the tests are skipped when it isn't on this PC. Nothing in the game folder is
+/// changed.
 /// </summary>
 [TestClass]
-public sealed class RealGameTests
+public sealed class BeyondCloudsTests
 {
-    private static string GameOrSkip()
-    {
-        string? game = Environment.GetEnvironmentVariable("VNT_TEST_GAME");
-        if (string.IsNullOrEmpty(game))
-        {
-            Assert.Inconclusive("Set VNT_TEST_GAME to the test game's folder to run this test.");
-            return "";
-        }
-
-        return game;
-    }
+    private static string GameOrSkip() => TestGames.FolderOrSkip("beyond-clouds");
 
     private static bool IsDecoy(Xp3Entry entry) => entry.Path.StartsWith("$$$", StringComparison.Ordinal);
 
@@ -124,9 +116,16 @@ public sealed class RealGameTests
     public async Task Inspect_DescribesTheGame()
     {
         string game = GameOrSkip();
+        var engine = new KiriKiriEngine();
 
-        InspectionReport report = await new KiriKiriEngine().InspectAsync(game, null, CancellationToken.None);
+        InspectionReport report = await engine.InspectAsync(game, null, CancellationToken.None);
         string findings = string.Join("\n", report.Findings);
+        IReadOnlyList<string> archives = engine.FindArchives(game, null);
+
+        Assert.AreEqual(1.0, engine.Detect(game));
+        Assert.AreEqual("data.xp3", Path.GetFileName(archives[0]));
+        Assert.AreEqual("patch.xp3", Path.GetFileName(archives[^1]));
+        Assert.AreEqual("patch2.xp3", engine.ChoosePatchFileName(game));
 
         StringAssert.Contains(findings, "The archives aren't encrypted");
         StringAssert.Contains(findings, "111 compiled .scn scenarios");
@@ -250,5 +249,36 @@ public sealed class RealGameTests
             await rebuiltReader.ExtractAsync(rebuiltReader.Xp3Entries.Single(e => e.Path == path), buffer, CancellationToken.None);
             CollectionAssert.AreEqual(original, buffer.ToArray(), path);
         }
+    }
+
+    [TestMethod]
+    public async Task WrapDefaults_AreItsMessageWindowAndFont()
+    {
+        string game = GameOrSkip();
+        using var temp = new TempDirectory();
+        var engine = new KiriKiriEngine();
+
+        WrapSettings? wrap = await engine.SuggestWrapAsync(game, temp.Root, null, CancellationToken.None);
+
+        Assert.IsNotNull(wrap);
+        Assert.AreEqual(WrapMode.Proportional, wrap.Mode);
+        Assert.AreEqual(764, wrap.Width, "Config.tjs: 828 px window − 2 × 8 px margins − 2 characters kept free at the right.");
+        Assert.AreEqual(24, wrap.FontSize);
+        Assert.AreEqual(-2, wrap.Pitch);
+        Assert.AreEqual(3, wrap.MaxLines);
+        Assert.AreEqual("fonts/font8_24.tft", wrap.Font, "custom.tjs: MessageDefaultFontFace = \"アニト\", mapped to font8.");
+        Assert.AreEqual(100, wrap.MinScale, "Pre-rendered fonts come in fixed sizes, so lines don't shrink.");
+
+        ITextMeasurer measurer = wrap.CreateMeasurer(temp.Root, engine.LoadFont);
+        Assert.AreEqual(17, measurer.Width('0'), "19 px advance − 2 px pitch.");
+        Assert.AreEqual(measurer.Width('0'), measurer.Width('9'), "Digits share one width, which the wrap-test ruler relies on.");
+
+        // What the game showed in the wrap test: 36 ruler digits per row, and the English row
+        // "This line … with the" fitting while one more space didn't. Both must hold for the measured window.
+        double digits36 = WordWrapper.Measure(new string('0', 36), measurer);
+        double digits37 = WordWrapper.Measure(new string('0', 37), measurer);
+        double row = WordWrapper.Measure("This line shows how vnt wraps English text with the", measurer);
+        double rowAndSpace = WordWrapper.Measure("This line shows how vnt wraps English text with the ", measurer);
+        Assert.IsTrue(Math.Max(digits36, row) < Math.Min(digits37, rowAndSpace), $"{digits36}-{digits37} vs {row}-{rowAndSpace}");
     }
 }

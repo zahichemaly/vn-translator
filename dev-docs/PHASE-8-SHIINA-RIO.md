@@ -2,13 +2,13 @@
 
 **Status:** done: part 1 (8.0–8.4, 2026-11-24), 8.6, native decryption (2026-11-24), and part 2, 8.5, the choices
 (2026-11-26). Every item of [Done when](#done-when) is met, and the last in-game confirmations (round 7) are in;
-only the [Later](#later) list remains. The findings this plan rests on are in [TEST-GAME5.md](TEST-GAME5.md).
+only the [Later](#later) list remains. The findings this plan rests on are in [bloody-rondo.md](games/bloody-rondo.md).
 - **8.5:** the 32 options of `SRC_MAIN.SCN` are lines to translate; a translated menu is appended to the script
   and its one reference repointed, so no address moves. vnt's own patch showed the options in the game, and the
   game carried on after a choice.
 - **8.6:** `vnt unpack` reads the test game's encrypted scripts itself, with keys it finds in `BR.EXE`; GARbro is
   only the fallback now.
-- **A second game (v2.50, [TEST-GAME6.md](TEST-GAME6.md)):** unpacks and patches end to end, checked in the game.
+- **A second game (v2.50, [libra.md](games/libra.md)):** unpacks and patches end to end, checked in the game.
   - **The 2.50 steps:** they come from a built-in list of known games.
   - **Patches that replace several archives:** built for it, and needed by 8.5 too.
   - **Its layout:** 52 columns × 4 rows, from the 1280-wide window.
@@ -69,7 +69,7 @@ Menus (images) and native decryption come after this phase (see [Milestones](#mi
 
 ## What the test game showed
 
-Details are in [TEST-GAME5.md](TEST-GAME5.md). In short:
+Details are in [bloody-rondo.md](games/bloody-rondo.md). In short:
 
 - **Archives:** WARC 1.7. **Every index can be read with the engine's built-in key string,** which depends on the
   WARC version but not on the game, so listing archives needs no per-game keys.
@@ -116,7 +116,7 @@ Read only. No code from these projects goes into vnt.
 
 A probe script (kept with the bring-up skill's probes) builds test copies of `BR_T.WAR`. Each check is one
 install, one look in the game and one restore. The user runs the game; the results go into
-[TEST-GAME5.md](TEST-GAME5.md) and this plan is updated.
+[bloody-rondo.md](games/bloody-rondo.md) and this plan is updated.
 
 **Progress** (2026-11-24):
 - **Restored:** the user put the original `BR_T.WAR` back.
@@ -132,7 +132,7 @@ install, one look in the game and one restore. The user runs the game; the resul
 - **S1 passed (raw):** with check A copied into the registered install on `D:`, the game showed the check
   messages. **The game reads a script stored without encryption,** so vnt's patches need no per-game keys.
   Check B (zlib) is still to run.
-- **Round 1 of S2–S5** (details in TEST-GAME5.md):
+- **Round 1 of S2–S5** (details in games/bloody-rondo.md):
   - **Rows:** 48 columns; the engine splits words itself, and `_r` breaks a row.
   - **Two lines in a row** show as one message.
   - **Spaces** are kept inside a message.
@@ -214,7 +214,7 @@ YH1 waits: the test game's only YH1 entry (`MOVTBL.BIN`) is encrypted, so nothin
   can't read yet, so they're listed by name. That doesn't matter for this game: only `BR_T.WAR` holds scripts.
 - **The folder the game really reads:**
   - **The setting:** `RIO.INI`'s `Reg=` names a registry key (under `HKEY_CURRENT_USER\Software`) whose
-    `InstPath` the game uses instead of its own folder (TEST-GAME5.md).
+    `InstPath` the game uses instead of its own folder (games/bloody-rondo.md).
   - **At `inspect`** (8.1): vnt reads that key (`Microsoft.Win32.Registry`, part of .NET on Windows). When
     `InstPath` names another folder, it says so and how to switch: `vnt config game "<InstPath>"`.
   - **At `init` and `install`** (8.3, built): `init` warns the same way; `install` refuses to install where the
@@ -409,8 +409,10 @@ next to it, renamed. There's no backup folder. For each patch file, `BR_T.WAR` f
   - **Pipeline:** the core changes run on the fake engine, which gains a "replaces an archive" mode: install over
     a game file (it becomes `.BAK`), install again (the `.BAK` is kept), unpack while installed (reads the
     `.BAK`), uninstall (the `.BAK` is renamed back).
-- **Real-game tests** with `VNT_TEST_GAME5`, skipped without it. They need the original `BR_T.WAR` in the folder
-  and GARbro's output of `BR_T.WAR` in `vn-game5\data`, like the second game.
+- **Real-game tests** on BLOODY RONDO, whose folder comes from the game map ([GAMES.md](GAMES.md)); skipped when
+  it isn't on the PC. They need the original `BR_T.WAR` in the folder. (At first they read GARbro's output of
+  `BR_T.WAR` from `vn-game5\data`; since vnt finds the keys, they check its own decryption against the probe's
+  digest.)
   - **Indexes:** every archive's index reads: `BR_T.WAR` has 103 rows for 92 files; `BR_V1.WAR` has 6,617 rows.
   - **Rebuild:** rebuilding `BR_T.WAR` with no changes gives identical entries and an index that decrypts to the
     same rows.
@@ -428,7 +430,7 @@ next to it, renamed. There's no backup folder. For each patch file, `BR_T.WAR` f
   - **`word-wrap.md`:** monospaced games.
   - **`troubleshooting.md`.**
 - **`README.md`:** the supported engines.
-- **`dev-docs/`:** `PLAN.md` (status, phases, layout), `TEST-GAME5.md`, and this plan's status.
+- **`dev-docs/`:** `PLAN.md` (status, phases, layout), `games/bloody-rondo.md`, and this plan's status.
 - **Skills:** `new-game-bringup` gets a Shiina Rio branch, with `warc_index.py` and `rio_txt_survey.py` as its
   probes.
 
@@ -437,7 +439,7 @@ next to it, renamed. There's no backup folder. For each patch file, `BR_T.WAR` f
 | # | Milestone | Done when |
 |---|---|---|
 | | **Part 1: the story** | |
-| 8.0 | **Checks in the game** with probe-built archives (S1–S6) | The answers are in TEST-GAME5.md and this plan is updated |
+| 8.0 | **Checks in the game** with probe-built archives (S1–S6) | The answers are in games/bloody-rondo.md and this plan is updated |
 | 8.1 | **Reading** *(done 2026-11-24)*: `Vnt.ShiinaRio` with detection, `RIO.INI`, the registry, the WARC reader (index cipher, YPK) and `inspect` | `vnt init` and `vnt inspect` describe the test game; every index reads in the real-game tests |
 | 8.2 | **Scripts** *(done 2026-11-24)*: the `.TXT` format, and `--from-folder` checks against the index | 32,709 messages in 88 scripts from the extracted files; every script round-trips |
 | 8.3 | **Writing** *(done 2026-11-24)*: the WARC writer and archive-replacing patches in the core | A rebuilt `BR_T.WAR` keeps untouched entries identical; install, unpack-while-installed and uninstall work on the fake engine |
@@ -460,7 +462,7 @@ next to it, renamed. There's no backup folder. For each patch file, `BR_T.WAR` f
   core change.
 - **Checks in the game first,** as in 8.0: one changed choice, longer than the original, stored unencrypted.
 - **Also in reach:** the `《選択肢》` label and other short strings in `START.SCN`, if the game shows them.
-- **Result (done 2026-11-26; TEST-GAME5.md, "Choices"):**
+- **Result (done 2026-11-26; games/bloody-rondo.md, "Choices"):**
   - **Addresses are absolute,** as feared: 91 address operands in `SRC_MAIN.SCN` alone, so a longer string in
     place would move everything after it.
   - **But menus are data, jumped over:** `58 02 84 [end]` (goto), then the block (a count and the options), then
@@ -484,7 +486,7 @@ next to it, renamed. There's no backup folder. For each patch file, `BR_T.WAR` f
   and the game's five helper numbers.
 - **The problem:** `BR.EXE` decrypts its own code and data when it starts (the `.riox` section), so they can't
   be read from the file on disk as they are.
-- **Research done (2026-11-24, TEST-GAME5.md "The keys inside BR.EXE"):**
+- **Research done (2026-11-24, games/bloody-rondo.md "The keys inside BR.EXE"):**
   - **In memory:** a read of the running game found all three together in `.data`.
   - **On disk:** the loader only XORs `.text` and `.data` with a 256-byte repeating key, and `.data`'s zeros give
     the key away. Everything comes from `BR.EXE` on disk: no running game, no GARbro, no reference files.
@@ -524,7 +526,7 @@ next to it, renamed. There's no backup folder. For each patch file, `BR_T.WAR` f
   - **Tests:** the real-game test checks the keys found (a 33,438-byte image, the helper numbers) and every
     script. Unit tests build a made-up executable and archive, and check the cipher and `Spread` against answers
     from the independent Python probe.
-- **A second game (v2.50, 2026-11-24, [TEST-GAME6.md](TEST-GAME6.md)):** all 132 scripts unpack, and its patches
+- **A second game (v2.50, 2026-11-24, [libra.md](games/libra.md)):** all 132 scripts unpack, and its patches
   work in the game.
   - **Base keys:** found in its exe after small fixes. `RIO.INI` is in English there, and the picture runs 13 KB
     further than in BR.EXE, through an extra block.
@@ -546,7 +548,8 @@ next to it, renamed. There's no backup folder. For each patch file, `BR_T.WAR` f
 ### Later
 
 - WARC 1.0–1.6, and the YLZ and YH1 compressions
-- the 11 extra-step variants of v2.49+ games that are custom code (vnt has 5 of the 16, and the decode tables)
+- the 10 extra-step variants of v2.49+ games that are custom code (vnt has 6 of the 16, and the decode tables;
+  `UshimitsuCrypt` came with NUKITASHI, [nukitashi.md](games/nukitashi.md))
 - the `《選択肢》` label and other strings in `START.SCN`
 - text inside `.S25` images (title and menus)
 - the "archive changed since unpack" warning ([Risks](#risks), 7)

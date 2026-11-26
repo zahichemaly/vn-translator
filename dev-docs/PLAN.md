@@ -26,7 +26,7 @@ other engines can be added later without changing the core.
   - Patched files go into the patch by file name only, because KiriKiri reads patch archives flat.
   - `vnt unpack` on the test game now reads its archives. It finds no text yet because the `.scn` and `.ks`
     formats come in phases 5 and 3.
-  - Findings are recorded in [TEST-GAME1.md](TEST-GAME1.md).
+  - Findings are recorded in [beyond-clouds.md](games/beyond-clouds.md).
 - **Phase 5 (`.scn` scenarios): done** (2026-11-22, version 0.4.0).
   - Our own PSB reader and writer round-trip all 111 of the test game's `.scn` files.
   - `vnt unpack` finds 50,373 lines (50,286 dialogue lines and 87 choices) in 108 scenarios.
@@ -40,7 +40,7 @@ other engines can be added later without changing the core.
     with the pre-rendered font `font8_24.tft`, and its window fits 612 px. Wrapped English lines showed up
     in the game exactly as vnt laid them out.
 - **Second test game: checked** (2026-11-23). Another KiriKiri game, with encrypted archives; findings in
-  [TEST-GAME2.md](TEST-GAME2.md).
+  [nikuniku.md](games/nikuniku.md).
   - **Encryption:** per-game XOR (cxdec style) in the `.tpm` plugin. `inspect` reports it, and the files
     come from another tool through `unpack --from-folder`. The archive index stays readable, so extracted
     files can be checked against it.
@@ -68,7 +68,7 @@ other engines can be added later without changing the core.
     - **The fix:** `repack` now draws such lines smaller with the game's size code (`minScale`, 80% for this
       game). Confirmed in the game: a line drawn at 90% fit in the window's 3 rows.
 - **Phase 3 (`.ks` scripts): story text done** (2026-11-23), found through a third test game whose story is in
-  `.ks` scripts ([TEST-GAME3.md](TEST-GAME3.md)). Before, `vnt unpack` found nothing in it, without saying why.
+  `.ks` scripts ([meiki.md](games/meiki.md)). Before, `vnt unpack` found nothing in it, without saying why.
   - **Reading and writing `.ks`:** messages, speakers, inline tags and ruby, written back by position. All 135 of
     the game's scripts round-trip unchanged.
   - **Size:** 24,538 lines in 97 scripts.
@@ -95,7 +95,7 @@ other engines can be added later without changing the core.
   - **Next:** a live `--check` with each provider, then the real-game trial (7.6): the first scenario translated
     and read in the game.
 - **Phase 8 (Shiina Rio engine): done** (2026-11-26), planned in [PHASE-8-SHIINA-RIO.md](PHASE-8-SHIINA-RIO.md), from
-  probes of a fifth test game ([TEST-GAME5.md](TEST-GAME5.md)).
+  probes of a fifth test game ([bloody-rondo.md](games/bloody-rondo.md)).
   - **Archives:** WARC. Every index reads with the engine's built-in key; entry contents need per-game keys,
     which vnt finds in the game's executable (8.6). GARbro through `--from-folder` is the fallback.
   - **Part 1, the story:** Shift-JIS `.TXT` scripts, 32,709 messages in 88 files.
@@ -133,7 +133,7 @@ other engines can be added later without changing the core.
       their exact bounds.
     - **`unpack`** reads all 88 scripts without GARbro, identical to its copies; `inspect` says where the keys
       were found.
-    - **A second game (v2.50, [TEST-GAME6.md](TEST-GAME6.md)):** unpacks and patches end to end, checked in the
+    - **A second game (v2.50, [libra.md](games/libra.md)):** unpacks and patches end to end, checked in the
       game.
       - **Its keys:** from its exe.
       - **Its 2.50 steps and decode table:** from a list of known games built into vnt, imported from GARbro's
@@ -163,6 +163,19 @@ other engines can be added later without changing the core.
   - **Confirmed in the game** (2026-11-24): a patch installed by the debug build showed the first game's menu bar
     in English and the English "quit the game?" picture.
   - **Still open:** `.csv` tables (music and scene titles), strings built at run time, `.tlg` pictures.
+- **Test games per engine (done 2026-11-26):** the real-game tests read a game map instead of environment variables,
+  and run once per game of each engine.
+  - **The map:** `tests/games.json`, and [GAMES.md](GAMES.md) for people. Each game has its notes in `games/`,
+    named after it (`games/beyond-clouds.md`, …), in place of the numbered `TEST-GAMEn.md`.
+  - **Per engine:** `KiriKiriGameTests` and `ShiinaRioGameTests` run the whole pipeline on every game of the map:
+    a dialogue line and its speaker, an interface line or a choice, and an interface image end up in the patch,
+    read back as the game reads it.
+  - **Seven games pass:** four KiriKiri (Beyond Clouds, Nikuniku, Meiki, Tsukikage) and three Shiina Rio (BLOODY
+    RONDO, Libra, NUKITASHI). BLOODY RONDO's tests read its registered install, checked against the probe's digest.
+  - **Tsukikage ([tsukikage.md](games/tsukikage.md)):** KiriKiri Z, read without changes; most of its `.tjs` are
+    compiled, so only 11 interface lines are offered.
+  - **NUKITASHI ([nukitashi.md](games/nukitashi.md)):** needed `UshimitsuCrypt` (from GARbro) and a fix to the key
+    search, which took a wrong picture length when the small entries allowed two. Not checked in the game yet.
 
 ## Decisions
 
@@ -284,7 +297,7 @@ vn-translator/
   Directory.Build.props          shared settings (net10.0, nullable, warnings as errors, output to artifacts/)
   docs/                          the user documentation, published with GitHub Pages
   dev-docs/                      PLAN.md, JOURNEY.md, PHASE-7-AI-TRANSLATION.md, PHASE-8-SHIINA-RIO.md,
-                                 UI-TEXT-AND-IMAGES.md, TEST-GAMEn.md
+                                 UI-TEXT-AND-IMAGES.md, GAMES.md (the game map), games/<game>.md
   src/
     Vnt.Core/                    knows nothing about KiriKiri
       Models/                    TextUnit, TextKind, TranslationStatus
@@ -448,7 +461,7 @@ VN Translator/               wherever you unzip vnt.exe
   or the `version.dll` dump mode (`extract-unencrypted.txt`).
 - **Seen in the second test game:** the index is readable (names, sizes, and the Adler-32 of the decrypted
   files), and only the contents are encrypted, after decompression. Extracted files can therefore be checked
-  against the index ([TEST-GAME2.md](TEST-GAME2.md)).
+  against the index ([nikuniku.md](games/nikuniku.md)).
 - **Encrypting the patch** (games that decrypt every archive, ours included):
   - **What it relies on:** KiriKiri 2 gives a game's decryption code only a file's hash (its Adler-32 field)
     and the position in the file. So the key stream for one hash is the encrypted bytes XOR the plain bytes of
@@ -674,7 +687,7 @@ Phase 5 swaps with phase 3 if `inspect` shows the game only uses `.scn` files.
    needs it:
    - **First game:** loads our unencrypted patch directly (phase 2).
    - **Second game:** encrypted, it loads the patch vnt encrypts with an extracted original's key stream
-     ([TEST-GAME2.md](TEST-GAME2.md)).
+     ([nikuniku.md](games/nikuniku.md)).
 4. **Files a patch can't replace.** In KiriKiri, files at the root of data.xp3 are found before any patch.
    `unpack` and `inspect` handle this. `repack` doesn't yet refuse translations of such files; that check comes
    with the `.ks` format (phase 3), since the test game's two root files hold no dialogue.

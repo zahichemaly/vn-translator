@@ -9,13 +9,14 @@ using Vnt.Testing;
 namespace Vnt.ShiinaRio.Tests;
 
 /// <summary>
-/// Checks against the sixth test game (dev-docs/TEST-GAME6.md), a Shiina Rio 2.50 game. They run only when
-/// VNT_TEST_GAME6 points to its folder; nothing in the game folder is changed. The expected scripts come from the
-/// research probes, which decrypted them on their own (libra_full_decrypt.py and the decode-table step); the keys
-/// from a probe that found the picture's length from the entries alone.
+/// Checks against Libra of the Vampire Princess (dev-docs/games/libra.md), a Shiina Rio 2.50 game. Its folder comes
+/// from the game map (tests/games.json); the tests are skipped when it isn't on this PC. Nothing in the game folder is
+/// changed. The expected scripts come from the research probes, which decrypted them on their own
+/// (libra_full_decrypt.py and the decode-table step); the keys from a probe that found the picture's length from the
+/// entries alone.
 /// </summary>
 [TestClass]
-public sealed class SixthGameTests
+public sealed class LibraTests
 {
     /// <summary>
     /// SHA-256 over all 132 scripts as the probes decrypted them: for each, by upper-case name, the name then the
@@ -23,17 +24,7 @@ public sealed class SixthGameTests
     /// </summary>
     private const string ProbeDigest = "e0136dde9591976e87ad50489cac3d83adb6c20e46304141f247cd292416c41e";
 
-    private static string GameOrSkip()
-    {
-        string? game = Environment.GetEnvironmentVariable("VNT_TEST_GAME6");
-        if (string.IsNullOrEmpty(game))
-        {
-            Assert.Inconclusive("Set VNT_TEST_GAME6 to the sixth test game's folder to run this test.");
-            return "";
-        }
-
-        return game;
-    }
+    private static string GameOrSkip() => TestGames.FolderOrSkip("libra");
 
     [TestMethod]
     public async Task KeysFromTheExe_AndTheKnownGamesSteps_DecryptEveryScript()
@@ -78,7 +69,7 @@ public sealed class SixthGameTests
 
     /// <summary>
     /// A patch for both script archives, as repack builds it: one script changed in each, the 2.50 steps applied in
-    /// reverse (the game read such a patch, dev-docs/TEST-GAME6.md). Read back through the game's steps, the changed
+    /// reverse (the game read such a patch, dev-docs/games/libra.md). Read back through the game's steps, the changed
     /// scripts come out as written and an untouched encrypted one as the game ships it.
     /// </summary>
     [TestMethod]

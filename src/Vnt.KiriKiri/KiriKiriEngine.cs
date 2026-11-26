@@ -30,7 +30,7 @@ public sealed class KiriKiriEngine : IEngine
     /// Folders and archives that hold story art, sound and video rather than the interface: backgrounds, sprites,
     /// faces, event CGs, effects, transition masks and thumbnails. The first test game keeps its 1,042 event CGs at
     /// the root of <c>evimage.xp3</c>; the third keeps faces in <c>kao/</c>, CGs in <c>eff/</c> and gallery
-    /// thumbnails in <c>cg-sam/</c> (dev-docs/TEST-GAME1.md, TEST-GAME3.md). See also <see cref="IsArtFolder"/>.
+    /// thumbnails in <c>cg-sam/</c> (dev-docs/games/beyond-clouds.md, dev-docs/games/meiki.md). See also <see cref="IsArtFolder"/>.
     /// </summary>
     private static readonly HashSet<string> ArtFolders = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -81,14 +81,14 @@ public sealed class KiriKiriEngine : IEngine
 
     /// <summary>
     /// KiriKiri finds most files by name through its search paths, so a patch replaces a file by its name
-    /// alone. The test game's official patch relies on this (see dev-docs/TEST-GAME1.md); confirmed in phase 2.
+    /// alone. The test game's official patch relies on this (see dev-docs/games/beyond-clouds.md); confirmed in phase 2.
     /// </summary>
     public string GetOverrideKey(string entryPath) => Path.GetFileName(entryPath).ToLowerInvariant();
 
     /// <summary>
     /// Files at the root of data.xp3 sit in the folder the game starts from, so it finds them before searching
     /// patch archives and no patch can replace them. The test game showed this: a patched AppConfig.tjs was
-    /// ignored while a patched system/Utils.tjs worked (dev-docs/TEST-GAME1.md).
+    /// ignored while a patched system/Utils.tjs worked (dev-docs/games/beyond-clouds.md).
     /// </summary>
     public bool IsReplaceable(string archivePath, string entryPath) =>
         !(IsMainArchive(archivePath) && !entryPath.Contains('/', StringComparison.Ordinal));

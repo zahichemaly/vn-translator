@@ -6,6 +6,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Vnt.ShiinaRio.Tests" />
+    <!-- The real-game pipeline tests read a built patch back through the game's keys and extra steps. -->
+    <InternalsVisibleTo Include="Vnt.Cli.Tests" />
   </ItemGroup>
 
   <ItemGroup>

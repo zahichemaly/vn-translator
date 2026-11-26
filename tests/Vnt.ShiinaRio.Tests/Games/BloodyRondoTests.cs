@@ -1,48 +1,50 @@
+using System.Security.Cryptography;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Vnt.Core;
 using Vnt.Core.Engines;
 using Vnt.ShiinaRio.Warc;
+using Vnt.Testing;
 
 namespace Vnt.ShiinaRio.Tests;
 
 /// <summary>
-/// Checks against the fifth test game (dev-docs/TEST-GAME5.md), a Shiina Rio game. They run only when VNT_TEST_GAME5
-/// points to its folder; nothing in the game folder is changed. The counts come from the independent Python probe
-/// (.claude/skills/new-game-bringup/scripts/warc_index.py).
+/// Checks against BLOODY RONDO (dev-docs/games/bloody-rondo.md), the first Shiina Rio test game, in its registered
+/// install. Its folder comes from the game map (tests/games.json); the tests are skipped when it isn't on this PC.
+/// Nothing in the game folder is changed. The counts come from the independent Python probes
+/// (.claude/skills/new-game-bringup/scripts/warc_index.py and rio_txt_survey.py).
 /// </summary>
 [TestClass]
-public sealed class FifthGameTests
+public sealed class BloodyRondoTests
 {
-    private static string GameOrSkip()
-    {
-        string? game = Environment.GetEnvironmentVariable("VNT_TEST_GAME5");
-        if (string.IsNullOrEmpty(game))
-        {
-            Assert.Inconclusive("Set VNT_TEST_GAME5 to the fifth test game's folder to run this test.");
-            return "";
-        }
+    /// <summary>
+    /// SHA-256 over the 88 scripts of BR_T.WAR as the research probe decrypted them on its own: for each, by
+    /// upper-case name, the name then the contents.
+    /// </summary>
+    private const string ProbeDigest = "0fd03f16be208f9ac889a96c0c7443d5f28449a654dfac8c7a01dfb820cce722";
 
-        return game;
-    }
+    private static string GameOrSkip() => TestGames.FolderOrSkip("bloody-rondo");
 
     private static readonly GameProfile Profile = new(new System.Text.Json.Nodes.JsonObject());
 
-    /// <summary>The story scripts extracted from BR_T.WAR (88 .TXT files) in the game's data folder.</summary>
-    private static Dictionary<string, byte[]> ScriptsOrSkip(string game)
+    /// <summary>The story scripts of BR_T.WAR (88 .TXT files), by name, decrypted with the keys from BR.EXE.</summary>
+    private static async Task<SortedDictionary<string, byte[]>> ReadScriptsAsync(string game)
     {
-        string data = Path.Combine(game, "data");
-        if (!Directory.Exists(data))
+        var scripts = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
+        using var reader = (WarcReader)new ShiinaRioEngine().Archive!.Open(Vnt.Core.Pipeline.Installer.FindOriginal(game, "BR_T.WAR"));
+        foreach (WarcEntry entry in reader.WarcEntries.Where(e => ShiinaRioEngine.IsStoryScript(e.Path)))
         {
-            Assert.Inconclusive($"Extract BR_T.WAR's scripts (with GARbro) into {data} to run this test.");
+            using var output = new MemoryStream();
+            await reader.ExtractAsync(entry, output, CancellationToken.None);
+            scripts[entry.Path.ToUpperInvariant()] = output.ToArray();
         }
 
-        return Directory.EnumerateFiles(data, "*.TXT").ToDictionary(p => Path.GetFileName(p), File.ReadAllBytes);
+        return scripts;
     }
 
     [TestMethod]
-    public void Scripts_GiveTheProbesCounts()
+    public async Task Scripts_GiveTheProbesCounts()
     {
-        Dictionary<string, byte[]> scripts = ScriptsOrSkip(GameOrSkip());
+        SortedDictionary<string, byte[]> scripts = await ReadScriptsAsync(GameOrSkip());
         var format = new Txt.RioTxtScriptFormat();
 
         List<IReadOnlyList<Vnt.Core.Models.TextUnit>> units = scripts.Select(s => format.Extract(s.Key, s.Value, Profile)).ToList();
@@ -56,9 +58,9 @@ public sealed class FifthGameTests
     }
 
     [TestMethod]
-    public void EveryScript_RoundTrips_AndTakesATranslationForEveryMessage()
+    public async Task EveryScript_RoundTrips_AndTakesATranslationForEveryMessage()
     {
-        Dictionary<string, byte[]> scripts = ScriptsOrSkip(GameOrSkip());
+        SortedDictionary<string, byte[]> scripts = await ReadScriptsAsync(GameOrSkip());
         var format = new Txt.RioTxtScriptFormat();
         foreach ((string path, byte[] data) in scripts)
         {
@@ -80,7 +82,6 @@ public sealed class FifthGameTests
     public async Task KeysFromBrExe_DecryptEveryScript()
     {
         string game = GameOrSkip();
-        Dictionary<string, byte[]> scripts = ScriptsOrSkip(game);
         var engine = new ShiinaRioEngine();
         var watch = System.Diagnostics.Stopwatch.StartNew();
 
@@ -97,25 +98,34 @@ public sealed class FifthGameTests
         Assert.IsTrue(search < TimeSpan.FromSeconds(10), $"The key search took {search}.");
 
         int decrypted = 0;
-        foreach (WarcEntry entry in reader.WarcEntries.Where(e => e.Path.EndsWith(".TXT", StringComparison.OrdinalIgnoreCase)))
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        foreach (WarcEntry entry in reader.WarcEntries.Where(e => e.Path.EndsWith(".TXT", StringComparison.OrdinalIgnoreCase)).OrderBy(e => e.Path.ToUpperInvariant(), StringComparer.Ordinal))
         {
             using var output = new MemoryStream();
             await reader.ExtractAsync(entry, output, CancellationToken.None);
-            CollectionAssert.AreEqual(scripts[entry.Path], output.ToArray(), entry.Path);
+            hash.AppendData(System.Text.Encoding.ASCII.GetBytes(entry.Path.ToUpperInvariant()));
+            hash.AppendData(output.ToArray());
             decrypted += entry.Row.IsEncrypted ? 1 : 0;
         }
 
         Assert.AreEqual(80, decrypted);
+        Assert.AreEqual(ProbeDigest, Convert.ToHexStringLower(hash.GetHashAndReset()), "The 88 scripts, as the probe decrypted them.");
     }
 
+    /// <summary>The scripts written to a folder, as another tool would extract them, pass the check of the index.</summary>
     [TestMethod]
     public async Task ExtractedScripts_MatchTheIndex()
     {
         string game = GameOrSkip();
-        ScriptsOrSkip(game);
+        using var temp = new TempDirectory();
+        string extracted = temp.CreateDirectory("extracted");
+        foreach ((string name, byte[] contents) in await ReadScriptsAsync(game))
+        {
+            File.WriteAllBytes(Path.Combine(extracted, name), contents);
+        }
 
         PatchEncryptionResult? result = await new ShiinaRioEngine().LearnPatchEncryptionAsync(
-            game, null, Path.Combine(game, "data"), game, CancellationToken.None);
+            game, null, extracted, temp.CreateDirectory("project"), CancellationToken.None);
 
         Assert.IsTrue(result!.Ready, result.Message);
         StringAssert.StartsWith(result.Message, "The 88 extracted scripts match the game's archive index");
@@ -125,8 +135,8 @@ public sealed class FifthGameTests
     public async Task RebuiltScriptArchive_KeepsEveryOtherEntry_AndReadsBackTheNewScripts()
     {
         string game = GameOrSkip();
-        Dictionary<string, byte[]> scripts = ScriptsOrSkip(game);
-        using var temp = new Vnt.Testing.TempDirectory();
+        SortedDictionary<string, byte[]> scripts = await ReadScriptsAsync(game);
+        using var temp = new TempDirectory();
         string changed = temp.Combine("OP001.TXT");
         File.WriteAllBytes(changed, [.. scripts["OP001.TXT"], .. "\r\n;vnt"u8]);
         string same = temp.Combine("AR001.TXT");
@@ -217,7 +227,7 @@ public sealed class FifthGameTests
     /// <summary>
     /// The choices (8.5): 16 menus of 2 options in SRC_MAIN.SCN and none in the other system scripts, counted by the
     /// research probe (scn_choices.py). A translated menu is appended and its one reference repointed; this layout
-    /// showed in the game (dev-docs/TEST-GAME5.md).
+    /// showed in the game (dev-docs/games/bloody-rondo.md).
     /// </summary>
     [TestMethod]
     public async Task ChoiceMenus_AreInSrcMain_AndATranslatedOneIsAppended()

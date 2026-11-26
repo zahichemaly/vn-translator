@@ -1,4 +1,4 @@
-# Test game
+# Beyond Clouds
 
 The game used to develop and test `vnt`. Findings come from a read-only inspection of the game files
 on 2026-11-22; nothing in the game folder was modified.
@@ -155,7 +155,7 @@ testing (or before running `vnt unpack`), because `vnt` would otherwise read it 
 ## Interface text and pictures (found 2026-11-24)
 
 From a read-only survey of `data.xp3` and `patch.xp3`, and `vnt unpack` with the `.tjs` format
-([UI-TEXT-AND-IMAGES.md](UI-TEXT-AND-IMAGES.md)):
+([UI-TEXT-AND-IMAGES.md](../UI-TEXT-AND-IMAGES.md)):
 
 - **Most of the interface is pictures.** `uipsd/` holds 232 PNG layers cut from Photoshop files and placed by
   `uipsd/*.csv` (`type,name,kind,x,y,w,h`): the title buttons (`title@全ボタン%cref;normal.png`, all seven in one
@@ -198,8 +198,14 @@ From a read-only survey of `data.xp3` and `patch.xp3`, and `vnt unpack` with the
 
 ## How tests use it
 
-Tests that need the real game read its location from the `VNT_TEST_GAME` environment variable and are
-skipped when it isn't set. No game files are copied into the repo or into test fixtures.
+Tests read its folder from the game map ([GAMES.md](../GAMES.md), `tests/games.json`) and are skipped when it
+isn't on the PC:
+- **`BeyondCloudsTests`:** checksums, scripts, `.scn` round trips, inspect and word wrap, reading the archives
+  directly.
+- **`KiriKiriGameTests`:** the whole pipeline, as for every KiriKiri game, and the menu bar's caption and the
+  "quit the game?" picture in the patch.
+
+No game files are copied into the repo or into test fixtures.
 
 ## Not checked yet
 

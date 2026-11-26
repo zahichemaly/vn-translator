@@ -4,8 +4,8 @@ using Vnt.Core;
 namespace Vnt.ShiinaRio.Warc;
 
 /// <summary>
-/// Finds a game's own WARC keys (<see cref="WarcScheme"/>) in its executable on disk (dev-docs/TEST-GAME5.md, "The
-/// keys inside BR.EXE", and TEST-GAME6.md):
+/// Finds a game's own WARC keys (<see cref="WarcScheme"/>) in its executable on disk (dev-docs/games/bloody-rondo.md, "The
+/// keys inside BR.EXE", and dev-docs/games/libra.md):
 /// <list type="number">
 /// <item>The executable's loader may XOR its <c>.data</c> section with a key that repeats every 256 bytes. <c>.data</c>
 /// is mostly zeros, so the most common byte at each of the 256 positions is the key. An executable that isn't
@@ -34,6 +34,12 @@ internal static class ExecutableKeys
     /// </summary>
     private const int MostSamples = 256;
 
+    /// <summary>
+    /// From version 2.49, larger entries that settle a tie between picture lengths, once vnt's list of known games
+    /// says what the game's extra steps are. NUKITASHI's small entries leave two lengths (dev-docs/games/nukitashi.md).
+    /// </summary>
+    private const int TieBreakers = 32;
+
     /// <summary>The helper numbers start right after the PNG or up to this many bytes later, in steps of 4.</summary>
     private const int LongestHelperSkip = 28;
 
@@ -60,9 +66,10 @@ internal static class ExecutableKeys
         }
 
         int[] versions = version is { } known ? [known] : [2480, 2380, 2300];
+        var tieBreakers = new Lazy<List<Sample>>(() => ChooseTieBreakers(archives));
         foreach (string executable in Executables(gameDirectory))
         {
-            if (FindIn(executable, versions, samples) is { } scheme)
+            if (FindIn(executable, versions, samples, tieBreakers) is { } scheme)
             {
                 return scheme;
             }
@@ -82,16 +89,32 @@ internal static class ExecutableKeys
 
     /// <summary>
     /// The smallest encrypted zlib entries, up to <see cref="MostSamples"/>. From version 2.49 they must be shorter
-    /// than the extra steps' reach, which vnt can't undo. Among the first <see cref="SampleCount"/>, those that check
-    /// the helper numbers come first, so wrong numbers fail at once.
+    /// than the extra steps' reach, which vnt can't undo before it knows the game. Entries with the decode table after
+    /// unpacking are fine: that step doesn't change the zlib data. Among the first <see cref="SampleCount"/>, those that
+    /// check the helper numbers come first, so wrong numbers fail at once.
     /// </summary>
     private static List<Sample> ChooseSamples(IReadOnlyList<WarcReader> archives, int? version)
     {
         bool extraSteps = version >= WarcFormat.ExtraStepsVersion;
+        List<Sample> samples = ReadSamples(
+            archives, size => size > 2 && (!extraSteps || size < WarcFormat.ExtraStepLength), MostSamples);
+        return [.. samples.Take(SampleCount).OrderByDescending(s => s.ChecksHelper), .. samples.Skip(SampleCount)];
+    }
+
+    /// <summary>The smallest encrypted zlib entries the extra steps of engine 2.49 and later change.</summary>
+    private static List<Sample> ChooseTieBreakers(IReadOnlyList<WarcReader> archives) =>
+        ReadSamples(archives, size => size >= WarcFormat.ExtraStepLength, TieBreakers);
+
+    /// <summary>
+    /// Up to <paramref name="count"/> encrypted zlib entries whose stored size after the tag <paramref name="fits"/>,
+    /// smallest first, without the decode table before unpacking.
+    /// </summary>
+    private static List<Sample> ReadSamples(IReadOnlyList<WarcReader> archives, Func<long, bool> fits, int count)
+    {
         var candidates = archives
             .SelectMany(archive => archive.WarcEntries.Select(entry => (Archive: archive, entry.Row)))
-            .Where(c => c.Row.IsEncrypted && !c.Row.UsesDecodeTable && c.Row.StoredSize > WarcFormat.EntryHeaderSize + 2)
-            .Where(c => !extraSteps || c.Row.StoredSize - WarcFormat.EntryHeaderSize < WarcFormat.ExtraStepLength)
+            .Where(c => (c.Row.Flags & WarcFormat.EncryptedFlag) != 0 && (c.Row.Flags & WarcFormat.DecodeBeforeUnpacking) == 0)
+            .Where(c => fits((long)c.Row.StoredSize - WarcFormat.EntryHeaderSize))
             .OrderBy(c => c.Row.StoredSize);
 
         var samples = new List<Sample>();
@@ -110,14 +133,14 @@ internal static class ExecutableKeys
             if (WarcFormat.ReadTag(stored) == WarcFormat.TagYpk)
             {
                 samples.Add(new Sample(row, stored));
-                if (samples.Count == MostSamples)
+                if (samples.Count == count)
                 {
                     break;
                 }
             }
         }
 
-        return [.. samples.Take(SampleCount).OrderByDescending(s => s.ChecksHelper), .. samples.Skip(SampleCount)];
+        return samples;
     }
 
     private static IEnumerable<string> Executables(string gameDirectory) =>
@@ -129,7 +152,7 @@ internal static class ExecutableKeys
                 .Select(file => file.FullName)
             : [];
 
-    private static WarcScheme? FindIn(string executable, int[] versions, List<Sample> samples)
+    private static WarcScheme? FindIn(string executable, int[] versions, List<Sample> samples, Lazy<List<Sample>> tieBreakers)
     {
         if (DecryptedDataSection(executable) is not { } data)
         {
@@ -188,6 +211,26 @@ internal static class ExecutableKeys
                     }
                 }
 
+                // From 2.49, the small entries may leave a tie. Once the helper numbers name a known game whose extra
+                // steps vnt can undo, the entries those steps change settle it.
+                if (ends.Count > 1 && version >= WarcFormat.ExtraStepsVersion
+                    && KnownSchemes.Find(helper, Path.GetFileName(executable), version) is { Extra: null or { IsSupported: true } } known)
+                {
+                    foreach (Sample large in tieBreakers.Value)
+                    {
+                        if (ends.Count == 1)
+                        {
+                            break;
+                        }
+
+                        if (AllowedPictureBytes(scheme, [large], known) is [bool[] more]
+                            && ends.Where(end => Fits(data, jpegAt, end, [large], [more])).ToList() is { Count: > 0 } left)
+                        {
+                            ends = left;
+                        }
+                    }
+                }
+
                 // Ends still left decrypt every sample alike; the likeliest is kept.
                 if (ends.Count == 0)
                 {
@@ -209,7 +252,8 @@ internal static class ExecutableKeys
     /// For each sample, the picture bytes that let it decrypt (a one-byte picture makes the cipher use that byte).
     /// Null when a sample decrypts with none: then the version or the helper numbers are wrong.
     /// </summary>
-    private static List<bool[]>? AllowedPictureBytes(WarcScheme scheme, List<Sample> samples)
+    /// <param name="known">The known game whose first extra step is undone before unpacking, if any.</param>
+    private static List<bool[]>? AllowedPictureBytes(WarcScheme scheme, List<Sample> samples, KnownScheme? known = null)
     {
         WarcScheme[] oneByte = [.. Enumerable.Range(0, 256).Select(b => scheme with { Image = [(byte)b] })];
         var allowed = new List<bool[]>(samples.Count);
@@ -219,7 +263,7 @@ internal static class ExecutableKeys
             bool any = false;
             for (int b = 0; b < 256; b++)
             {
-                bytes[b] = Decrypts(oneByte[b], sample);
+                bytes[b] = Decrypts(oneByte[b], sample, known);
                 any |= bytes[b];
             }
 
@@ -249,10 +293,11 @@ internal static class ExecutableKeys
     }
 
     /// <summary>Whether the sample decrypts to a zlib stream that unpacks to its stated size, checksum included.</summary>
-    private static bool Decrypts(WarcScheme scheme, Sample sample)
+    private static bool Decrypts(WarcScheme scheme, Sample sample, KnownScheme? known = null)
     {
         byte[] copy = sample.Stored.ToArray();
         WarcKeyCipher.DecryptEntry(copy.AsSpan(WarcFormat.EntryHeaderSize), scheme);
+        known?.Extra?.BeforeUnpacking(copy.AsSpan(WarcFormat.EntryHeaderSize));
         try
         {
             Ypk.Unpack(copy, sample.Row.UnpackedSize, sample.Row.Name);

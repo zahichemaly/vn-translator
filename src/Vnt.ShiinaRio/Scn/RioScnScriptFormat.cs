@@ -11,7 +11,7 @@ namespace Vnt.ShiinaRio.Scn;
 /// The choice menus of Shiina Rio's compiled system scripts (<c>.SCN</c>, such as <c>SRC_MAIN.SCN</c>), milestone
 /// 8.5: each option is a line to translate, and translated menus are written back by appending them to the script
 /// (see <see cref="ScnMenus"/>). Scripts without menus hold no text. Checked in the fifth test game, whose menu box
-/// fits a 44-character option (dev-docs/TEST-GAME5.md).
+/// fits a 44-character option (dev-docs/games/bloody-rondo.md).
 /// </summary>
 internal sealed class RioScnScriptFormat : IScriptFormat
 {
@@ -58,7 +58,8 @@ internal sealed class RioScnScriptFormat : IScriptFormat
             for (int o = 0; o < menu.Options.Count; o++)
             {
                 string id = UnitId(path, m, o);
-                if (content.Translations.TryGetValue(id, out string? english) && english.Length > 0)
+                // A translation that keeps the Japanese leaves the menu as it is.
+                if (content.Translations.TryGetValue(id, out string? english) && english.Length > 0 && english != menu.Options[o].Text)
                 {
                     options.Add(Encode(PrepareTranslation(english), id));
                     translated = true;

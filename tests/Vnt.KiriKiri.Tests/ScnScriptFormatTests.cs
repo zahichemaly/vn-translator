@@ -32,7 +32,7 @@ public sealed class ScnScriptFormatTests
                 ("selects", List(Obj(("target", Str("*a")), ("text", Str("リンゴ飴？")))))))))));
 
     /// <summary>
-    /// A scenario in the layout the second test game uses (dev-docs/TEST-GAME2.md): line breaks are the escape \n, and
+    /// A scenario in the layout the second test game uses (dev-docs/games/nikuniku.md): line breaks are the escape \n, and
     /// some texts end with [nowait, speech_text, search_text].
     /// </summary>
     private static byte[] EscapedScenario() => PsbWriter.Write(FileWith(Obj(

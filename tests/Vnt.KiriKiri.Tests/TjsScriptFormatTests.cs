@@ -15,7 +15,7 @@ public sealed class TjsScriptFormatTests
     private readonly TjsScriptFormat _format = new();
 
     /// <summary>
-    /// A script in the style of the first test game's system scripts (dev-docs/TEST-GAME1.md): menu items, captions,
+    /// A script in the style of the first test game's system scripts (dev-docs/games/beyond-clouds.md): menu items, captions,
     /// questions, a picture-dialog table keyed by question, and the Japanese that's never shown. Line breaks are made
     /// "\n" explicitly, since Git may check this file out with "\r\n".
     /// </summary>
