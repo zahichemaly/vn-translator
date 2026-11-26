@@ -37,10 +37,12 @@ These games can't show some characters, so `validate` reports each one as an err
 | `*` `+` `@` `~` `[` `]` | The game leaves them out |
 | `é` and other letters outside Shift-JIS | The game reads only Shift-JIS |
 
-- **Line starts:** a line can't start with `;` (a comment) or `【` (a speaker name).
+- **Line starts:** a line can't start with `;`, even after spaces (the game skips it as a comment), or with `【`
+  (a speaker name).
 - **Converted for you:** curly quotes, `…` and `—` become `"`, `'`, `...` and `--`. In the game's font they would be
   drawn twice as wide as the letters around them.
-- **Speaker names** must be 31 bytes at most (31 plain letters, or 15 Japanese ones): longer ones crash the game.
+- **Speaker names** must be 18 bytes at most (18 plain letters, or 9 Japanese ones), the most the name plate
+  shows. Longer names come out garbled or not at all, and much longer ones crash the game.
 - **Choices** are one line of at most 44 characters, which fits the menu box.
 - **Long lines** aren't warnings: `repack` splits them into more messages (see
   [Word wrap](../word-wrap.md#shiina-rio-games)), and `validate` counts them.

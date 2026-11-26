@@ -44,7 +44,7 @@ Common messages and what to do about them. Errors start with `error:` and stop t
 | `line '…': its placeholders don't match the Japanese (…), so it wasn't imported.` | Put the `{placeholders}` back as in the Japanese ([Translation files](translation-files.md#writing-translations)) |
 | `… needs 4 lines even drawn at 80%, but the message window shows 3` | Shorten the line, or allow smaller text ([Word wrap](word-wrap.md#lines-too-long-for-the-window)) |
 | `the game crashes on braces`, `the game drops '*'` and the like (Shiina Rio) | Reword the line: these games can't show `{ } $ _ \ * + @ ~ [ ]` or the vertical bar ([validate](commands/validate.md#shiina-rio-games)) |
-| `the name '…': it's longer than 31 bytes, which crashes the game` (Shiina Rio) | Shorten the name in `names.json` |
+| `the name '…': it's longer than 18 bytes, the most the game's name plate shows` (Shiina Rio) | Shorten the name in `names.json` to 18 letters at most |
 | A JSON error when importing | A translation file has a typo, such as a missing comma or an unescaped `"`. The message gives the file and position |
 
 ## Building and installing

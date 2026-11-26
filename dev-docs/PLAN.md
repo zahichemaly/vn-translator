@@ -105,7 +105,8 @@ other engines can be added later without changing the core.
   - **Checks in the game (8.0, 2026-11-24):**
     - **The patch works:** a rebuilt `BR_T.WAR` with an unencrypted script loads, raw or zlib.
     - **Layout:** rows of 48 columns broken with `_r`, at most 3 rows per message.
-    - **Limits:** speaker names up to 31 bytes; no `{ } $ | _ \ * + @ ~` in translations.
+    - **Limits:** speaker names up to 18 bytes, what the name plate shows (round 7, 2026-11-26); no
+      `{ } $ | _ \ * + @ ~` in translations.
     - **Where the game looks:** it reads the install named in the registry, not its own folder.
   - **8.1, reading (done 2026-11-24):** the new `Vnt.ShiinaRio` project. `vnt init` recognizes the game, and
     `vnt inspect` reads all ten WARC indexes and reports the scripts, the encrypted files and the folder the
@@ -143,8 +144,11 @@ other engines can be added later without changing the core.
     menu is appended to the script and its one reference repointed, so no address in the bytecode moves. A patch
     built by vnt showed them in the game, and the game carried on after the choice. The sixth game's 2.50 menus
     are read too.
-  - **Left for later:** four small in-game confirmations, the rest of the 2.49+ variants, older WARC versions,
-    `START.SCN`'s strings and `.S25` images (PHASE-8-SHIINA-RIO.md, "Later").
+  - **The last in-game checks (round 7, 2026-11-26):** a message starting with spaces and `;` is skipped,
+    `【名前】,1` hides the name plate, a split line keeps it, and the plate shows at most 18 bytes (the name limit
+    was 31).
+  - **Left for later:** the rest of the 2.49+ variants, older WARC versions, `START.SCN`'s strings and `.S25`
+    images (PHASE-8-SHIINA-RIO.md, "Later").
 - **UI text and images (KiriKiri): built** (2026-11-24), planned in [UI-TEXT-AND-IMAGES.md](UI-TEXT-AND-IMAGES.md).
   This finishes phase 3's remaining UI text.
   - **Text:** the new `.tjs` format finds the strings players see (menu items, captions, tooltips, message boxes)

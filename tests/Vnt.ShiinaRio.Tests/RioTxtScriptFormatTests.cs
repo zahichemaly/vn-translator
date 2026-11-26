@@ -144,8 +144,9 @@ public sealed class RioTxtScriptFormatTests
         Assert.ThrowsExactly<VntException>(() => _format.Inject("A.TXT", data, Content("A {brace}"), Profile));
         Assert.ThrowsExactly<VntException>(() => _format.Inject("A.TXT", data, Content("Café"), Profile));
         Assert.ThrowsExactly<VntException>(() => _format.Inject("A.TXT", data, Content(";comment"), Profile));
-        Assert.ThrowsExactly<VntException>(() => _format.Inject("A.TXT", data, Content("Fine.", new string('N', 32)), Profile));
-        _format.Inject("A.TXT", data, Content("Fine.", new string('N', 31)), Profile);
+        Assert.ThrowsExactly<VntException>(() => _format.Inject("A.TXT", data, Content(" ;comment"), Profile), "The game skipped it.");
+        Assert.ThrowsExactly<VntException>(() => _format.Inject("A.TXT", data, Content("Fine.", new string('N', 19)), Profile));
+        _format.Inject("A.TXT", data, Content("Fine.", new string('N', 18)), Profile);
     }
 
     [TestMethod]
@@ -165,8 +166,10 @@ public sealed class RioTxtScriptFormatTests
     [TestMethod]
     public void CheckName_LimitsLengthAndCharacters()
     {
-        Assert.AreEqual(0, _format.CheckName("Thirty-One Byte Name, Really 31").Count);
-        Assert.AreEqual(1, _format.CheckName("A Rather Long English Speaker Name").Count);
+        Assert.AreEqual(0, _format.CheckName("Shinkurou Takamine").Count, "18 bytes, the most the name plate showed");
+        Assert.AreEqual(0, _format.CheckName("サラリーマン風の男").Count, "The game's own longest name, 18 bytes");
+        Assert.AreEqual(1, _format.CheckName("Shinkurou Takamine!").Count, "19 bytes came out garbled");
+        Assert.AreEqual(1, _format.CheckName("Shinkurou Takamine of the Night").Count, "31 bytes left the plate empty");
         Assert.AreEqual(1, _format.CheckName("Ren_2").Count);
     }
 

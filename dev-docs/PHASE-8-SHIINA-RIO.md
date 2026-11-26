@@ -1,8 +1,8 @@
 # Phase 8 — Shiina Rio engine (plan)
 
 **Status:** done: part 1 (8.0–8.4, 2026-11-24), 8.6, native decryption (2026-11-24), and part 2, 8.5, the choices
-(2026-11-26). Every item of [Done when](#done-when) is met. Four small in-game confirmations stay open (8.0
-below), and the [Later](#later) list. The findings this plan rests on are in [TEST-GAME5.md](TEST-GAME5.md).
+(2026-11-26). Every item of [Done when](#done-when) is met, and the last in-game confirmations (round 7) are in;
+only the [Later](#later) list remains. The findings this plan rests on are in [TEST-GAME5.md](TEST-GAME5.md).
 - **8.5:** the 32 options of `SRC_MAIN.SCN` are lines to translate; a translated menu is appended to the script
   and its one reference repointed, so no address moves. vnt's own patch showed the options in the game, and the
   game carried on after a choice.
@@ -12,8 +12,8 @@ below), and the [Later](#later) list. The findings this plan rests on are in [TE
   - **The 2.50 steps:** they come from a built-in list of known games.
   - **Patches that replace several archives:** built for it, and needed by 8.5 too.
   - **Its layout:** 52 columns × 4 rows, from the 1280-wide window.
-- **8.0:** six rounds of checks in the game settled the design. Four small confirmations are open (see
-  [8.0](#80-checks-in-the-game-before-code)).
+- **8.0:** six rounds of checks in the game settled the design, and a seventh (2026-11-26) the last four
+  questions. It cut the name limit from 31 bytes to 18 (see [8.0](#80-checks-in-the-game-before-code)).
 - **8.1:** `vnt init` recognizes the test game, and `vnt inspect` reads all ten archive indexes. It reports the
   scripts, the encrypted files and the registry's install folder. The cipher matches the Python probe's
   answers, and 28 tests pass, the real-game ones included.
@@ -146,7 +146,7 @@ install, one look in the game and one restore. The user runs the game; the resul
   - **Not reached** because of the crash: the symbols, the names and the line-start checks.
 - **Round 3:** `* + = @ ~ -` show fine; **`{x}` crashed the game.**
 - **Round 4:**
-  - **Names:** 24- and 31-byte names work.
+  - **Names:** 24- and 31-byte names don't crash (round 7: they don't show either).
   - **Rows:** the engine breaks any row after 57 columns, which explains round 2's crash (five rows).
   - **Symbols:** `$`, `|` and `_` look wrong.
   - **Line starts:** E2 (a space, then `$`) lost its text.
@@ -155,12 +155,13 @@ install, one look in the game and one restore. The user runs the game; the resul
   - **Tried with `patch_install.py`:** a first install, an install over it that kept the `.BAK`, and an
     uninstall that restored the original exactly.
   - **In the game:** both the first and the updated patch showed, with the `.BAK` beside them.
-- **Open:**
-  - **E1:** whether a line starting with a space and then `;` showed. Until then, such a line is an error.
-  - **Split dialogue:** a split line comes as two clicks (8.4's trial, narration); whether the name plate stays
-    when the speaker line is repeated is unconfirmed.
-  - **`,1`:** what it does.
-  - **Long names:** whether a 31-byte name fits the name plate.
+- **Round 7** (2026-11-26), the four checks left open:
+  - **E1:** a message starting with a space and then `;` is skipped as a comment, so `validate` keeps it an
+    error.
+  - **Split dialogue:** with the speaker line repeated, the second part keeps the name plate.
+  - **`,1`:** hides the name plate; the voice and the text are unchanged.
+  - **Long names:** the name plate shows at most 18 bytes. 19 and 20 came out garbled and longer names not at
+    all, so the limit went from 31 bytes to 18.
 
 | # | Check | Built how | Decides |
 |---|---|---|---|
@@ -285,10 +286,10 @@ Built in 8.2 (`Txt/RioTxtParser.cs`, `Txt/RioTxtScriptFormat.cs`).
   - **Other `_x` codes** (none in this game) stay as they are.
   - **Literal braces** are doubled, as elsewhere.
 - **Speakers:** `names.json` translates the name inside `【】`; anything after the bracket is kept.
-  - **Length limit: 31 bytes.** 31-byte names worked and a 34-byte one crashed the game (rounds 1 and 4). The
-    game's own names are at most 18 bytes. `repack` refuses longer English names, and names with characters
-    the game can't show (`RioTxtScriptFormat.CheckName`). `validate` doesn't check `names.json` yet; that needs a
-    core hook for names and comes with 8.4.
+  - **Length limit: 18 bytes,** the most the name plate shows (round 7); the game's own names are at most 18
+    bytes too. 31-byte names don't crash but leave the plate empty, and a 34-byte one crashed the game (rounds
+    1 and 4). `validate` and `repack` refuse longer English names, and names with characters the game can't
+    show (`RioTxtScriptFormat.CheckName`).
 - **Writing:**
   - **Untranslated scripts** stay byte for byte.
   - **Patched scripts** are written in Shift-JIS with CRLF, by position: only the message and speaker lines
@@ -309,8 +310,8 @@ Built in 8.2 (`Txt/RioTxtParser.cs`, `Txt/RioTxtScriptFormat.cs`).
     - **`\`:** drawn as `¥`.
     - **`*`, `+`, `@` and `~`:** silently dropped (round 5), and no way of writing them worked (round 6).
   - **Fine:** `, . / ! ? : ; ' " ( ) [ ] # % & = - ^ < >` and the backquote.
-  - **Line starts:** a message line can't start with `;` or `【`. If E1 showed, `Inject` writes such a line
-    with a space in front, which the game doesn't draw. Otherwise these are errors too.
+  - **Line starts:** a message line can't start with `;` or `【`, even after spaces: E1 showed that the game
+    drops the spaces and skips the line as a comment (round 7). So these are errors, and `Inject` refuses them.
   - **For the AI:** `TranslationRules` passes these on, so the model avoids them.
 
 ### Word wrap
@@ -576,9 +577,9 @@ next to it, renamed. There's no backup folder. For each patch file, `BR_T.WAR` f
 
 ## Open questions
 
-1. **The earlier English test:** the `BR_T.WAR` that was in the test folder (2025-03-08) held an English line. Did
-   the game show it? The original was restored on 2026-11-24.
-2. **GARbro:** is it acceptable as the extraction step until 8.6, as for encrypted KiriKiri games? Assumed yes;
-   8.6 made it a fallback.
-
-**Answered:** choices are part 2 of this phase (2026-11-24).
+None left. **Answered:**
+- **Choices** are part 2 of this phase (2026-11-24).
+- **The earlier English test** (a `BR_T.WAR` from 2025-03-08 with an English line) no longer matters: vnt's own
+  patches showed English in the game, and the original was restored on 2026-11-24.
+- **GARbro** was accepted as the extraction step until 8.6; since 8.6 it's only a fallback, and vnt ships the
+  data it needs from GARbro's database (2.49+ steps and decode tables).

@@ -212,8 +212,8 @@ The same `OP001.TXT` approach, stored with zlib and without encryption (flags `0
 
 The game reached the last check without crashing.
 
-- **Speaker names of 24 and 31 bytes work;** round 1's 34-byte name crashed. The name is probably copied into a
-  32-byte buffer, so **31 bytes is the limit.**
+- **Speaker names of 24 and 31 bytes didn't crash;** round 1's 34-byte name did. Whether they showed wasn't
+  reported: round 7 found that the name plate shows at most 18 bytes.
 - **A hard row limit of 57 columns:** a 60-column row that vnt broke with `_r` was still broken by the engine
   after 57 columns (`…1234567` / `890`).
   - **Round 2's crash, explained:** R4's two 60-column rows became five rows in all, and the game crashed.
@@ -224,7 +224,7 @@ The game reached the last check without crashing.
   - **Wrong:** `_` followed by a space (S8), `$` (S9) and `|` (S12) looked wrong.
 - **`$` is a code anywhere:** E2, a line starting with a space and `$`, lost most of its text. Only `s` showed,
   and `ign` on a second row.
-- **Not reported:**
+- **Not reported** (all answered in round 7):
   - **E1:** whether the line starting with a space and `;` showed.
   - **P1 and P2:** whether the split line came as two clicks with the name kept.
   - **The `,1` line:** whether it looked or sounded different.
@@ -333,13 +333,35 @@ How the game's own executable gives everything the content cipher needs, so no r
     `BR_S.WAR` patched): the same menu showed vnt's options, and the game carried on after the choice.
 - **The opening:** `OP001.TXT` (1,326 message lines) ends right before this menu, with 真紅郎's 「え、ええと、コイツは……」.
 
+## In-game checks, round 7 (2026-11-26)
+
+The four checks rounds 4 to 6 left open. A temporary test built `BR_T.WAR` with `OP001.TXT` cut to its first
+three and last messages and the checks in between; the last message got a translation vnt's own writer split in
+two. `patch_install.py` installed it in the registered install.
+
+- **Run by Claude, with screenshots:**
+  - **Screenshots:** `PrintWindow` captures the 800 × 600 window while it's in the background.
+  - **Input:** the game ignores mouse and key messages posted to its window. Real clicks (the cursor moved
+    there, with the window in front) work.
+- **E1, a message starting with a space and `;`, is skipped:** click 4 showed the announcement and click 5 went
+  straight to the next check. The space is dropped and the line read as a comment. `validate` keeps flagging a
+  translation that starts with `;` after spaces.
+- **`【名前】,1` hides the name plate:** with `【ルナ】,1` the voice played and the text showed, but there was no
+  name plate. The same line without `,1` showed ルナ in it. The game's five `,1` lines are voiced shouts or
+  interjections (ルナ's 「逃がすか！！」, 謎の女性's 「はあっ！！」), where the speaker is probably off screen.
+  vnt translates the name and keeps the `,1`, which is harmless.
+- **The name plate shows at most 18 bytes:**
+  - **The 31-byte name** (`Shinkurou Takamine of the Night`) gave an empty plate.
+  - **A second trial** had one message for each name length from 14 to 30 bytes. Names of 14, 16 and 18 bytes
+    showed in full. 19 and 20 bytes came out as a garbled yellow bar, and from 21 bytes on the plate was empty.
+  - **18 bytes is also the game's own longest name** (`サラリーマン風の男`). vnt's limit went from 31 bytes to 18.
+  - **The sixth game's official English names** are at most 15 bytes, except one 20-byte group name used once
+    (`Mari & Aoi & Lycoris`), so 18 fits there too.
+- **A split line keeps the name plate:** the second part of 真紅郎's split line, after the repeated `【真紅郎】`,
+  showed his name plate. The original menu came next.
+
 ## Still to check in the game
 
-These decide the design and are milestone 8.0 of the plan:
-
-1. **Unencrypted entries:** does the game read a `.TXT` stored without encryption?
-2. **English text:** how many columns a row holds, whether half-width letters are drawn at half width, whether
-   spaces at the start of a row are kept, and whether the engine has a line-break code.
-3. **Message grouping:** are two message lines in a row one message or two?
-4. **Special characters:** `,`, `/` and `_` in messages; lines starting with `;`, `$` or `【`.
-5. **Names:** whether an English name fits the name box, and what `【名前】,1` means.
+Nothing: the questions of milestone 8.0 are all answered. Unencrypted entries (round 1), English text and
+line breaks (rounds 1, 2 and 4), message grouping (round 1), special characters and line starts (rounds 3 to 7),
+and names (round 7).

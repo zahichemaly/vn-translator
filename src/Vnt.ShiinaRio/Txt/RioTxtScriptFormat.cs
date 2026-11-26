@@ -22,8 +22,11 @@ namespace Vnt.ShiinaRio.Txt;
 /// </summary>
 public sealed class RioTxtScriptFormat : IScriptFormat
 {
-    /// <summary>Longer names crashed the test game (31 bytes worked, 34 didn't).</summary>
-    public const int MaxNameBytes = 31;
+    /// <summary>
+    /// The most the test game's name plate shows: 19 and 20 bytes came out garbled, longer names left it empty, and
+    /// 34 bytes crashed the game. The game's own longest name is 18 bytes too.
+    /// </summary>
+    public const int MaxNameBytes = 18;
 
     private const string LineBreak = "_r";
 
@@ -120,7 +123,7 @@ public sealed class RioTxtScriptFormat : IScriptFormat
     public IReadOnlyList<string> CheckTranslation(string translation)
     {
         List<string> problems = CheckCharacters(translation);
-        string start = translation.TrimStart();
+        string start = translation.TrimStart(); // the game skipped a message starting with a space and ';'
         if (start.StartsWith(';') || start.StartsWith('【'))
         {
             problems.Add($"a line can't start with '{start[0]}': the game reads it as a {(start[0] == ';' ? "comment" : "speaker name")}");
@@ -184,7 +187,7 @@ public sealed class RioTxtScriptFormat : IScriptFormat
         }
         else if (RioText.ShiftJis.GetByteCount(name) > MaxNameBytes)
         {
-            problems.Add($"it's longer than {MaxNameBytes} bytes, which crashes the game");
+            problems.Add($"it's longer than {MaxNameBytes} bytes, the most the game's name plate shows");
         }
 
         if (name.IndexOfAny(['【', '】']) >= 0 || name.Any(c => Forbidden.Any(f => f.Character == c)))
