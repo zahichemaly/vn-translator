@@ -1,0 +1,35 @@
+{%- comment -%}
+  Light and dark mode, with the button in header_custom.html. The theme builds a light and a dark stylesheet, and
+  jtd.setTheme swaps the page onto one of them. This runs before the page is drawn, so a page opens in the
+  reader's last choice (kept in the browser as "vnt-theme"), or else in their system's setting.
+{%- endcomment -%}
+<script>
+  (function () {
+    var theme = null;
+    try { theme = localStorage.getItem('vnt-theme'); } catch (e) {}
+    if (theme !== 'light' && theme !== 'dark') {
+      theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    if (theme === 'dark') { jtd.setTheme('dark'); }
+    document.documentElement.setAttribute('data-theme', theme);
+  })();
+</script>
+<style>
+  .theme-toggle {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    align-self: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    margin: 0.5rem 1rem;
+  }
+  @media (min-width: 50rem) {
+    .theme-toggle { margin: 0 0 0 1rem; }
+  }
+  .theme-toggle svg { width: 1.125rem; height: 1.125rem; }
+  [data-theme="dark"] .theme-toggle-moon,
+  [data-theme="light"] .theme-toggle-sun { display: none; }
+</style>

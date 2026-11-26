@@ -3,6 +3,8 @@
 # Theme: Just the Docs (https://just-the-docs.com), loaded as a remote theme.
 # The icon: favicon.ico, a copy of the repository's icon.ico, is the browser tab's icon and is drawn before the
 # title in the top-left corner (_includes/title.html).
+# Light and dark mode: a button in the header (_includes/header_custom.html) switches between the theme's light and
+# dark stylesheets; _includes/head_custom.html opens each page in the reader's last choice or their system's setting.
 # Every page needs front matter with a title and nav_order (and parent for child pages) to show in the sidebar.
 # Pages whose text contains {{ or {% are wrapped in <!-- {% raw %} --> … <!-- {% endraw %} --> so Liquid leaves them alone.
 

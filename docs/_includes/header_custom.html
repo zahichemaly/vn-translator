@@ -1,0 +1,27 @@
+{%- comment -%}
+  The light and dark mode button, between the search box and the links in the header. It shows a moon in light
+  mode and a sun in dark mode, and remembers the choice; head_custom.html applies it when a page opens.
+{%- endcomment -%}
+<button type="button" class="btn btn-outline theme-toggle js-theme-toggle">
+  <svg class="theme-toggle-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+  <svg class="theme-toggle-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>
+</button>
+<script>
+  (function () {
+    var button = document.querySelector('.js-theme-toggle');
+    function label() {
+      var text = document.documentElement.getAttribute('data-theme') === 'dark'
+        ? 'Switch to light mode' : 'Switch to dark mode';
+      button.setAttribute('aria-label', text);
+      button.setAttribute('title', text);
+    }
+    button.addEventListener('click', function () {
+      var theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      jtd.setTheme(theme);
+      document.documentElement.setAttribute('data-theme', theme);
+      try { localStorage.setItem('vnt-theme', theme); } catch (e) {}
+      label();
+    });
+    label();
+  })();
+</script>
