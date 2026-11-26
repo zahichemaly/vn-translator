@@ -8,7 +8,7 @@ is installed into the game. It supports KiriKiri and Shiina Rio games.
 
 ## Documentation
 
-The official documentation is at **[zahichemaly.github.io/vn-translator](https://zahichemaly.github.io/vn-translator/)**:
+The official documentation can be found **[here](https://zahichemaly.github.io/vn-translator/)**:
 getting started, every command, encrypted games and troubleshooting. It's built from the [docs/](docs/index.md)
 folder.
 
