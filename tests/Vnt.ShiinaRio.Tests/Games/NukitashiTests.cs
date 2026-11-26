@@ -21,6 +21,20 @@ public sealed class NukitashiTests
 
     private static string GameOrSkip() => TestGames.FolderOrSkip("nukitashi");
 
+    /// <summary>
+    /// The system pictures, through the 2.50 extra steps: 453 frames in s25_survey.py, 3 of them 0×0 and so no picture.
+    /// Replacing one frame writes only that one again (none is incremental).
+    /// </summary>
+    [TestMethod]
+    public async Task TheSystemPictures_SkipEmptyFrames_AndTakeAReplacedFrame()
+    {
+        S25.S25Image system = await InterfacePictures.OpenAsync(GameOrSkip(), "NUKITASHI_D.WAR", "SYS.S25");
+        Assert.AreEqual(453, system.Frames.Count);
+        Assert.AreEqual(450, system.Pictures.Count);
+
+        Assert.AreEqual(0, InterfacePictures.AssertReplacing(system, system.Pictures[0]).Count);
+    }
+
     /// <summary>The entries of one archive that <paramref name="which"/> picks, decrypted with the game's keys.</summary>
     private static async Task<SortedDictionary<string, byte[]>> ReadAsync(string game, string archive, Func<string, bool> which)
     {
@@ -134,7 +148,7 @@ public sealed class NukitashiTests
 
     /// <summary>
     /// Two menus in SRC_MAIN.SCN, in the 2.50 layout with a value byte before each option: 3 heroines, then 2 lines.
-    /// A translated menu is appended with its value bytes.
+    /// A translated menu is appended with its value bytes. The other system scripts have no menus.
     /// </summary>
     [TestMethod]
     public async Task ChoiceMenus_UseTheLayoutWithValueBytes()
@@ -144,13 +158,13 @@ public sealed class NukitashiTests
         SortedDictionary<string, byte[]> system = await ReadAsync(game, "NUKITASHI_S.WAR", _ => true);
         byte[] original = system["SRC_MAIN.SCN"];
 
-        IReadOnlyList<TextUnit> units = format.Extract("SRC_MAIN.SCN", original, Profile);
+        IReadOnlyList<TextUnit> units = [.. format.Extract("SRC_MAIN.SCN", original, Profile).Where(u => u.Kind == TextKind.Choice)];
         byte[] patched = format.Inject(
             "SRC_MAIN.SCN", original,
             new PatchContent(new Dictionary<string, string> { ["SRC_MAIN.SCN#m01.2"] = "Nanase" }, PatchContent.NoNames),
             Profile);
 
-        Assert.AreEqual(0, system.Where(s => s.Key != "SRC_MAIN.SCN").Sum(s => format.Extract(s.Key, s.Value, Profile).Count));
+        Assert.AreEqual(0, system.Where(s => s.Key != "SRC_MAIN.SCN").Sum(s => format.Extract(s.Key, s.Value, Profile).Count(u => u.Kind == TextKind.Choice)));
         Assert.AreEqual(5, units.Count);
         Assert.AreEqual(2, units.Select(u => u.Context!.Label).Distinct().Count());
         CollectionAssert.AreEqual(new[] { "ヒナミ", "奈々瀬", "美岬" }, units.Take(3).Select(u => u.Source).ToArray());

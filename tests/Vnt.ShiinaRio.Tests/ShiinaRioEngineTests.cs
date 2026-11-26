@@ -101,6 +101,38 @@ public sealed class ShiinaRioEngineTests
         Assert.AreEqual("G_T.WAR", ShiinaRioEngine.ArchiveName(archives[1]));
     }
 
+    /// <summary>
+    /// Interface pictures: the data archive's .S25 files, and those a system script loads by name from any archive,
+    /// such as a patch's TITLE2.S25; not thumbnails, glyphs or fills, nor story art the scripts don't name.
+    /// </summary>
+    [TestMethod]
+    public void IsUiImage_TakesTheDataArchive_AndPicturesTheSystemScriptsLoad()
+    {
+        using var temp = new TempDirectory();
+        string game = temp.CreateDirectory("game");
+        byte[] start = [0x8E, 0x03, 0x10, .. "d\\title2.s25\0"u8, 0x10, .. "u1\\WORDDIC2.S25\0"u8, 0x10, .. "d\\title.png\0"u8, 0x6C, 0x02];
+        new WarcTestBuilder().AddStored("START.SCN", start).Write(Path.Combine(game, "G_S.WAR"));
+        string data = Path.Combine(game, "G_D.WAR");
+        string patch = Path.Combine(game, "G_P1.WAR");
+        new WarcTestBuilder().AddStored("TITLE.S25", [1]).Write(data);
+        new WarcTestBuilder().AddStored("TITLE2.S25", [2]).AddStored("WORDDIC2.S25", [3]).AddStored("EV01.S25", [4]).Write(patch);
+        ShiinaRioEngine engine = Engine();
+        IEngine asEngine = engine;
+
+        Assert.IsTrue(asEngine.IsUiImage(data, "TITLE.S25"));
+        Assert.IsTrue(asEngine.IsUiImage(data + ".BAK", "ERRORE.S25"), "The data archive, also while our patch replaces it.");
+        Assert.IsTrue(asEngine.IsUiImage(patch, "TITLE2.S25"), "Named by START.SCN.");
+        Assert.IsTrue(asEngine.IsUiImage(patch, "worddic2.s25"), "Names match in any case.");
+        Assert.IsFalse(asEngine.IsUiImage(patch, "EV01.S25"), "Story art no system script names.");
+        Assert.IsFalse(asEngine.IsUiImage(null, "TITLE.S25"), "Files from a folder can't be told apart.");
+        foreach (string left in new[] { "THCG.S25", "THSAVE.S25", "RUBY.S25", "GAIJIE.S25", "BLACK.S25", "BGWHITE.S25", "DUMMY2.S25", "TITLE.PNG" })
+        {
+            Assert.IsFalse(asEngine.IsUiImage(data, left), left);
+        }
+
+        CollectionAssert.AreEquivalent(new[] { "title2.s25", "WORDDIC2.S25" }, engine.PicturesTheScriptsLoad(game).ToArray());
+    }
+
     [TestMethod]
     public void ChoosePatchFileName_IsTheArchiveWithTheTxtScripts()
     {

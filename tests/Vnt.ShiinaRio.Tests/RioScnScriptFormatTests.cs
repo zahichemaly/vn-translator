@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Vnt.Core;
 using Vnt.Core.Engines;
 using Vnt.Core.Models;
 using Vnt.ShiinaRio.Scn;
@@ -168,11 +169,125 @@ public sealed class RioScnScriptFormatTests
     [TestMethod]
     public void CheckTranslation_LimitsChoicesTo44ColumnsOnOneLine()
     {
-        Assert.AreEqual(0, _format.CheckTranslation(new string('a', 44)).Count);
-        StringAssert.Contains(_format.CheckTranslation(new string('a', 45)).Single(), "too long for the menu box");
-        StringAssert.Contains(_format.CheckTranslation(new string('あ', 23)).Single(), "46 characters", "Full-width characters take two columns.");
-        StringAssert.Contains(_format.CheckTranslation("one\ntwo").Single(), "one line");
-        StringAssert.Contains(_format.CheckTranslation("{x}").Single(), "braces");
-        Assert.AreEqual(0, _format.CheckTranslation("“Fine,” she said…").Count, "Typography becomes ASCII.");
+        TextUnit choice = _format.Extract(Path, Script().Data, Profile)[0];
+        Assert.AreEqual(0, _format.CheckTranslation(choice, new string('a', 44)).Count);
+        StringAssert.Contains(_format.CheckTranslation(choice, new string('a', 45)).Single(), "too long for the menu box");
+        StringAssert.Contains(_format.CheckTranslation(choice, new string('あ', 23)).Single(), "46 characters", "Full-width characters take two columns.");
+        StringAssert.Contains(_format.CheckTranslation(choice, "one\ntwo").Single(), "one line");
+        StringAssert.Contains(_format.CheckTranslation(choice, "{x}").Single(), "braces");
+        Assert.AreEqual(0, _format.CheckTranslation(choice, "“Fine,” she said…").Count, "Typography becomes ASCII.");
+    }
+
+    private const string StartPath = "START.SCN";
+    private const string Disc = "ゲームディスクを挿入して下さい";
+
+    /// <summary>
+    /// A made-up START.SCN laid out like the test games' (dev-docs/games/nukitashi.md, "Interface text"): the same
+    /// message box twice, one for developers, a menu bar item, text added to a menu item, the label of choices in the
+    /// data after a function, and the engine's name, which isn't shown.
+    /// </summary>
+    private static byte[] StartScript()
+    {
+        var bytes = new List<byte> { 0x1E, 0x00 };
+        void Op(params byte[] code) => bytes.AddRange(code);
+        void Str(string text)
+        {
+            bytes.Add(0x10);
+            bytes.AddRange(RioText.ShiftJis.GetBytes(text));
+            bytes.Add(0);
+        }
+
+        Op(0x80, 0x07); Str(Disc); Str("ぬきたし"); Op(0x04, 0x30, 0, 0, 0);
+        Op(0x80, 0x07); Str("$EX,8:ウィンドウ番号エラー"); Str("開発用"); Op(0x04, 0x30, 0, 0, 0);
+        Op(0xAC, 0x08, 0x0E, 0x6E, 0x00, 0x04, 0x10, 0, 0, 0, 0x0E, 0x6F, 0x00); Str("終了"); Op(0x04, 0, 0, 0, 0);
+        Op(0xD3, 0x02, 0x84, 0xC4, 0xC6, 0x01, 0x00); Str("(標準)");
+        Op(0xB2, 0x07); Str("椎名里緒 v2.50");
+        Op(0x80, 0x07); Str(Disc); Str("ぬきたし"); Op(0x04, 0x31, 0, 0, 0);
+        Op(0x85, 0x02, 0x04, 0, 0, 0, 0, 0x00);
+        bytes.AddRange("...\0"u8.ToArray());
+        bytes.AddRange(RioText.ShiftJis.GetBytes("《選択肢》"));
+        Op(0x00, 0x16, 0x03, 0x6C, 0x02);
+        return [.. bytes];
+    }
+
+    [TestMethod]
+    public void Extract_GivesEachInterfaceText_Once_WithWhereItShowsAndItsRoom()
+    {
+        IReadOnlyList<TextUnit> units = _format.Extract(StartPath, StartScript(), Profile);
+
+        CollectionAssert.AreEqual(
+            new[] { "START.SCN#t001", "START.SCN#t002", "START.SCN#t003", "START.SCN#t004", "START.SCN#t005" },
+            units.Select(u => u.Id).ToArray());
+        CollectionAssert.AreEqual(new[] { Disc, "ぬきたし", "終了", "(標準)", "《選択肢》" }, units.Select(u => u.Source).ToArray());
+        Assert.IsTrue(units.All(u => u.Kind == TextKind.System));
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "message box; at most 30 characters",
+                "message box title; at most 8 characters",
+                "menu item in the window's menu bar; at most 4 characters",
+                "text of a menu item or message; at most 6 characters",
+                "label of the choices the player made, in the text history; at most 10 characters",
+            },
+            units.Select(u => u.Context.Note).ToArray());
+    }
+
+    [TestMethod]
+    public void Inject_ReplacesInterfaceTextInPlace_EverywhereItIsUsed_PaddedWithSpaces()
+    {
+        byte[] data = StartScript();
+        var translations = new Dictionary<string, string>
+        {
+            ["START.SCN#t001"] = "Insert the game disc.",
+            ["START.SCN#t003"] = "Quit",
+            ["START.SCN#t005"] = "Choice",
+        };
+
+        byte[] patched = _format.Inject(StartPath, data, new PatchContent(translations, PatchContent.NoNames), Profile);
+
+        Assert.AreEqual(data.Length, patched.Length, "Nothing moves.");
+        string text = RioText.LenientShiftJis.GetString(patched);
+        Assert.AreEqual(2, text.Split("Insert the game disc.         \0").Length - 1, "Both message boxes, padded to 30 bytes.");
+        StringAssert.Contains(text, "\u0010Quit\0");
+        StringAssert.Contains(text, "...\0Choice    \0");
+        StringAssert.Contains(text, "(標準)", "Untranslated text stays.");
+        Assert.IsFalse(text.Contains(Disc, StringComparison.Ordinal));
+        CollectionAssert.AreEqual(
+            new[] { "ぬきたし", "(標準)" },
+            _format.Extract(StartPath, patched, Profile).Select(u => u.Source).ToArray(),
+            "The translated texts are no longer Japanese, so they aren't offered again.");
+    }
+
+    [TestMethod]
+    public void InterfaceText_CantBeLongerThanTheJapanese()
+    {
+        TextUnit quit = _format.Extract(StartPath, StartScript(), Profile).Single(u => u.Source == "終了");
+
+        Assert.AreEqual(0, _format.CheckTranslation(quit, "Quit").Count);
+        Assert.AreEqual("it takes 5 characters, but the script has room for 4 here (full-width characters count 2)", _format.CheckTranslation(quit, "Close").Single());
+        StringAssert.Contains(_format.CheckTranslation(quit, "Q\nX").Single(), "one line");
+
+        var content = new PatchContent(new Dictionary<string, string> { [quit.Id] = "Close" }, PatchContent.NoNames);
+        StringAssert.Contains(
+            Assert.ThrowsExactly<VntException>(() => _format.Inject(StartPath, StartScript(), content, Profile)).Message,
+            "longer than the 4 characters the script has room for");
+    }
+
+    [TestMethod]
+    public void ErrorsOnlyDevelopersSee_AreRecognized()
+    {
+        foreach (string message in new[]
+        {
+            "$EX,8:ウィンドウ番号エラー", "emotionコマンドエラー", "使用ルビ数オーバー", "アクションキューバッファオーバー(1)",
+            "$L_SMOVIE:切替レイヤムービー数エラー:1", "ERROR : PlayMusic : ファイルサイズオーバー(1)", "qload エラー",
+        })
+        {
+            Assert.IsTrue(ScnStrings.IsForDevelopers(message), message);
+        }
+
+        foreach (string message in new[] { "エラー：インストールが正しく行われていません", "CPU が SSE2 をサポートしていません", Disc })
+        {
+            Assert.IsFalse(ScnStrings.IsForDevelopers(message), message);
+        }
     }
 }

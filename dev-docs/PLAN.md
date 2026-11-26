@@ -147,8 +147,26 @@ other engines can be added later without changing the core.
   - **The last in-game checks (round 7, 2026-11-26):** a message starting with spaces and `;` is skipped,
     `【名前】,1` hides the name plate, a split line keeps it, and the plate shows at most 18 bytes (the name limit
     was 31).
-  - **Left for later:** the rest of the 2.49+ variants, older WARC versions, `START.SCN`'s strings and `.S25`
-    images (PHASE-8-SHIINA-RIO.md, "Later").
+  - **Left for later:** the rest of the 2.49+ variants and older WARC versions (PHASE-8-SHIINA-RIO.md, "Later").
+- **UI text and images (Shiina Rio): built** (2026-11-27), as for KiriKiri.
+  - **Text:** the `.SCN` format also finds the interface text: the window's menu bar (`AC 08`), message boxes for
+    players (`80 07`), text added to menu items (`D1 02`, `D3 02`) and the `《選択肢》` label of the text history.
+    Strings are inline among absolute addresses, so a translation replaces the Japanese in place, at most as many
+    bytes, padded with spaces; `validate` and `translate` check each line's room (`IScriptFormat.CheckTranslation`
+    with the line). Error messages only developers see are left out.
+  - **Pictures:** the core takes an engine's own image formats (`IEngine.ImageContainers`): `unpack` offers each
+    picture inside as a PNG (originals in `store/originals`), import and status compare pixels, and `repack`
+    writes the edited ones back into a copy of the file. vnt has its own PNG writer and reader (`Vnt.Core/Images`).
+  - **Shiina Rio's `.S25`:** read and written with our own code. Edited frames are appended and their slots
+    repointed. Incremental frames (2.50) are undone once per reference to a row, so frames sharing rows with a
+    replaced one are rewritten as they looked ([libra.md](games/libra.md), "Interface pictures").
+  - **Which pictures:** the data archive's `.S25` files and any the system scripts load, such as a patch's
+    `TITLE2.S25`; not thumbnails, glyphs or fills.
+  - **Test games:** 4, 2 and 11 interface lines, and 2,705, 1,496 and 1,180 pictures, in BLOODY RONDO, Libra and
+    NUKITASHI; independent probes (`scn_ui_survey.py`, `s25_survey.py`) give the same.
+  - **Confirmed in the game** (2026-11-27): edited title buttons showed in BLOODY RONDO and Libra, where unedited
+    incremental frames that vnt rewrote looked as before. NUKITASHI's folder needs admin rights to install into.
+  - **Not checked in the game:** translated interface text (the choice label, NUKITASHI's menu bar).
 - **UI text and images (KiriKiri): built** (2026-11-24), planned in [UI-TEXT-AND-IMAGES.md](UI-TEXT-AND-IMAGES.md).
   This finishes phase 3's remaining UI text.
   - **Text:** the new `.tjs` format finds the strings players see (menu items, captions, tooltips, message boxes)
@@ -736,7 +754,7 @@ Documentation only. No code from these projects is linked into ours.
 |---|---|---|---|
 | [KirikiriTools](https://github.com/arcusmaximus/KirikiriTools) | C# / C++ | MIT | Xp3Pack format, descrambler, `version.dll` (used as-is by `install`) |
 | [VNTranslationTools (VNTextPatch)](https://github.com/arcusmaximus/VNTranslationTools) | C# | MIT | `.ks` rules, `.scn` formatting codes, word wrap ideas |
-| [GARbro](https://github.com/morkt/GARbro) | C# | MIT | XP3 reading, encryption schemes; Shiina Rio's WARC archives. Its game database is the source of vnt's list of known Shiina Rio games (`THIRD-PARTY-NOTICES.md`) |
+| [GARbro](https://github.com/morkt/GARbro) | C# | MIT | XP3 reading, encryption schemes; Shiina Rio's WARC archives and `.S25` images. Its game database is the source of vnt's list of known Shiina Rio games (`THIRD-PARTY-NOTICES.md`) |
 | [Niflheim](https://github.com/Yggdrasill-Moe/Niflheim) (`RioShiina`) | C / Python | None stated | Writing WARC archives, the fifth test game's scheme. **Do not copy code.** |
 | [Shiina-Rio-TL-Tools](https://github.com/MishaIac/Shiina-Rio-TL-Tools) | C++ | None stated | How Shiina Rio English patches are delivered, `.TXT` samples. **Do not copy code.** |
 | [scn-tool](https://github.com/storycraft/scn-tool) | Rust | MIT | `.scn` scenario layout |

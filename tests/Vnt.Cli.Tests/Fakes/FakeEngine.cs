@@ -103,7 +103,12 @@ internal sealed class FakeEngine : IEngine
     public bool IsUiImage(string? archivePath, string entryPath) =>
         UiImageFolder is not null
         && entryPath.StartsWith(UiImageFolder + "/", StringComparison.Ordinal)
-        && Vnt.Core.Images.ImageInfo.HasImageExtension(entryPath);
+        && (Vnt.Core.Images.ImageInfo.HasImageExtension(entryPath) || Sheets.CanHandle(entryPath));
+
+    /// <summary>The engine's own image format, <c>.fakesheet</c> (see <see cref="FakeSheetFormat"/>).</summary>
+    public FakeSheetFormat Sheets { get; } = new();
+
+    public IReadOnlyList<Vnt.Core.Images.IImageContainerFormat> ImageContainers => [Sheets];
 
     /// <summary>What SuggestWrapAsync returns.</summary>
     public WrapSettings? SuggestedWrap { get; set; }
@@ -147,6 +152,83 @@ internal sealed class FakeEngine : IEngine
         name == "patch" ? 1
         : name.StartsWith("patch", StringComparison.Ordinal) && int.TryParse(name[5..], CultureInfo.InvariantCulture, out int n) ? n
         : 0;
+}
+
+/// <summary>
+/// A file of named pictures standing in for an engine's own image format, such as Shiina Rio's <c>.S25</c>:
+/// <c>SHEET</c>, the number of pictures, then for each its name's length and name, width, height (4 bytes each) and
+/// RGBA pixels. A picture named <c>damaged</c> can't be decoded.
+/// </summary>
+internal sealed class FakeSheetFormat : Vnt.Core.Images.IImageContainerFormat
+{
+    public bool CanHandle(string path) => path.EndsWith(".fakesheet", StringComparison.OrdinalIgnoreCase);
+
+    public Vnt.Core.Images.IImageContainer Open(byte[] data) => new Sheet(Read(data));
+
+    /// <summary>A sheet file holding these pictures, in this order.</summary>
+    public static byte[] Write(IReadOnlyList<(string Name, Vnt.Core.Images.RgbaImage Picture)> pictures)
+    {
+        using var output = new MemoryStream();
+        using var writer = new BinaryWriter(output);
+        writer.Write("SHEET"u8);
+        writer.Write(pictures.Count);
+        foreach ((string name, Vnt.Core.Images.RgbaImage picture) in pictures)
+        {
+            writer.Write((byte)name.Length);
+            writer.Write(Encoding.ASCII.GetBytes(name));
+            writer.Write(picture.Width);
+            writer.Write(picture.Height);
+            writer.Write(picture.Pixels);
+        }
+
+        writer.Flush();
+        return output.ToArray();
+    }
+
+    /// <summary>The pictures of a sheet file, in order.</summary>
+    public static List<(string Name, Vnt.Core.Images.RgbaImage Picture)> Read(byte[] data)
+    {
+        if (!data.AsSpan().StartsWith("SHEET"u8))
+        {
+            throw new InvalidDataException("it isn't a sheet");
+        }
+
+        using var reader = new BinaryReader(new MemoryStream(data, 5, data.Length - 5));
+        int count = reader.ReadInt32();
+        var pictures = new List<(string, Vnt.Core.Images.RgbaImage)>();
+        for (int i = 0; i < count; i++)
+        {
+            string name = Encoding.ASCII.GetString(reader.ReadBytes(reader.ReadByte()));
+            int width = reader.ReadInt32();
+            int height = reader.ReadInt32();
+            pictures.Add((name, new Vnt.Core.Images.RgbaImage(width, height, reader.ReadBytes(width * height * 4))));
+        }
+
+        return pictures;
+    }
+
+    /// <summary>A picture of one colour.</summary>
+    public static Vnt.Core.Images.RgbaImage Solid(int width, int height, byte red, byte alpha = 255)
+    {
+        var picture = new Vnt.Core.Images.RgbaImage(width, height);
+        for (int i = 0; i < picture.Pixels.Length; i += 4)
+        {
+            (picture.Pixels[i], picture.Pixels[i + 3]) = (red, alpha);
+        }
+
+        return picture;
+    }
+
+    private sealed class Sheet(List<(string Name, Vnt.Core.Images.RgbaImage Picture)> pictures) : Vnt.Core.Images.IImageContainer
+    {
+        public IReadOnlyList<string> Pictures => [.. pictures.Select(p => p.Name)];
+
+        public Vnt.Core.Images.RgbaImage Decode(string name) =>
+            name == "damaged" ? throw new InvalidDataException("its picture 'damaged' is damaged") : pictures.Single(p => p.Name == name).Picture;
+
+        public byte[] Replace(IReadOnlyDictionary<string, Vnt.Core.Images.RgbaImage> replaced) =>
+            Write([.. pictures.Select(p => (p.Name, replaced.TryGetValue(p.Name, out Vnt.Core.Images.RgbaImage? picture) ? picture : p.Picture))]);
+    }
 }
 
 /// <summary>Zip files standing in for game archives.</summary>

@@ -81,7 +81,7 @@ public static class Importer
         {
             string copy = ImageFiles.EditPath(project.TranslationDirectory, image.Path);
             string stored = ImageFiles.EditPath(project.StoreDirectory, image.Path);
-            string original = SafePaths.Combine(project.RawDirectory, image.Path);
+            string original = ImageFiles.OriginalPath(project, image);
             string name = $"{ImageFiles.FolderName}/{image.Path}";
             if (!File.Exists(copy))
             {
@@ -91,10 +91,10 @@ public static class Importer
 
             if (!File.Exists(original))
             {
-                throw new VntException($"The original {image.Path} is missing from {project.RawDirectory}. Run 'vnt unpack' again.");
+                throw new VntException($"The original {image.Path} is missing from {Path.GetDirectoryName(original)}. Run 'vnt unpack' again.");
             }
 
-            if (ImageFiles.SameContents(original, copy))
+            if (ImageFiles.SamePicture(original, copy, image))
             {
                 if (File.Exists(stored))
                 {
@@ -104,7 +104,7 @@ public static class Importer
                 continue;
             }
 
-            (string? error, string? warning) = ImageInfo.CompareEdit(new ImageInfo(image.Format, image.Width, image.Height), File.ReadAllBytes(copy));
+            (string? error, string? warning) = CompareEdit(image, File.ReadAllBytes(copy));
             if (error is not null)
             {
                 warnings.Add($"{name}: {error}. It wasn't imported.");
@@ -132,6 +132,28 @@ public static class Importer
         }
 
         return edited;
+    }
+
+    /// <summary>
+    /// Problems with an edited copy of an image (see <see cref="ImageInfo.CompareEdit"/>). A picture vnt converts back
+    /// into the engine's own format must also be a PNG vnt can read in full.
+    /// </summary>
+    internal static (string? Error, string? Warning) CompareEdit(ImageEntry image, byte[] edited)
+    {
+        (string? error, string? warning) = ImageInfo.CompareEdit(new ImageInfo(image.Format, image.Width, image.Height), edited);
+        if (error is null && image.Container is not null)
+        {
+            try
+            {
+                Png.Decode(edited);
+            }
+            catch (InvalidDataException ex)
+            {
+                return ($"vnt can't read it ({ex.Message}); save it again as an ordinary PNG", null);
+            }
+        }
+
+        return (error, warning);
     }
 
     /// <summary>Image files in <c>translation/images</c> that aren't copies of the project's interface images.</summary>

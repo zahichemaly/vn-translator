@@ -85,11 +85,11 @@ public static class Exporter
         int edited = 0;
         foreach (ImageEntry image in images)
         {
-            string original = SafePaths.Combine(project.RawDirectory, image.Path);
+            string original = ImageFiles.OriginalPath(project, image);
             string copy = ImageFiles.EditPath(project.TranslationDirectory, image.Path);
             if (!File.Exists(original))
             {
-                throw new VntException($"The original {image.Path} is missing from {project.RawDirectory}. Run 'vnt unpack' again.");
+                throw new VntException($"The original {image.Path} is missing from {Path.GetDirectoryName(original)}. Run 'vnt unpack' again.");
             }
 
             if (!File.Exists(copy))
@@ -97,7 +97,7 @@ public static class Exporter
                 FileSystem.EnsureParentDirectory(copy);
                 File.Copy(original, copy);
             }
-            else if (!ImageFiles.SameContents(original, copy))
+            else if (!ImageFiles.SamePicture(original, copy, image))
             {
                 edited++;
             }

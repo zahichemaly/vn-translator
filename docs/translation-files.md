@@ -90,9 +90,9 @@ Speaker names, translated once and used everywhere they appear:
 
 ## Interface pictures
 
-For KiriKiri games, `translation\images` holds a copy of each interface picture, at its path in the game. Edit
-the ones with Japanese in an image editor, keeping the name, size and format; `import` takes the ones that
-changed. See [Menus and interface](interface.md#interface-pictures).
+`translation\images` holds a copy of each interface picture, at its path in the game (for Shiina Rio, one PNG
+per piece of each `.S25` file). Edit the ones with Japanese in an image editor, keeping the name, size and
+format; `import` takes the ones that changed. See [Menus and interface](interface.md#interface-pictures).
 
 ## The removed list
 

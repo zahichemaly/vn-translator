@@ -87,7 +87,7 @@ public sealed class Validator
                     Add(IssueSeverity.Error, $"placeholders don't match the Japanese: {Placeholders.DescribeDifference(unit.Source, unit.Translation)}");
                 }
 
-                foreach (string problem in format?.CheckTranslation(unit.Translation) ?? Array.Empty<string>())
+                foreach (string problem in format?.CheckTranslation(unit, unit.Translation) ?? Array.Empty<string>())
                 {
                     Add(IssueSeverity.Error, problem);
                 }
@@ -147,15 +147,15 @@ public sealed class Validator
         foreach (ImageEntry image in images)
         {
             string copy = ImageFiles.EditPath(project.TranslationDirectory, image.Path);
-            string original = SafePaths.Combine(project.RawDirectory, image.Path);
-            if (!File.Exists(copy) || !File.Exists(original) || ImageFiles.SameContents(original, copy))
+            string original = ImageFiles.OriginalPath(project, image);
+            if (!File.Exists(copy) || !File.Exists(original) || ImageFiles.SamePicture(original, copy, image))
             {
                 continue;
             }
 
             checkedImages++;
             string name = $"{ImageFiles.FolderName}/{image.Path}";
-            (string? error, string? warning) = ImageInfo.CompareEdit(new ImageInfo(image.Format, image.Width, image.Height), File.ReadAllBytes(copy));
+            (string? error, string? warning) = Importer.CompareEdit(image, File.ReadAllBytes(copy));
             if (error is not null)
             {
                 issues.Add(new ValidationIssue(IssueSeverity.Error, name, null, error));

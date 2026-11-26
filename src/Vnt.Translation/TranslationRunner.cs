@@ -649,7 +649,7 @@ public sealed partial class TranslationRunner
             return $"its placeholders don't match the Japanese ({Placeholders.DescribeDifference(line.Source, text)})";
         }
 
-        return _setup.FormatFor(script)?.CheckTranslation(text).FirstOrDefault();
+        return _setup.FormatFor(script)?.CheckTranslation(line, text).FirstOrDefault();
     }
 
     /// <summary>

@@ -8,10 +8,11 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
 ## Layout
 
 - **`src/Vnt.Core`:** engine-agnostic: models, the unpack/export/import/repack/install pipeline, storage, word wrap
-  (`Text/`).
+  (`Text/`), and images (`Images/`: our own PNG writer and reader, and the hook for an engine's own image formats).
 - **`src/Vnt.KiriKiri`:** XP3 archives (`Xp3/`), PSB and `.scn` scenarios (`Psb/`, `Scn/`), KAG text decoding, fonts.
 - **`src/Vnt.ShiinaRio`:** Shiina Rio (phase 8): `RIO.INI`, the registry's install folder, WARC archives (`Warc/`),
-  `.TXT` story scripts (`Txt/`), the choice menus of compiled `.SCN` scripts (`Scn/`), inspect. Plan:
+  `.TXT` story scripts (`Txt/`), the choice menus and interface text of compiled `.SCN` scripts (`Scn/`), `.S25`
+  pictures (`S25/`), inspect. Plan:
   [dev-docs/PHASE-8-SHIINA-RIO.md](dev-docs/PHASE-8-SHIINA-RIO.md).
   - **`Warc/KnownSchemes.json`:** known games' 2.49+ extra steps and decode tables, built into `vnt.exe`. It is
     imported from GARbro's database by `.claude/skills/new-game-bringup/scripts/garbro_schemes.py`; regenerate it

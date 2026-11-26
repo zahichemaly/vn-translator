@@ -119,7 +119,8 @@ the game files on 2026-11-23; the game folder wasn't modified. They are the basi
   can't start a line, such as `。」』`, and ones that can't end one, such as `「『（`). So it breaks lines by
   character, and English words will be split unless vnt prevents it.
 - **Text codes** the engine knows (from strings): `_t!` and `_t/`, `_w0`. Only `_t!` appears in the story.
-- **Menus and titles are images** (`.S25`): `TOPMENU.SCN` holds no Japanese text.
+- **Menus and titles are images** (`.S25`): `TOPMENU.SCN` holds no Japanese text. vnt offers them as PNG (see
+  "Interface text and pictures").
 - **Disc check:** `START.SCN` asks for the game disc when it's missing; the folder also holds the official NoDVD patch.
 
 ## The folder's state
@@ -360,6 +361,26 @@ two. `patch_install.py` installed it in the registered install.
 - **A split line keeps the name plate:** the second part of 真紅郎's split line, after the repeated `【真紅郎】`,
   showed his name plate. The original menu came next.
 
+## Interface text and pictures (2026-11-27)
+
+- **Interface text** (`START.SCN`, see nukitashi.md "Interface text" for the instructions): 4 lines. Three message
+  boxes for players (the colour depth warning, a broken install, the disc request) and the `《選択肢》` label, here
+  after the days of the week (`SUN` … `SAT`, `...`). No menu bar items: this engine version has no window menu.
+  The other message boxes are developer errors, left out.
+- **Pictures:** the 12 `.S25` files of `BR_D.WAR` vnt offers (thumbnails, glyphs and fills left out), and
+  `WORDDIC2.S25` of the 1.01 update's `BR_U1.WAR`, which `START.SCN` loads as `u1\worddic2.s25`. `WORDDIC.S25` of the
+  data archive is offered too, though no script names it any more. 2,705 frames in all; none incremental.
+- **The screens:** `TITLE.S25` (the title menu: background, logo, buttons in three states), `SYSTEM.S25` and
+  `SYSTEM2.S25` (menus, dialogs such as `終了しますか？`, settings, numbers), `CAUTION*.S25` (the warnings before
+  the title), `EX*.S25` (the extras), `STAFF.S25` (the credits, one 400×11,568 frame), `WORDDIC*.S25` (the
+  glossary).
+- **In the game:** a patch built by the release `vnt.exe`, with the title's 最初から button painted in all three
+  states (`TITLE.S25` frames 10–12) and `《選択肢》` translated, replacing `BR_D.WAR` and `BR_S.WAR`:
+  - **It loaded:** the warnings, then the title.
+  - **The painted button** showed exactly where 最初から was, while the background, the logo and the other buttons
+    were unchanged. Quitting through the game's own dialog worked.
+  - **`vnt uninstall`** put both archives back, with their sizes and dates as before.
+
 ## Still to check in the game
 
 Nothing: the questions of milestone 8.0 are all answered. Unencrypted entries (round 1), English text and
@@ -374,6 +395,7 @@ and are skipped when it isn't on the PC:
   archives. The 88 scripts vnt decrypts must give the SHA-256 of the probe's copies
   (`0fd03f16…cce722`, over each upper-case name and its contents), so the extracted folder isn't needed. Checked on
   2026-11-26: the registered install's `BR_T.WAR` gives the same bytes as the probe's copies.
-- **`ShiinaRioGameTests`:** the whole pipeline, as for every Shiina Rio game: 32,741 lines in 81 scripts (32,709
-  messages and 32 options), a translated line, name and menu option read back from the patched `BR_T.WAR` and
-  `BR_S.WAR` with the game's keys.
+- **`ShiinaRioGameTests`:** the whole pipeline, as for every Shiina Rio game: 32,745 lines in 82 scripts (32,709
+  messages, 32 options and 4 interface texts) and 2,705 interface pictures. A translated line, name, menu option
+  and interface text, and an edited picture, are read back from the patched `BR_T.WAR`, `BR_S.WAR` and `BR_D.WAR`
+  with the game's keys.

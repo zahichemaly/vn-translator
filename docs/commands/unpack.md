@@ -22,10 +22,12 @@ vnt unpack [--from-folder <dir>] [--all]
 1. **Reads the game's archives** in the order the game loads them. When two archives hold a file with the same
    name, the later one wins, as in the game. vnt's own installed patch is never read back in.
 2. **Extracts the scripts** into the project's `raw` folder. These copies are never changed.
-3. **Reads every line of text** with its speaker, ready for `vnt export`. In KiriKiri games that includes the
-   interface text in `.tjs` scripts: the menu bar, captions and message boxes.
-4. **Extracts the interface pictures** of KiriKiri games (title screen, buttons, dialogs) for editing. Story art
-   isn't extracted. See [Menus and interface](../interface.md).
+3. **Reads every line of text** with its speaker, ready for `vnt export`. That includes the interface text: in
+   KiriKiri games the menu bar, captions and message boxes of the `.tjs` scripts, in Shiina Rio games the menu
+   bar, message boxes and choice label of the `.SCN` system scripts.
+4. **Extracts the interface pictures** (title screen, buttons, dialogs) for editing. Story art isn't extracted.
+   Shiina Rio's `.S25` pictures are converted to one PNG per piece, kept in `store\originals`. See
+   [Menus and interface](../interface.md).
 5. **Keeps your translations:** if you unpack again (for example after a game update), translations you already
    imported stay with every line whose text didn't change, and edited pictures stay while the game's original is
    the same.

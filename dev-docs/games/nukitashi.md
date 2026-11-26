@@ -86,6 +86,50 @@ From `rio_txt_survey.py`, matching what vnt finds:
 - **Counted twice:** by vnt (from the goto before each block) and by a probe that looks for the menu instruction that
   reads the block.
 
+### Interface text (`.SCN`, 2026-11-27)
+
+The compiled system scripts hold a little text the player sees, inline in the code. `scn_ui_survey.py` in the
+bring-up skill lists it; vnt finds the same (`ScnStrings`).
+
+- **Where, by instruction:**
+  - **`80 07`, a message box:** a string operand for the text, then one for the title (the game's name here).
+  - **`AC 08`, a menu bar item:** the fourth operand, after a menu, flags (`0x10` for a submenu) and an ID. Here
+    `ウィンドウサイズ` and `終了`, with `OK` under `終了`.
+  - **`D1 02` and `D3 02`, text copied or added to a buffer:** the second operand. `(標準)` is added to the
+    current window size (`1600x900(標準)`), which becomes a menu item.
+  - **`《選択肢》`:** the label of choices in the text history. It sits in data after a function, between zeros:
+    after `...` here and in Libra, after the days of the week in BLOODY RONDO. Nothing points at it by address.
+- **Operands:** a type byte, then `04` and an int, `84` and an address, `08`/`0A`/`0C`/`0E` (or with bit 7) and 2
+  bytes, or `10`/`11`/`12`/`92` and a zero-ended string.
+- **In place only:** strings are inline and every address in the file is absolute, so a translation takes at most
+  the Japanese's bytes and is padded with spaces. The window size menu item gets "(std)" at most, 6 bytes.
+- **Left out:**
+  - **Developer errors:** most message boxes report the scripts' own errors, such as `$EX,10,0:フラグ設定エラー`
+    or `アクションキューバッファオーバー(1)`. They name a command, say `ERROR`, or end with エラー or オーバー, maybe
+    numbered. The title of such a message box is left out too.
+  - **Names the engine uses:** `椎名里緒 v2.50` (the section of `RIO.INI`), the registry path, `ＭＳ ゴシック`, and the
+    line-breaking tables starting with `_`.
+- **Found:** 11 texts, 9 in `START.SCN` (5 message boxes and their title, the 2 menu items, `(標準)`, the choice
+  label), `スクリプトファイルが見つかりません : ` in `PLAUNCH.SCN`, and the game's name as a message box title in
+  `SRC_MAIN.SCN`.
+- **The menu bar shows only with `WindowSizeMenu=1`** in `RIO.INI` (it's 0 here). Libra, with 1, shows the same
+  two items in its English translation, `Exit` and `Window Size`. Not checked in this game.
+
+### Interface pictures
+
+- **What vnt offers:** 1,180 frames in 12 `.S25` files of `NUKITASHI_D.WAR`, none incremental, among them `SYS.S25`
+  (450 pictures in 453 frames: three are 0×0), `TITLE.S25` and `TITLE2.S25`, `SCENARIO.S25`, `ATTENTION.S25`. The
+  system scripts also name `b\eyecom*.s25`, which the game doesn't ship.
+- **Not checked in the game:** the game's folder is under Program Files, where `vnt install` needs write access.
+  The same pictures were checked in the fifth and sixth games.
+
+### Faces looked up by speaker name (`FAUTOTBL.BIN`)
+
+- **What it is:** `FAUTOTBL.BIN` in `NUKITASHI_T.WAR` maps 14 speaker names (`麻沙音`, `文乃`, …) to face pictures
+  (`ASANE`, `FUMINO`, …, the `*_01F.S25` files).
+- **The risk:** if the engine picks the face window's picture by the name in `【】`, a translated name loses its
+  face. Not checked in the game; vnt doesn't change this table.
+
 ## Word wrap
 
 - **What vnt suggests:** 52 columns and 4 rows, the layout checked in Libra's 1280-wide window. This window is
@@ -110,9 +154,11 @@ it needs write access there.
 Tests read its folder from the game map ([GAMES.md](../GAMES.md), `tests/games.json`) and are skipped when it isn't on
 the PC:
 - **`NukitashiTests`:** the keys and the known game's steps, clean text in every script, the probe's counts, round
-  trips, the menus, and a patch read back through the game's steps.
-- **`ShiinaRioGameTests`:** the whole pipeline, as for every Shiina Rio game: a translated line, name and menu option
-  read back from the patched `NUKITASHI_T.WAR` and `NUKITASHI_S.WAR`.
+  trips, the menus, a patch read back through the game's steps, and the system pictures (`SYS.S25`: 453 frames, 3
+  of them 0×0, and one replaced).
+- **`ShiinaRioGameTests`:** the whole pipeline, as for every Shiina Rio game: 49,095 lines in 136 scripts and 1,180
+  interface pictures. A translated line, name, menu option and interface text, and an edited picture, are read back
+  from the patched `NUKITASHI_T.WAR`, `NUKITASHI_S.WAR` and `NUKITASHI_D.WAR` through the game's steps.
 
 ## Not checked yet
 

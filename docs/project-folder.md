@@ -30,7 +30,7 @@ C:\Tools\vnt\                wherever you put vnt.exe
 SomeVN\
   project.json               the project's settings
   translation\               the files you translate, plus names.json
-    images\                  copies of the interface pictures, to edit (KiriKiri)
+    images\                  copies of the interface pictures, to edit
   glossary.json              optional: terms to translate the same way every time
   prompt.md                  the translation brief for vnt translate
   context\                    story.md and characters.md (from VNDB or by hand), and VNDB's answer
@@ -39,6 +39,7 @@ SomeVN\
   store\                     vnt's own copy of every line and the imported translations
     images.json              the interface pictures, with their format and size
     images\                  the imported edited pictures
+    originals\               Shiina Rio: the pictures in the game's .S25 files, as PNG
   build\                     the patched scripts and the patch archive
   backup\                    game files that install replaced, put back by uninstall
   fonts\                     the game's font, used for word wrap

@@ -24,6 +24,19 @@ public sealed class BloodyRondoTests
 
     private static string GameOrSkip() => TestGames.FolderOrSkip("bloody-rondo");
 
+    /// <summary>
+    /// The system pictures (456 frames in s25_survey.py, none incremental) share rows between frames, but rows that
+    /// aren't incremental read the same whoever uses them: replacing one frame writes only that one again.
+    /// </summary>
+    [TestMethod]
+    public async Task ReplacingAFrameOfTheSystemPictures_RewritesOnlyThatFrame()
+    {
+        S25.S25Image system = await InterfacePictures.OpenAsync(GameOrSkip(), "BR_D.WAR", "SYSTEM.S25");
+        Assert.AreEqual(456, system.Pictures.Count);
+
+        Assert.AreEqual(0, InterfacePictures.AssertReplacing(system, "0010").Count);
+    }
+
     private static readonly GameProfile Profile = new(new System.Text.Json.Nodes.JsonObject());
 
     /// <summary>The story scripts of BR_T.WAR (88 .TXT files), by name, decrypted with the keys from BR.EXE.</summary>
@@ -226,8 +239,9 @@ public sealed class BloodyRondoTests
 
     /// <summary>
     /// The choices (8.5): 16 menus of 2 options in SRC_MAIN.SCN and none in the other system scripts, counted by the
-    /// research probe (scn_choices.py). A translated menu is appended and its one reference repointed; this layout
-    /// showed in the game (dev-docs/games/bloody-rondo.md).
+    /// research probe (scn_choices.py), and the 4 interface texts of START.SCN, counted by scn_ui_survey.py. A
+    /// translated menu is appended and its one reference repointed; this layout showed in the game
+    /// (dev-docs/games/bloody-rondo.md).
     /// </summary>
     [TestMethod]
     public async Task ChoiceMenus_AreInSrcMain_AndATranslatedOneIsAppended()
@@ -244,11 +258,16 @@ public sealed class BloodyRondoTests
             scripts[entry.Path] = output.ToArray();
         }
 
-        Dictionary<string, int> counts = scripts.ToDictionary(s => s.Key, s => format.Extract(s.Key, s.Value, Profile).Count);
+        Dictionary<string, int> counts = scripts.ToDictionary(
+            s => s.Key, s => format.Extract(s.Key, s.Value, Profile).Count(u => u.Kind == Vnt.Core.Models.TextKind.Choice));
+        Dictionary<string, int> texts = scripts.ToDictionary(
+            s => s.Key, s => format.Extract(s.Key, s.Value, Profile).Count(u => u.Kind == Vnt.Core.Models.TextKind.System));
         IReadOnlyList<Vnt.Core.Models.TextUnit> units = format.Extract("SRC_MAIN.SCN", scripts["SRC_MAIN.SCN"], Profile);
 
         Assert.AreEqual(32, counts["SRC_MAIN.SCN"]);
         Assert.AreEqual(0, counts.Where(c => c.Key != "SRC_MAIN.SCN").Sum(c => c.Value));
+        Assert.AreEqual(4, texts["START.SCN"]);
+        Assert.AreEqual(4, texts.Values.Sum());
         Assert.AreEqual(16, units.Select(u => u.Context!.Label).Distinct().Count());
         CollectionAssert.AreEqual(new[] { "実は彼女なんだ", "ただの従妹だ" }, units.Take(2).Select(u => u.Source).ToArray());
 

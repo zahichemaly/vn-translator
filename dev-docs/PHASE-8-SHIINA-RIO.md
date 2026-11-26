@@ -550,9 +550,9 @@ next to it, renamed. There's no backup folder. For each patch file, `BR_T.WAR` f
 - WARC 1.0–1.6, and the YLZ and YH1 compressions
 - the 10 extra-step variants of v2.49+ games that are custom code (vnt has 6 of the 16, and the decode tables;
   `UshimitsuCrypt` came with NUKITASHI, [nukitashi.md](games/nukitashi.md))
-- the `《選択肢》` label and other strings in `START.SCN`
-- text inside `.S25` images (title and menus)
 - the "archive changed since unpack" warning ([Risks](#risks), 7)
+- **Done since (2026-11-27):** the `《選択肢》` label and the other interface text of the `.SCN` scripts (menu
+  bar, message boxes), and the `.S25` pictures as PNG files to edit (PLAN.md, "UI text and images (Shiina Rio)").
 
 ## Risks
 

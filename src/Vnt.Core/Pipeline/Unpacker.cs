@@ -73,7 +73,7 @@ public sealed class Unpacker
                     : $"The {scriptFiles:N0} scripts hold no text vnt recognizes. Run 'vnt inspect' to see which script types the game uses.");
             }
 
-            (int images, int keptImages) = await ReadImagesAsync(project, extracted.Images, rawStaging, storeStaging, warnings, cancellationToken);
+            (int images, int keptImages) = await ReadImagesAsync(engine, project, extracted.Images, rawStaging, storeStaging, warnings, cancellationToken);
 
             FileSystem.ReplaceDirectory(rawStaging, project.RawDirectory);
             FileSystem.ReplaceDirectory(storeStaging, project.StoreDirectory);
@@ -389,46 +389,90 @@ public sealed class Unpacker
 
     /// <summary>
     /// Lists the interface images in <c>store/images.json</c> with their format and size, and carries over edited
-    /// copies imported before, as long as the game's original is the same as when they were imported.
+    /// copies imported before, as long as the game's original is the same as when they were imported. An image in one
+    /// of the engine's own formats is listed as the pictures it holds, each written as a PNG into
+    /// <c>store/originals</c>.
     /// </summary>
     private static async Task<(int Images, int Kept)> ReadImagesAsync(
-        Project project, List<string> paths, string rawStaging, string storeStaging, List<string> warnings, CancellationToken cancellationToken)
+        IEngine engine, Project project, List<string> paths, string rawStaging, string storeStaging, List<string> warnings,
+        CancellationToken cancellationToken)
     {
         var entries = new List<ImageEntry>(paths.Count);
         var unreadable = new List<string>();
+        var damaged = new List<(string Path, string Reason)>();
         var changed = new List<string>();
         int kept = 0;
-        foreach (string path in paths.Order(StringComparer.Ordinal))
+
+        // Carries over the imported edit of an image whose original is the same as before.
+        void CarryOver(ImageEntry entry, string original)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            string raw = SafePaths.Combine(rawStaging, path);
-            ImageInfo? info = ImageInfo.Read(await File.ReadAllBytesAsync(raw, cancellationToken));
-            if (info is null)
-            {
-                unreadable.Add(path);
-                continue;
-            }
-
-            entries.Add(new ImageEntry(path, info.Format, info.Width, info.Height));
-
-            string edit = ImageFiles.EditPath(project.StoreDirectory, path);
+            string edit = ImageFiles.EditPath(project.StoreDirectory, entry.Path);
             if (!File.Exists(edit))
             {
-                continue;
+                return;
             }
 
-            string oldRaw = SafePaths.Combine(project.RawDirectory, path);
-            if (File.Exists(oldRaw) && ImageFiles.SameContents(oldRaw, raw))
+            string oldOriginal = ImageFiles.OriginalPath(project, entry);
+            if (File.Exists(oldOriginal) && ImageFiles.SamePicture(oldOriginal, original, entry))
             {
-                string target = ImageFiles.EditPath(storeStaging, path);
+                string target = ImageFiles.EditPath(storeStaging, entry.Path);
                 FileSystem.EnsureParentDirectory(target);
                 File.Copy(edit, target);
                 kept++;
             }
             else
             {
-                changed.Add(path);
+                changed.Add(entry.Path);
             }
+        }
+
+        foreach (string path in paths.Order(StringComparer.Ordinal))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string raw = SafePaths.Combine(rawStaging, path);
+            byte[] data = await File.ReadAllBytesAsync(raw, cancellationToken);
+            if (engine.ImageContainers.FirstOrDefault(f => f.CanHandle(path)) is { } format)
+            {
+                // Every picture is read before any is listed, so a damaged file is left out as a whole.
+                var pictures = new List<(ImageEntry Entry, RgbaImage Picture)>();
+                try
+                {
+                    IImageContainer container = format.Open(data);
+                    foreach (string name in container.Pictures)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        RgbaImage picture = container.Decode(name);
+                        pictures.Add((new ImageEntry(ImageEntry.PicturePath(path, name), "png", picture.Width, picture.Height, path, name), picture));
+                    }
+                }
+                catch (InvalidDataException ex)
+                {
+                    damaged.Add((path, ex.Message));
+                    continue;
+                }
+
+                foreach ((ImageEntry entry, RgbaImage picture) in pictures)
+                {
+                    string original = ImageFiles.OriginalPath(rawStaging, storeStaging, entry);
+                    FileSystem.EnsureParentDirectory(original);
+                    await File.WriteAllBytesAsync(original, Png.Encode(picture), cancellationToken);
+                    entries.Add(entry);
+                    CarryOver(entry, original);
+                }
+
+                continue;
+            }
+
+            ImageInfo? info = ImageInfo.Read(data);
+            if (info is null)
+            {
+                unreadable.Add(path);
+                continue;
+            }
+
+            var image = new ImageEntry(path, info.Format, info.Width, info.Height);
+            entries.Add(image);
+            CarryOver(image, raw);
         }
 
         if (unreadable.Count > 0)
@@ -436,6 +480,13 @@ public sealed class Unpacker
             warnings.Add(
                 $"Left out {FileSystem.Count(unreadable.Count, "image")} that {(unreadable.Count == 1 ? "isn't" : "aren't")} " +
                 $"a PNG, JPEG or BMP file vnt can read, for example {Shorten(unreadable[0])}.");
+        }
+
+        if (damaged.Count > 0)
+        {
+            warnings.Add(
+                $"Left out the pictures in {FileSystem.Count(damaged.Count, "image file")} vnt couldn't read, for example " +
+                $"{Shorten(damaged[0].Path)}: {damaged[0].Reason}.");
         }
 
         if (changed.Count > 0)

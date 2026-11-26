@@ -70,9 +70,9 @@ public static class StatusReporter
     private static bool IsEdited(Project project, ImageEntry image)
     {
         string copy = ImageFiles.EditPath(project.TranslationDirectory, image.Path);
-        string original = SafePaths.Combine(project.RawDirectory, image.Path);
+        string original = ImageFiles.OriginalPath(project, image);
         return File.Exists(copy) && File.Exists(original)
-            ? !ImageFiles.SameContents(original, copy)
+            ? !ImageFiles.SamePicture(original, copy, image)
             : File.Exists(ImageFiles.EditPath(project.StoreDirectory, image.Path));
     }
 

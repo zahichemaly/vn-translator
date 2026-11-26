@@ -1,8 +1,10 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Vnt.Core.Engines;
+using Vnt.Core.Images;
 using Vnt.Core.Models;
 using Vnt.Core.Pipeline;
 using Vnt.ShiinaRio;
+using Vnt.ShiinaRio.S25;
 using Vnt.ShiinaRio.Warc;
 using Vnt.Testing;
 
@@ -18,21 +20,26 @@ public sealed class ShiinaRioGameTests
     public static IEnumerable<object[]> Games => TestGames.Rows(TestGames.ShiinaRio);
 
     /// <summary>
-    /// What <c>vnt unpack</c> reports for each game: the story's messages, as the rio_txt_survey.py probe counts them,
-    /// and the options of the choice menus in SRC_MAIN.SCN, as a scan for the menu instruction counts them.
+    /// What <c>vnt unpack</c> reports for each game: the story's messages, as the rio_txt_survey.py probe counts them;
+    /// the options of the choice menus in SRC_MAIN.SCN, as a scan for the menu instruction counts them; the interface
+    /// texts of the .SCN scripts, as scn_ui_survey.py counts them; and the frames of the interface pictures, as
+    /// s25_survey.py selects and counts them: the .S25 files of the data archive and those the .SCN scripts load.
     /// <list type="bullet">
-    /// <item><b>bloody-rondo:</b> 32,709 messages in 80 of the 88 .TXT scripts, and 16 menus of 2 options.</item>
-    /// <item><b>libra:</b> 31,875 messages in 131 of the 132 .TXT scripts (DUMMY.TXT has none), and 36 options in 17
-    /// menus.</item>
-    /// <item><b>nukitashi:</b> 49,079 messages in 133 of the 134 .TXT scripts (DUMMY.TXT has none), and 5 options in 2
-    /// menus.</item>
+    /// <item><b>bloody-rondo:</b> 32,709 messages in 80 of the 88 .TXT scripts, 16 menus of 2 options, 4 interface
+    /// texts in START.SCN, and 2,705 frames in 13 .S25 files: 12 of BR_D.WAR and WORDDIC2.S25 of BR_U1.WAR.</item>
+    /// <item><b>libra:</b> 31,875 messages in 131 of the 132 .TXT scripts (DUMMY.TXT has none), 36 options in 17 menus,
+    /// 1 interface text in each of PLAUNCH.SCN and START.SCN, and 1,496 frames in 18 .S25 files: 15 of
+    /// LIBRAES_D.WAR and the X-rated patch's TITLE2, SYS2 and SYS_HP of LIBRAES_P1.WAR.</item>
+    /// <item><b>nukitashi:</b> 49,079 messages in 133 of the 134 .TXT scripts (DUMMY.TXT has none), 5 options in 2
+    /// menus, 11 interface texts (9 in START.SCN, 1 in each of PLAUNCH.SCN and SRC_MAIN.SCN), and 1,180 frames in 12
+    /// .S25 files of NUKITASHI_D.WAR.</item>
     /// </list>
     /// </summary>
-    private static readonly Dictionary<string, string> Unpacked = new()
+    private static readonly Dictionary<string, (string Lines, string Images)> Unpacked = new()
     {
-        ["bloody-rondo"] = "Found 32,741 lines in 81 scripts.",
-        ["libra"] = "Found 31,911 lines in 132 scripts.",
-        ["nukitashi"] = "Found 49,084 lines in 134 scripts.",
+        ["bloody-rondo"] = ("Found 32,745 lines in 82 scripts.", "Found 2,705 interface images to edit"),
+        ["libra"] = ("Found 31,913 lines in 134 scripts.", "Found 1,496 interface images to edit"),
+        ["nukitashi"] = ("Found 49,095 lines in 136 scripts.", "Found 1,180 interface images to edit"),
     };
 
     /// <summary>
@@ -72,28 +79,34 @@ public sealed class ShiinaRioGameTests
     }
 
     /// <summary>
-    /// A dialogue line and its speaker's name, and an option of a choice menu, go from <c>export</c> through
-    /// <c>import</c>, <c>validate</c> and <c>repack</c> into the patched archives. Read back through the game's own keys
-    /// and extra steps, as the game reads them, each is translated, and the archive keeps every other entry.
+    /// A dialogue line and its speaker's name, an option of a choice menu, a line of interface text and a frame of an
+    /// interface picture go from <c>export</c> through <c>import</c>, <c>validate</c> and <c>repack</c> into the patched
+    /// archives. Read back through the game's own keys and extra steps, as the game reads them, each is translated or
+    /// edited, every other frame of the picture's file looks as before, and the archives keep every other entry.
     /// </summary>
     [TestMethod]
     [DynamicData(nameof(Games))]
-    public async Task DialogueNamesAndChoices_EndUpInThePatch(string id)
+    public async Task DialogueNamesChoicesInterfaceTextAndPictures_EndUpInThePatch(string id)
     {
         var engine = new ShiinaRioEngine();
         using GamePipeline pipeline = await GamePipeline.UnpackAsync(id, engine);
-        if (Unpacked.TryGetValue(id, out string? expected))
+        if (Unpacked.TryGetValue(id, out (string Lines, string Images) expected))
         {
-            StringAssert.Contains(pipeline.Unpack.Out, expected);
+            StringAssert.Contains(pipeline.Unpack.Out, expected.Lines);
+            StringAssert.Contains(pipeline.Unpack.Out, expected.Images);
         }
 
         await pipeline.TranslateAndRepackAsync();
 
         Assert.IsNotNull(pipeline.Speaker, "Shiina Rio stories have speaker names.");
         Assert.IsTrue(pipeline.Translated.Values.SelectMany(t => t.Values).Contains(GamePipeline.Choice), "Every test game has a menu.");
+        Assert.IsTrue(pipeline.Translated.Values.SelectMany(t => t.Values).Contains(GamePipeline.Interface), "Every test game has interface text.");
+        (string container, string picture, RgbaImage pixels) = pipeline.EditedPicture ?? throw new AssertFailedException("Every test game has interface pictures.");
+        StringAssert.Contains(pipeline.Repack.Out, "Added 1 edited interface image.");
+
         string build = Path.Combine(pipeline.Project, "build");
-        IReadOnlyDictionary<string, string> owners = ((IEngine)engine).AssignPatchArchives(pipeline.Game.Folder, [.. pipeline.Translated.Keys]);
-        foreach ((string script, string archive) in owners)
+        IReadOnlyDictionary<string, string> owners = ((IEngine)engine).AssignPatchArchives(pipeline.Game.Folder, [.. pipeline.Translated.Keys, container]);
+        foreach ((string file, string archive) in owners)
         {
             string original = Installer.FindOriginal(pipeline.Game.Folder, archive);
             using var keys = (WarcReader)engine.Archive!.Open(original);
@@ -101,13 +114,31 @@ public sealed class ShiinaRioGameTests
             patch.Scheme = keys.Scheme;
             patch.EngineVersion = keys.EngineVersion;
             using var output = new MemoryStream();
-            await patch.ExtractAsync(patch.WarcEntries.Single(e => e.Path.Equals(script, StringComparison.OrdinalIgnoreCase)), output, CancellationToken.None);
+            await patch.ExtractAsync(patch.WarcEntries.Single(e => e.Path.Equals(file, StringComparison.OrdinalIgnoreCase)), output, CancellationToken.None);
 
-            pipeline.AssertTranslated(script, output.ToArray(), RioText.LenientShiftJis.GetString);
+            if (file == container)
+            {
+                AssertPicture(S25Image.Open(output.ToArray()), S25Image.Open(File.ReadAllBytes(Path.Combine(pipeline.Project, "raw", container))), picture, pixels);
+            }
+            else
+            {
+                pipeline.AssertTranslated(file, output.ToArray(), RioText.LenientShiftJis.GetString);
+            }
+
             CollectionAssert.AreEqual(
                 keys.WarcEntries.Select(e => e.Path).ToArray(), patch.WarcEntries.Select(e => e.Path).ToArray(), $"{archive} keeps every entry.");
         }
 
         pipeline.AssertNothingInstalled();
+    }
+
+    /// <summary>The edited frame is in the patched file, and every other frame looks as in the game's.</summary>
+    private static void AssertPicture(S25Image patched, S25Image original, string edited, RgbaImage pixels)
+    {
+        CollectionAssert.AreEqual(original.Pictures.ToArray(), patched.Pictures.ToArray());
+        foreach (string name in original.Pictures)
+        {
+            Assert.IsTrue(patched.Decode(name).LooksLike(name == edited ? pixels : original.Decode(name)), name);
+        }
     }
 }

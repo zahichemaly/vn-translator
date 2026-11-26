@@ -20,8 +20,8 @@ there are any.
 - **Placeholders that don't match the Japanese:** a `{placeholder}` is missing, added or changed.
 - **Text the game would misread,** such as characters it treats as formatting.
 - **Speaker names the game can't show,** in `names.json`, for example names too long for the game.
-- **Interface pictures in another format** than the game's original, in `translation\images`: the game couldn't
-  read them (see [Menus and interface](../interface.md#interface-pictures)).
+- **Interface pictures in another format** than the game's original, in `translation\images`, or a PNG vnt can't
+  read: the game couldn't read them (see [Menus and interface](../interface.md#interface-pictures)).
 
 ## Shiina Rio games
 
@@ -44,6 +44,8 @@ These games can't show some characters, so `validate` reports each one as an err
 - **Speaker names** must be 18 bytes at most (18 plain letters, or 9 Japanese ones), the most the name plate
   shows. Longer names come out garbled or not at all, and much longer ones crash the game.
 - **Choices** are one line of at most 44 characters, which fits the menu box.
+- **Interface text** (menu bar, message boxes) is one line, no longer than the Japanese in bytes: its `note` says
+  how many characters fit (see [Menus and interface](../interface.md#shiina-rio-a-limit-for-each-line)).
 - **Long lines** aren't warnings: `repack` splits them into more messages (see
   [Word wrap](../word-wrap.md#shiina-rio-games)), and `validate` counts them.
 

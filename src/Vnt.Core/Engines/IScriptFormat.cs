@@ -24,6 +24,13 @@ public interface IScriptFormat
     IReadOnlyList<string> CheckTranslation(string translation);
 
     /// <summary>
+    /// Problems with <paramref name="translation"/> as the translation of <paramref name="unit"/>: those of
+    /// <see cref="CheckTranslation(string)"/>, and those that depend on the line, such as a translation longer than the
+    /// room the line has in a compiled script. <c>validate</c> and <c>translate</c> check with this one.
+    /// </summary>
+    IReadOnlyList<string> CheckTranslation(TextUnit unit, string translation) => CheckTranslation(translation);
+
+    /// <summary>
     /// What <see cref="CheckTranslation"/> enforces, as instructions for a translator, for example "Don't use '['".
     /// Sent to the AI model with every request. Empty when the format escapes everything itself.
     /// </summary>

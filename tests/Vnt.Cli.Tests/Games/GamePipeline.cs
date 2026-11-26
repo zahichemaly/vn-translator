@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Vnt.Cli.Tests.Fakes;
 using Vnt.Core.Engines;
+using Vnt.Core.Images;
 using Vnt.Core.Models;
 using Vnt.Testing;
 
@@ -63,6 +64,12 @@ internal sealed class GamePipeline : IDisposable
     /// <summary>The interface image edited, as its path in the game, and its new bytes; null when there's none.</summary>
     public (string Path, byte[] Bytes)? EditedImage { get; private set; }
 
+    /// <summary>
+    /// The picture edited when the first interface image is one inside a file in the engine's own format: that file's
+    /// path in the game, the picture's name in it, and its new pixels.
+    /// </summary>
+    public (string Container, string Picture, RgbaImage Pixels)? EditedPicture { get; private set; }
+
     /// <summary>The game's files and their sizes and times, before the pipeline ran.</summary>
     public IReadOnlyList<string> GameFiles { get; }
 
@@ -99,9 +106,11 @@ internal sealed class GamePipeline : IDisposable
         Translate(storyFile, StoryScript, line, Dialogue);
         DialogueId = line["id"]!.GetValue<string>();
 
-        // Interface lines in a subfolder: a file at the archive's root may be one a patch can't replace.
+        // Interface lines the format takes this translation for. With a patch that's a new archive, only in a subfolder:
+        // a file at the archive's root may be one the patch can't replace.
         if (files.SelectMany(f => Units(f.Root).Select(u => (f.File, Script: f.Root["script"]!.GetValue<string>(), Unit: u)))
-                .FirstOrDefault(x => Kind(x.Unit) == "system" && x.Script.Contains('/', StringComparison.Ordinal) && Usable(x.Unit)) is { Unit: not null } ui)
+                .FirstOrDefault(x => Kind(x.Unit) == "system" && Usable(x.Unit) && Takes(x.Script, x.Unit, Interface)
+                    && (Engine.Patch == PatchKind.ReplacesArchive || x.Script.Contains('/', StringComparison.Ordinal))) is { Unit: not null } ui)
         {
             Translate(ui.File, ui.Script, ui.Unit, Interface);
         }
@@ -128,9 +137,27 @@ internal sealed class GamePipeline : IDisposable
         string images = Path.Combine(translation, "images");
         if (Directory.Exists(images) && Directory.EnumerateFiles(images, "*.png", SearchOption.AllDirectories).Order(StringComparer.Ordinal).FirstOrDefault() is { } picture)
         {
-            byte[] edited = [.. File.ReadAllBytes(picture), 0];
-            File.WriteAllBytes(picture, edited);
-            EditedImage = (Path.GetRelativePath(images, picture).Replace('\\', '/'), edited);
+            string path = Path.GetRelativePath(images, picture).Replace('\\', '/');
+            JsonObject entry = JsonNode.Parse(File.ReadAllText(Path.Combine(Project, "store", "images.json")))!["images"]!.AsArray()
+                .Select(i => i!.AsObject()).Single(i => i["path"]!.GetValue<string>() == path);
+            if (entry["container"] is { } container)
+            {
+                // A picture vnt converted from the engine's own format counts as edited only when its pixels change.
+                RgbaImage pixels = Png.Decode(File.ReadAllBytes(picture));
+                for (int i = 0; i < Math.Min(pixels.Pixels.Length, 4 * 16); i += 4)
+                {
+                    (pixels.Pixels[i], pixels.Pixels[i + 1], pixels.Pixels[i + 2], pixels.Pixels[i + 3]) = (255, 0, (byte)i, 255);
+                }
+
+                File.WriteAllBytes(picture, Png.Encode(pixels));
+                EditedPicture = (container.GetValue<string>(), entry["picture"]!.GetValue<string>(), pixels);
+            }
+            else
+            {
+                byte[] edited = [.. File.ReadAllBytes(picture), 0];
+                File.WriteAllBytes(picture, edited);
+                EditedImage = (path, edited);
+            }
         }
 
         Import = await Cli.RunOkAsync("import");
@@ -191,6 +218,18 @@ internal sealed class GamePipeline : IDisposable
 
     /// <summary>A line without codes, which a translation must keep as placeholders.</summary>
     private static bool Usable(JsonObject unit) => !unit["source"]!.GetValue<string>().Contains('{', StringComparison.Ordinal);
+
+    /// <summary>Whether the script's format takes <paramref name="english"/> as the line's translation, for its room.</summary>
+    private bool Takes(string script, JsonObject unit, string english) =>
+        Engine.ScriptFormats.First(f => f.CanHandle(script)).CheckTranslation(
+            new TextUnit
+            {
+                Id = unit["id"]!.GetValue<string>(),
+                Kind = TextKind.System,
+                Source = unit["source"]!.GetValue<string>(),
+                Context = new TextContext(0),
+            },
+            english).Count == 0;
 
     private static List<string> Snapshot(string folder) =>
         [.. new DirectoryInfo(folder).EnumerateFiles().OrderBy(f => f.Name, StringComparer.Ordinal).Select(f => $"{f.Name} {f.Length} {f.LastWriteTimeUtc:O}")];

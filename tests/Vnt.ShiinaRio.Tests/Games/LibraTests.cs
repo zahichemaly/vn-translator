@@ -3,6 +3,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Vnt.Core;
 using Vnt.Core.Engines;
 using Vnt.Core.Pipeline;
+using Vnt.ShiinaRio.S25;
 using Vnt.ShiinaRio.Warc;
 using Vnt.Testing;
 
@@ -25,6 +26,39 @@ public sealed class LibraTests
     private const string ProbeDigest = "e0136dde9591976e87ad50489cac3d83adb6c20e46304141f247cd292416c41e";
 
     private static string GameOrSkip() => TestGames.FolderOrSkip("libra");
+
+    /// <summary>
+    /// The title screen this install shows, TITLE2.S25 of the X-rated patch's LIBRAES_P1.WAR: its frames are incremental
+    /// and share rows, the START button's highlight (11) with its pressed state (12), the background (0) with its
+    /// variant (1). Replacing one rewrites the other of its pair, which looks the same; in the game, the rewritten
+    /// background and the edited highlight both showed right (dev-docs/games/libra.md). Checked against s25_survey.py:
+    /// 53 frames, all incremental.
+    /// </summary>
+    [TestMethod]
+    public async Task ReplacingAFrameOfTheTitleScreen_RewritesTheFramesSharingItsRows_LookingTheSame()
+    {
+        S25Image title = await InterfacePictures.OpenAsync(GameOrSkip(), "LIBRAES_P1.WAR", "TITLE2.S25");
+        Assert.AreEqual(53, title.Pictures.Count);
+        Assert.IsTrue(title.Frames.Values.All(f => f.Incremental));
+
+        CollectionAssert.AreEquivalent(
+            new[] { title.Frame(11)!.Offset, title.Frame(12)!.Offset }, InterfacePictures.AssertReplacing(title, "0011").ToArray());
+        CollectionAssert.AreEquivalent(
+            new[] { title.Frame(0)!.Offset, title.Frame(1)!.Offset }, InterfacePictures.AssertReplacing(title, "0001").ToArray());
+    }
+
+    /// <summary>
+    /// The system pictures (577 incremental frames and 2 that aren't, in s25_survey.py): replacing a menu button keeps
+    /// every other frame looking the same.
+    /// </summary>
+    [TestMethod]
+    public async Task ReplacingAFrameOfTheSystemPictures_LeavesEveryOtherFrameLookingTheSame()
+    {
+        S25Image system = await InterfacePictures.OpenAsync(GameOrSkip(), "LIBRAES_D.WAR", "SYS.S25");
+        Assert.AreEqual(579, system.Pictures.Count);
+
+        InterfacePictures.AssertReplacing(system, system.Pictures[system.Pictures.Count / 2]);
+    }
 
     [TestMethod]
     public async Task KeysFromTheExe_AndTheKnownGamesSteps_DecryptEveryScript()

@@ -108,6 +108,23 @@ python -I -X utf8 .claude/skills/new-game-bringup/scripts/warc_index.py "<game>\
 | `.TXT` files that aren't story | A font's license read as messages | `ROUNDED-X-MGENPLUS-1M.TXT` in `NUKITASHI_D.WAR` |
 | flags | `0x40000000`/`0x20000000` need the known game's decode table | Most of NUKITASHI's entries |
 
+Then the interface: the text of the `.SCN` system scripts, and the `.S25` pictures vnt offers (the data
+archive's, and any the scripts load):
+
+```
+python -I -X utf8 .claude/skills/new-game-bringup/scripts/scn_ui_survey.py "<project>\raw\START.SCN" "<project>\raw\PLAUNCH.SCN"
+python -I -X utf8 .claude/skills/new-game-bringup/scripts/s25_survey.py select "<game>" "<project>\raw"
+python -I -X utf8 .claude/skills/new-game-bringup/scripts/s25_survey.py compare "<project>\raw" "<project>\store\originals"
+```
+
+| Survey line | What to check | What happened before |
+|---|---|---|
+| interface texts | vnt's `system` lines; the room is the Japanese's bytes | NUKITASHI: 11, with its menu bar |
+| developer errors | Left out; a player-facing message mistaken for one stays Japanese | `$EX,…エラー` messages in all three games |
+| pictures per file | vnt's "interface images" count; a patch's or update's own screens | Libra draws its title from the X-rated patch's `TITLE2.S25` |
+| `compare` | vnt's PNGs match the probe's decoding | Incremental frames (Libra) decode once per row reference |
+| named but not shipped | Scripts name pictures the game doesn't have | NUKITASHI's `b\eyecom*.s25` |
+
 **Read the game's own scripts** when they're readable (`raw/`, or the extracted folder). They settle questions
 the survey can't:
 - **`system/Initialize.tjs`:** patch loading order, flat patches.

@@ -80,6 +80,13 @@ public interface IEngine
     bool IsUiImage(string? archivePath, string entryPath) => false;
 
     /// <summary>
+    /// The engine's own image formats, such as Shiina Rio's <c>.S25</c>. An interface image (<see cref="IsUiImage"/>)
+    /// in one of them is offered as one PNG per picture it holds, and edited pictures are written back into a copy of
+    /// the file. Images in formats ordinary editors open (PNG, JPEG, BMP) are offered as they are.
+    /// </summary>
+    IReadOnlyList<Images.IImageContainerFormat> ImageContainers => [];
+
+    /// <summary>
     /// A report for <c>vnt inspect</c>: the game's archives, signs of encryption, script formats and anything
     /// else that decides how the game can be translated.
     /// </summary>

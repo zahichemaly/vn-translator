@@ -8,14 +8,13 @@ nav_order: 5
 # Menus and interface
 
 Besides the story, a player sees the game's interface: the title menu, buttons, the window's menu bar, yes/no
-questions and settings screens. vnt extracts the interface text and pictures of KiriKiri games along with the
-story, so you can translate them in the same project.
+questions and settings screens. vnt extracts the interface text and pictures of KiriKiri and Shiina Rio games
+along with the story, so you can translate them in the same project.
 
 ## Interface text
 
-`vnt unpack` reads the text of the window's menu bar, captions, tooltips and message boxes from the game's `.tjs`
-scripts. It's exported with the story, one translation file per script, with `"kind": "system"` and a `note`
-saying where the text appears:
+`vnt unpack` reads the interface text the game's scripts hold. It's exported with the story, one translation file
+per script, with `"kind": "system"` and a `note` saying where the text appears:
 
 ```json
 {
@@ -28,6 +27,10 @@ saying where the text appears:
 }
 ```
 
+- **KiriKiri:** the window's menu bar, captions, tooltips and message boxes in the game's `.tjs` scripts.
+- **Shiina Rio:** the window's menu bar, message boxes for players (such as the request to insert the game disc),
+  and `《選択肢》`, the label of the choices you made in the text history. They're in the compiled `.SCN` system
+  scripts.
 - **Shortcut keys:** in a menu, `&` before a letter marks the key that opens it, as in `ファイル(&F)`. Keep one:
   write `&File`, or `File(&F)`.
 - **Placeholders:** values the game fills in, such as `{$name}`, codes like `{%d}`, and tabs (`{\t}`, which line
@@ -40,8 +43,28 @@ saying where the text appears:
     many lines it left out.
   - **Text in scripts the game reads before any patch,** such as the scripts at the root of `data.xp3`.
     `unpack` warns about them.
-  - **Text built from pieces** while the game runs, and messages only developers see in debug tools aren't all
-    found.
+  - **Text built from pieces** while the game runs, and messages only developers see, such as errors about the
+    scripts' own commands, aren't all found.
+
+### Shiina Rio: a limit for each line
+
+A Shiina Rio system script stores its text inside compiled code, where nothing can move. A translation replaces
+the Japanese in place, so it can take at most as many bytes: each Japanese character makes room for two English
+letters. The `note` says how many characters fit:
+
+```json
+{
+  "id": "START.SCN#t007",
+  "kind": "system",
+  "source": "ウィンドウサイズ",
+  "translation": "Window size",
+  "context": { "order": 7, "note": "menu item in the window's menu bar; at most 16 characters" }
+}
+```
+
+- **A shorter translation** is filled with spaces.
+- **A longer one** is an error in `validate`, and `repack` refuses it.
+- **One line:** no line breaks.
 
 ## Interface pictures
 
@@ -68,14 +91,48 @@ translation\images\
 Interface images: 3 of 337 edited.
 ```
 
-- **Undoing an edit:** copy the original back from the project's `raw` folder and run `vnt import`.
+- **Undoing an edit:** copy the original back (see below) and run `vnt import`.
+  - **KiriKiri:** from the project's `raw` folder.
+  - **Shiina Rio:** from `store\originals`.
 - **Story art isn't extracted:** backgrounds, character sprites, event CGs, transition masks and thumbnails.
 - **KiriKiri's own `.tlg` pictures** aren't offered: ordinary image editors can't open them.
 - **Game updates:** after `vnt unpack` again, your imported pictures are kept unless the game changed the
   original. Then vnt warns, and your copy waits in `translation\images` for you to check.
 
+### Shiina Rio pictures
+
+Shiina Rio games keep their pictures in `.S25` files, which image editors can't open. Each file holds the pieces of
+one screen: the background, every button in each of its states (normal, highlighted, pressed), captions and
+numbers. vnt converts each piece into a PNG, in a folder named after the file, with the piece's number:
+
+```
+translation\images\
+  TITLE.S25\
+    0000.png        the title screen's background
+    0011.png        the START button
+    0012.png        the START button, highlighted
+  SYS.S25\
+    ...
+```
+
+- **Where they come from:**
+  - **The game's data archive,** the one named like `BR_D.WAR`: the title screen, menus, save and settings
+    screens, warnings and the credits.
+  - **Any `.S25` the system scripts load,** wherever it is: a patch's new title screen, an update's new screen.
+  - **Left out:** thumbnails of CGs and scenes, the glyphs the game draws for ruby text, and plain black or white
+    screens.
+- **Many pieces:** a game has hundreds to a few thousand. Most have no Japanese; sort by size or look at the
+  thumbnails in Explorer to find the ones that do. Buttons come in several states: edit each one.
+- **Edit and save as PNG,** with transparency where the original has it. Any kind of PNG works.
+- **Saving again without changes** doesn't count as an edit: vnt compares the pixels, not the files.
+- **In the patch:** `repack` writes the edited pieces into a copy of the `.S25` file, and the game draws each where
+  the original was. The archive that holds the file, usually the data archive, is then one of the archives the
+  patch replaces.
+- **Files extracted by another tool** (`unpack --from-folder`): their `.S25` files aren't offered, since vnt can't
+  tell which archive each came from.
+
 ## Which games
 
-Interface text and pictures are read from **KiriKiri** games. Shiina Rio games give story text only, for now.
+Interface text and pictures are read from **KiriKiri** and **Shiina Rio** games.
 
 <!-- {% endraw %} -->

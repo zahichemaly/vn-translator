@@ -190,3 +190,75 @@ its first message is "So bright...".
 - **17 menus, 36 options,** some with 3 options; one reference each. The longest English option has 39
   characters.
 - **vnt reads both layouts** and keeps the value bytes when it writes a menu back. Not checked in this game.
+
+## Interface pictures (2026-11-27)
+
+The title screen, menus, buttons and settings screens are `.S25` images in `LIBRAES_D.WAR`, as in the other two
+Shiina Rio games. Read with our own code from the layout below (GARbro's S25 reader was read, not copied), checked
+by `s25_survey.py`, an independent probe in the bring-up skill.
+
+- **File:** `S25\0`, the slot count, then one 4-byte offset per slot (0 for an empty slot). The game refers to
+  frames by slot number; a screen's file has hundreds to thousands of slots, most empty.
+- **Frame:** width, height, x, y (where the game draws it) and flags, 4 bytes each, then one offset per row. Some
+  frames are 0×0 (three in NUKITASHI's `SYS.S25`).
+- **Row:** a 2-byte length, a padding byte when that leaves an odd offset, then packets at even offsets. Each starts
+  with 2 bytes: the method in bits 13–15, bytes to skip in bits 11–12, the pixel count in bits 0–10 (0: a 4-byte
+  count follows).
+  - **Method 2:** a list of blue-green-red pixels; **3:** one repeated; **4:** a list of alpha-blue-green-red
+    pixels; **5:** one repeated; **0, 1:** transparent pixels.
+  - **Alpha is straight,** not premultiplied: semi-transparent pixels often have colour values above their alpha.
+  - **Alignment, in all three games:** frames start at offsets divisible by 4, and the data of methods 3, 4 and 5
+    at offsets divisible by 4, through the skip bits. Method 2's data starts anywhere.
+- **Rows are shared:** frames reuse each other's rows (a button's states, a screen's two backgrounds), and a frame
+  repeats a row. The title screen shares 1,714 rows that hold pixel data.
+- **Incremental frames** (flags bit 31): only this game (2.50) has them, for almost all its interface frames; the
+  other 2.50 game, NUKITASHI, has none.
+  - **What they are:** in methods 2 and 4, each byte is stored as the difference from the same byte of the pixel
+    before.
+  - **Undone once per reference:** the engine undoes the difference once for every reference to the row in the
+    whole file. A row two frames share is stored differenced twice. Decoding it once gave a garbled title screen;
+    decoding it once per reference gave the right one.
+  - **What that means for patches:** a frame that stops using a shared row changes how often the engine undoes it,
+    so the frames still using it would change.
+- **How vnt writes a patch** (`S25Image.Replace`):
+  - **Appended, never in place:** the new frame goes at the end of the file, not incremental, and its slot points
+    at it. The old data stays unused, so no other frame moves.
+  - **Incremental neighbours:** when the replaced frame shares rows with an incremental frame, directly or through
+    others, all of those frames are written again, decoded as they looked. Replacing the title's START button
+    rewrites the frames sharing its rows; the other frames keep their data.
+  - **Encoding:** transparent runs, lists and repeats of 3 or more, with the games' alignment.
+- **Which files are the interface:**
+  - **The data archive's** (`*_D.WAR`), including the error screens the engine loads by itself (`ERRORE`, `ERRORF`,
+    `ERRORST`), which no script names.
+  - **Any `.S25` a system script loads:** string operands like `d\title2.s25`, where the part before the backslash
+    names an archive (`d` data, `u1` update, `dst` and `hp` here too). The gallery's tables of event CGs are data,
+    not operands.
+  - **Why both:** this install has the X-rated patch, and the game draws its title from `TITLE2.S25` (and its
+    system screens from `SYS2.S25`, `SYS_HP.S25`) in `LIBRAES_P1.WAR`, though the script names it `d\title2.s25`.
+    A first rule that took the data archive alone patched `TITLE.S25`, which this install never shows.
+  - **Left out:** thumbnails (`TH…`), glyphs (`RUBY`, `GAIJI…`) and plain fills (`…BLACK`, `…WHITE`, `DUMMY…`).
+  - **Here:** 1,496 frames in 18 files: 15 of `LIBRAES_D.WAR` (among them `TITLE.S25`, 27 frames; `SYS.S25`, 579;
+    the four staff rolls, 10 each, one 639×23,492), and `TITLE2` (53), `SYS2` (614) and `SYS_HP` (5) of
+    `LIBRAES_P1.WAR`.
+- **Checked:** vnt's PNGs match the probe's decoding for all 660 frames of `TITLE`, `EX`, `ERRORST`, `B_LOGO` and
+  `SYS`.
+
+### In the game (2026-11-27)
+
+Patches built by the release `vnt.exe` (`unpack`, `export`, a painted copy, `import`, `repack`, `install`),
+installed in the game folder, the game started and its window captured; `vnt uninstall` afterwards.
+
+- **The archives replaced:** `LIBRAES_P1.WAR` (for `TITLE2.S25`; its 66 story scripts copied as they were) and
+  `LIBRAES_S.WAR` (`START.SCN`, with `《選択肢》` translated in place).
+- **Round 1, `TITLE.S25` in `LIBRAES_D.WAR`:** the game started, but its title showed the original buttons. That's
+  how the patch archive's `TITLE2.S25` turned up.
+- **Round 2, `TITLE2.S25`'s START button, all three states painted:** the painted button showed where the
+  original was, in its normal and highlighted states. The rest of the screen was unchanged.
+- **Round 3, the incremental rewrite:** only the highlight (11) and the background's variant (1) painted.
+  - **What vnt rewrote:** the pressed state (12) and the background (0), unedited, because they share rows with
+    those two.
+  - **What showed:** the title's background, frame 0, rewritten from vnt's decoding, looked exactly as before. The
+    painted highlight showed on hovering. Frame 1 isn't on this screen.
+- **The menu bar** reads `Exit` and `Window Size`: this English release's translation of the same `AC 08` menu
+  items vnt offers in NUKITASHI (`終了`, `ウィンドウサイズ`).
+- **Not checked:** the choice label in the text history (it needs a choice first).

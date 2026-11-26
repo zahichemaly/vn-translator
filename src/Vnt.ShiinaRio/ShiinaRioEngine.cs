@@ -1,7 +1,9 @@
 using Vnt.Core;
 using Vnt.Core.Engines;
+using Vnt.Core.Images;
 using Vnt.Core.Pipeline;
 using Vnt.Core.Text;
+using Vnt.ShiinaRio.S25;
 using Vnt.ShiinaRio.Scn;
 using Vnt.ShiinaRio.Txt;
 using Vnt.ShiinaRio.Warc;
@@ -218,6 +220,86 @@ public sealed class ShiinaRioEngine : IEngine
 
     /// <summary>The engine finds files by name; archives have no folders.</summary>
     public string GetOverrideKey(string entryPath) => Path.GetFileName(entryPath).ToLowerInvariant();
+
+    /// <summary>
+    /// The interface pictures (dev-docs/games/libra.md, "Interface pictures"):
+    /// <list type="bullet">
+    /// <item><b>The data archive's <c>.S25</c> files,</b> the archive named like <c>BR_D.WAR</c>: the title screen, menus
+    /// and their buttons, the save, load and settings screens, warnings, the credits, and the error screens the engine
+    /// loads by itself.</item>
+    /// <item><b>Any <c>.S25</c> the system scripts load by name,</b> such as <c>d\title2.s25</c>: the versions of those
+    /// screens that a patch or an update archive adds. Libra's X-rated patch draws its title from <c>TITLE2.S25</c> in
+    /// <c>LIBRAES_P1.WAR</c>, and BLOODY RONDO's update its dictionary from <c>WORDDIC2.S25</c> in
+    /// <c>BR_U1.WAR</c>.</item>
+    /// </list>
+    /// The other archives hold story art: backgrounds, sprites, faces and event CGs. Left out: thumbnails of CGs,
+    /// scenes and saves (<c>TH…</c>), the glyphs drawn for ruby and special characters (<c>RUBY</c>, <c>GAIJI…</c>), and
+    /// plain fills (<c>…BLACK</c>, <c>…WHITE</c>, <c>DUMMY…</c>). Files from a folder can't be told apart, so none are
+    /// offered.
+    /// </summary>
+    public bool IsUiImage(string? archivePath, string entryPath)
+    {
+        if (archivePath is null || !S25Images.CanHandle(entryPath))
+        {
+            return false;
+        }
+
+        string name = Path.GetFileNameWithoutExtension(entryPath);
+        if (name.StartsWith("TH", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("GAIJI", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("DUMMY", StringComparison.OrdinalIgnoreCase)
+            || name.Equals("RUBY", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith("BLACK", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith("WHITE", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return IsDataArchive(archivePath)
+            || PicturesTheScriptsLoad(Path.GetDirectoryName(Path.GetFullPath(archivePath))!).Contains(Path.GetFileName(entryPath));
+    }
+
+    /// <summary>The <c>.S25</c> files each game folder's system scripts load, read once per folder.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlySet<string>> _scriptPictures =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The file names of the <c>.S25</c> pictures the game's <c>.SCN</c> system scripts load (see
+    /// <see cref="ScnStrings.PictureNames"/>), from the archives the game reads them from.
+    /// </summary>
+    internal IReadOnlySet<string> PicturesTheScriptsLoad(string gameDirectory) =>
+        _scriptPictures.GetOrAdd(gameDirectory, directory =>
+        {
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string path in FindArchives(directory, null))
+            {
+                try
+                {
+                    using IArchiveReader reader = Archive!.Open(path);
+                    foreach (ArchiveEntry entry in reader.Entries.Where(e => IsSystemScript(e.Path)))
+                    {
+                        using var output = new MemoryStream();
+                        reader.ExtractAsync(entry, output, CancellationToken.None).GetAwaiter().GetResult();
+                        names.UnionWith(ScnStrings.PictureNames(output.ToArray()));
+                    }
+                }
+                catch (Exception ex) when (ex is VntException or IOException or InvalidDataException or UnauthorizedAccessException)
+                {
+                    // A script vnt can't read names no pictures; unpack reports the script itself.
+                }
+            }
+
+            return names;
+        });
+
+    /// <summary>The <c>.S25</c> images: each frame is offered as a PNG.</summary>
+    public IReadOnlyList<IImageContainerFormat> ImageContainers { get; } = [S25Images];
+
+    private static S25Format S25Images { get; } = new();
+
+    /// <summary>Whether the archive is the game's data archive, such as <c>BR_D.WAR</c> or <c>NUKITASHI_D.WAR</c>.</summary>
+    internal static bool IsDataArchive(string archivePath) =>
+        Path.GetFileNameWithoutExtension(ArchiveName(archivePath)).EndsWith("_D", StringComparison.OrdinalIgnoreCase);
 
     public bool IsReplaceable(string archivePath, string entryPath) => true;
 

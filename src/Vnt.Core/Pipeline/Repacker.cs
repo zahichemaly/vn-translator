@@ -1,4 +1,5 @@
 using Vnt.Core.Engines;
+using Vnt.Core.Images;
 using Vnt.Core.Models;
 using Vnt.Core.Projects;
 using Vnt.Core.Storage;
@@ -166,7 +167,7 @@ public sealed class Repacker
             }
         }
 
-        List<(string Image, string Stored)> images = options.WrapTest ? [] : await FindEditedImagesAsync(project, cancellationToken);
+        List<(ImageEntry Image, string Stored)> images = options.WrapTest ? [] : await FindEditedImagesAsync(project, cancellationToken);
         if (work.Count == 0 && images.Count == 0)
         {
             throw new VntException("Nothing to repack: no translations have been imported yet. Run 'vnt import' first.");
@@ -221,17 +222,33 @@ public sealed class Repacker
         }
 
         int scriptCount = packFiles.Count;
-        foreach ((string image, string stored) in images)
+        void AddFile(string path, string file)
         {
-            string entryPath = engine.GetPatchEntryPath(image);
-            if (!entryOwners.TryAdd(entryPath, image))
+            string entryPath = engine.GetPatchEntryPath(path);
+            if (!entryOwners.TryAdd(entryPath, path))
             {
                 throw new VntException(
-                    $"{entryOwners[entryPath]} and {image} would both be stored as '{entryPath}' in the patch, " +
+                    $"{entryOwners[entryPath]} and {path} would both be stored as '{entryPath}' in the patch, " +
                     "so one would hide the other in the game.");
             }
 
-            packFiles.Add(new PackFile(entryPath, stored));
+            packFiles.Add(new PackFile(entryPath, file));
+        }
+
+        foreach ((ImageEntry image, string stored) in images.Where(i => i.Image.Container is null))
+        {
+            AddFile(image.Path, stored);
+        }
+
+        // Pictures inside a file in the engine's own format go back into a copy of that file.
+        foreach (IGrouping<string, (ImageEntry Image, string Stored)> group in images
+                     .Where(i => i.Image.Container is not null)
+                     .GroupBy(i => i.Image.Container!, StringComparer.Ordinal))
+        {
+            string target = SafePaths.Combine(filesDirectory, group.Key);
+            FileSystem.EnsureParentDirectory(target);
+            await File.WriteAllBytesAsync(target, await RebuildContainerAsync(project, engine, group.Key, group, cancellationToken), cancellationToken);
+            AddFile(group.Key, target);
         }
 
         if (!replaces)
@@ -273,20 +290,57 @@ public sealed class Repacker
         return new RepackResult(patchPaths, scriptCount, lineCount, names.Count, testInfo, encryption, shrunk, smallestScale, split, images.Count);
     }
 
-    /// <summary>The interface images with an imported edit in <c>store/images</c>, by path, with the edited file.</summary>
-    private static async Task<List<(string Image, string Stored)>> FindEditedImagesAsync(Project project, CancellationToken cancellationToken)
+    /// <summary>The interface images with an imported edit in <c>store/images</c>, with the edited file.</summary>
+    private static async Task<List<(ImageEntry Image, string Stored)>> FindEditedImagesAsync(Project project, CancellationToken cancellationToken)
     {
-        var edited = new List<(string, string)>();
+        var edited = new List<(ImageEntry, string)>();
         foreach (ImageEntry image in await ImageFiles.ReadListAsync(project, cancellationToken))
         {
             string stored = ImageFiles.EditPath(project.StoreDirectory, image.Path);
             if (File.Exists(stored))
             {
-                edited.Add((image.Path, stored));
+                edited.Add((image, stored));
             }
         }
 
         return edited;
+    }
+
+    /// <summary>The game's file <paramref name="container"/> (its original in <c>raw/</c>) with the edited pictures in it.</summary>
+    private static async Task<byte[]> RebuildContainerAsync(
+        Project project, IEngine engine, string container, IEnumerable<(ImageEntry Image, string Stored)> edits, CancellationToken cancellationToken)
+    {
+        IImageContainerFormat format = engine.ImageContainers.FirstOrDefault(f => f.CanHandle(container))
+            ?? throw new VntException($"{container} is in a format this version of vnt can't write.");
+        string rawPath = SafePaths.Combine(project.RawDirectory, container);
+        if (!File.Exists(rawPath))
+        {
+            throw new VntException($"The original {container} is missing from {project.RawDirectory}. Run 'vnt unpack' again.");
+        }
+
+        var pictures = new Dictionary<string, RgbaImage>(StringComparer.Ordinal);
+        foreach ((ImageEntry image, string stored) in edits)
+        {
+            try
+            {
+                pictures[image.Picture ?? throw new VntException($"{ImageFiles.ListPath(project)} doesn't say which picture {image.Path} is. Run 'vnt unpack' again.")] =
+                    Png.Decode(await File.ReadAllBytesAsync(stored, cancellationToken));
+            }
+            catch (InvalidDataException ex)
+            {
+                throw new VntException(
+                    $"{ImageFiles.FolderName}/{image.Path} can't be read ({ex.Message}). Save it again as an ordinary PNG and run 'vnt import'.");
+            }
+        }
+
+        try
+        {
+            return format.Open(await File.ReadAllBytesAsync(rawPath, cancellationToken)).Replace(pictures);
+        }
+        catch (InvalidDataException ex)
+        {
+            throw new VntException($"Couldn't put the edited pictures into {container}: {ex.Message}.");
+        }
     }
 
     private static void RequirePatchFileName(Project project, string patchFileName)
