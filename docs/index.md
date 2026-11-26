@@ -3,10 +3,10 @@ title: Home
 layout: home
 nav_order: 1
 permalink: /
-description: "User documentation for vnt, a command-line tool that translates Japanese visual novels into English."
+description: "User documentation for VNT, a command-line tool that translates Japanese visual novels into English."
 ---
 
-# vnt
+# VNT
 
 `vnt` is a command-line tool for translating Japanese visual novels into English. It extracts a game's text
 into JSON files for translation, then builds the translated text into a patch that the game loads. The game's

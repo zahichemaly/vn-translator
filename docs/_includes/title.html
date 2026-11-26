@@ -1,0 +1,6 @@
+{%- comment -%}
+  Replaces the theme's _includes/title.html (Just the Docs v0.10.1), which writes only the site title: this draws
+  the icon (favicon.ico, a copy of the repository's icon.ico) before it, in the top-left corner of every page.
+{%- endcomment -%}
+<img src="{{ '/favicon.ico' | relative_url }}" alt="" width="32" height="32" style="margin-right: 0.5rem;">
+{{ site.title }}

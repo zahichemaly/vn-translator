@@ -1,8 +1,9 @@
 # vnt: VN Translator
 
 A command-line tool that unpacks a Japanese visual novel's text, exports it to JSON for translation, and repacks
-the translation into a patch the game loads. KiriKiri is the first engine. User docs: [README.md](README.md) and
-the site in [docs/](docs/index.md). Plan and decisions: [dev-docs/PLAN.md](dev-docs/PLAN.md).
+the translation into a patch the game loads. KiriKiri is the first engine. User docs: the site in
+[docs/](docs/index.md); [README.md](README.md) stays minimal and links to it. Plan and decisions:
+[dev-docs/PLAN.md](dev-docs/PLAN.md).
 
 ## Layout
 
