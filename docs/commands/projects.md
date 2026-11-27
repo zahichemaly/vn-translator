@@ -17,13 +17,14 @@ vnt projects
 ```
 
 ```
+  NAME       ENGINE    GAME FOLDER
 * SomeVN     KiriKiri  D:\Games\SomeVN
   OtherGame  KiriKiri  D:\Games\OtherGame
 
 Projects folder: C:\Tools\vnt\projects
 ```
 
-Each row shows the project's name, its engine and its game folder.
+Under the header, each row shows the project's name, its engine and its game folder.
 
 ## vnt use
 

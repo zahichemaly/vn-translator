@@ -207,8 +207,8 @@ internal static class PipelineCommands
         Project project = await OpenProjectAsync(services, invocation, context, ct);
         StatusResult result = await StatusReporter.RunAsync(project, ct);
 
-        int nameWidth = Math.Max("Script".Length, result.Scripts.Select(s => s.Script.Length).DefaultIfEmpty(0).Max());
-        context.Out.WriteLine($"{"Script".PadRight(nameWidth)}  {"Lines",7}  {"Translated",10}  {"Reviewed",8}  {"Machine",7}");
+        int nameWidth = Math.Max("SCRIPT".Length, result.Scripts.Select(s => s.Script.Length).DefaultIfEmpty(0).Max());
+        context.Out.WriteLine($"{"SCRIPT".PadRight(nameWidth)}  {"LINES",7}  {"TRANSLATED",10}  {"REVIEWED",8}  {"MACHINE",7}");
         foreach (ScriptStatus script in result.Scripts)
         {
             context.Out.WriteLine(

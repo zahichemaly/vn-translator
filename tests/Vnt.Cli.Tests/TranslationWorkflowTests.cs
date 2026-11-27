@@ -162,6 +162,8 @@ public sealed class TranslationWorkflowTests
 
             CliResult status = await cli.RunOkAsync("status");
 
+            AssertMentions(status.Out, "SCRIPT  ");
+            AssertMentions(status.Out, "  LINES  TRANSLATED  REVIEWED  MACHINE");
             AssertMentions(status.Out, Ch01);
             AssertMentions(status.Out, "Total: 1 of 5 lines translated (20.0%).");
             AssertMentions(status.Out, "Speaker names: 0 of 2 translated.");

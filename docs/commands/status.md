@@ -16,7 +16,7 @@ vnt status
 
 ```
 Project: SomeVN
-Script              Lines  Translated  Reviewed  Machine
+SCRIPT              LINES  TRANSLATED  REVIEWED  MACHINE
 scenario/ch01.ks      412         412       412        0
 scenario/ch02.ks      538         120       120        0
 scenario/ch03.ks      497           0         0        0
@@ -28,10 +28,10 @@ Interface images: 3 of 337 edited.
 
 | Column | Meaning |
 |---|---|
-| Lines | Lines in the script |
-| Translated | Lines with a translation |
-| Reviewed | Lines written or checked by a person |
-| Machine | Lines written by AI and not checked yet |
+| LINES | Lines in the script |
+| TRANSLATED | Lines with a translation |
+| REVIEWED | Lines written or checked by a person |
+| MACHINE | Lines written by AI and not checked yet |
 
 ## What it counts
 

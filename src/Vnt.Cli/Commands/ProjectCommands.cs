@@ -125,8 +125,9 @@ internal static class ProjectCommands
         }
         else
         {
-            int nameWidth = projects.Max(p => p.Name.Length);
-            int engineWidth = projects.Max(p => EngineName(services, p).Length);
+            int nameWidth = Math.Max("NAME".Length, projects.Max(p => p.Name.Length));
+            int engineWidth = Math.Max("ENGINE".Length, projects.Max(p => EngineName(services, p).Length));
+            context.Out.WriteLine($"  {"NAME".PadRight(nameWidth)}  {"ENGINE".PadRight(engineWidth)}  GAME FOLDER");
             foreach (Project project in projects)
             {
                 bool active = string.Equals(project.Name, workspace.ActiveProjectName, StringComparison.OrdinalIgnoreCase);

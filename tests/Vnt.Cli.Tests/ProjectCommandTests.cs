@@ -136,6 +136,20 @@ public sealed class ProjectCommandTests
     }
 
     [TestMethod]
+    public async Task Projects_ShowsAHeaderOverTheColumns()
+    {
+        using var cli = new TestCli();
+        string game = FakeGame.Create(cli.Temp, "A");
+        await cli.RunOkAsync("init", game);
+
+        string[] lines = (await cli.RunOkAsync("projects")).Out.Split(Environment.NewLine);
+
+        // The header widens the short columns, so each row lines up under it.
+        Assert.AreEqual("  NAME  ENGINE  GAME FOLDER", lines[0]);
+        Assert.AreEqual($"* A     Fake    {game}", lines[1]);
+    }
+
+    [TestMethod]
     public async Task Use_SwitchesTheActiveProject()
     {
         using var cli = new TestCli();
