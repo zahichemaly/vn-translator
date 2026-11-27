@@ -41,7 +41,11 @@ public static partial class ScnText
 
     /// <param name="text">A translation in the form <see cref="ToSource"/> produces.</param>
     /// <param name="escapeNewlines">Write line breaks as the escape <c>\n</c> instead of a newline character.</param>
-    public static string FromTranslation(string text, bool escapeNewlines = false)
+    /// <param name="escapeSymbols">
+    /// Write <c>%</c>, <c>$</c>, <c>&amp;</c>, <c>#</c> and <c>\</c> outside placeholders with a <c>\</c> before them, so
+    /// the game shows them instead of reading a code (<see cref="EscapedSymbols"/>). For message text only.
+    /// </param>
+    public static string FromTranslation(string text, bool escapeNewlines = false, bool escapeSymbols = false)
     {
         var result = new StringBuilder(text.Length);
         for (int i = 0; i < text.Length; i++)
@@ -61,6 +65,10 @@ public static partial class ScnText
             {
                 result.Append(NewlineEscape);
             }
+            else if (escapeSymbols && EscapedSymbols.Contains(c) && !(c == '\\' && i + 1 < text.Length && text[i + 1] == 'n'))
+            {
+                result.Append('\\').Append(c);
+            }
             else
             {
                 result.Append(c);
@@ -69,6 +77,17 @@ public static partial class ScnText
 
         return result.ToString();
     }
+
+    /// <summary>
+    /// The characters that start a code in message text, which KAGEX writes with a <c>\</c> before them to show them
+    /// as they are (<c>TagTextConverter.tjs</c>, which turns text into the form its text renderer reads): <c>%</c> font,
+    /// <c>$</c> a value, <c>&amp;</c> a picture, <c>#</c> a colour and <c>\</c> an escape: unescaped, <c>50% more</c>
+    /// loses the text after the <c>%</c> up to the next <c>;</c>. The speech copy needs its own care
+    /// (<see cref="ToSpeechText"/>).
+    /// <c>[</c> also starts a code (a ruby reading), but stays as written: translations can't contain it
+    /// (<see cref="ScnScriptFormat.CheckTranslation"/>). A translator's <c>\n</c> stays a line break.
+    /// </summary>
+    private const string EscapedSymbols = @"%$&#\";
 
     /// <summary>
     /// The text without codes or line breaks, as some games keep it next to the message for text-to-speech and
@@ -80,6 +99,15 @@ public static partial class ScnText
         string withoutCodes = ControlCode().Replace(unescaped, m => m.Value == NewlineEscape ? " " : "");
         return MultipleSpaces().Replace(withoutCodes.Replace('\n', ' '), " ").Trim();
     }
+
+    /// <summary>
+    /// The copy kept for text-to-speech: <paramref name="plainText"/> with <c>&amp;</c> and <c>$</c> in their full-width
+    /// forms. Before it plays a line without voice, KAGEX reads the line's speech copy, or its text when it has none, as
+    /// a TJS string with embedded expressions (<c>MainWindow.getSpeechText</c>, <c>applyInlineStringVariableExtract</c> in
+    /// <c>Utils.tjs</c>), where <c>&amp;…;</c> and <c>${…}</c> are expressions: a plain <c>&amp;</c> stopped Tsukikage with
+    /// "Syntax error" (dev-docs/games/tsukikage.md). The copy is only spoken, never shown.
+    /// </summary>
+    public static string ToSpeechText(string plainText) => plainText.Replace('&', '＆').Replace('$', '＄');
 
     /// <summary>The text with every <c>{placeholder}</c> removed and doubled braces left in place.</summary>
     public static string WithoutPlaceholders(string text)

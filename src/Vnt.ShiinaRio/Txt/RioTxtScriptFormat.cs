@@ -70,11 +70,42 @@ public sealed class RioTxtScriptFormat : IScriptFormat
     {
         (IReadOnlyList<RioLine> lines, IReadOnlyList<RioMessage> messages) = RioTxtParser.Parse(data);
         var replacements = new Dictionary<int, (int LastLine, byte[] Bytes)>();
+        var removed = new HashSet<int>();
         foreach (RioMessage message in messages)
         {
             string id = UnitId(path, message);
+            bool translated = content.Translations.TryGetValue(id, out string? translation) && translation != message.Source;
             string? speakerLine = null;
-            if (message.Speaker is { } speaker)
+            string? addedSpeakerLine = null;
+            if (translated && content.Speakers?.TryGetValue(id, out string? shown) == true)
+            {
+                // A test line's own speaker: a 【name】 line names the next message only.
+                if (shown.Length == 0)
+                {
+                    if (message.Speaker is { } own)
+                    {
+                        removed.Add(own.Line);
+                    }
+                }
+                else
+                {
+                    if (NameProblems(shown) is { Count: > 0 } problems)
+                    {
+                        throw new VntException($"The speaker name '{shown}' can't be used: {string.Join("; ", problems)}.");
+                    }
+
+                    speakerLine = $"【{shown}】";
+                    if (message.Speaker is { } own)
+                    {
+                        replacements[own.Line] = (own.Line, Encode(speakerLine, id));
+                    }
+                    else
+                    {
+                        addedSpeakerLine = speakerLine;
+                    }
+                }
+            }
+            else if (message.Speaker is { } speaker)
             {
                 speakerLine = lines[speaker.Line].Text;
                 if (content.Names.TryGetValue(speaker.Name, out string? english) && english != speaker.Name)
@@ -84,17 +115,18 @@ public sealed class RioTxtScriptFormat : IScriptFormat
                 }
             }
 
-            if (content.Translations.TryGetValue(id, out string? translation) && translation != message.Source)
+            if (translated)
             {
                 // A translation split into several messages (IScriptFormat.MessageBreak) gets a blank line and the
                 // speaker line again before each further part, so the name plate stays.
                 string newline = LineBreakAfter(data, lines[message.LastLine]);
                 string between = newline + newline + (speakerLine is null ? "" : speakerLine + newline);
-                replacements[message.FirstLine] = (message.LastLine, Encode(string.Join(between, ToGameText(translation, id)), id));
+                string text = (addedSpeakerLine is null ? "" : addedSpeakerLine + newline) + string.Join(between, ToGameText(translation!, id));
+                replacements[message.FirstLine] = (message.LastLine, Encode(text, id));
             }
         }
 
-        if (replacements.Count == 0)
+        if (replacements.Count == 0 && removed.Count == 0)
         {
             return data;
         }
@@ -102,6 +134,11 @@ public sealed class RioTxtScriptFormat : IScriptFormat
         using var output = new MemoryStream(data.Length + 256);
         for (int i = 0; i < lines.Count; i++)
         {
+            if (removed.Contains(i))
+            {
+                continue; // A speaker line taken away, with its line break.
+            }
+
             RioLine line = lines[i];
             if (replacements.TryGetValue(i, out var replacement))
             {
@@ -176,6 +213,14 @@ public sealed class RioTxtScriptFormat : IScriptFormat
     public bool CanSplitMessages => true;
 
     public IReadOnlyList<string> CheckName(string name) => NameProblems(name);
+
+    /// <summary>
+    /// A <c>【name】</c> line names the next message only, so any translated line can get one, lose its own, or have it
+    /// replaced (dev-docs/games/bloody-rondo.md: a repeated <c>【name】</c> before each part of a split line kept the name
+    /// plate). The added or replaced line is a plain <c>【name】</c>, without the arguments of the line it replaces, so
+    /// the name shows (<c>,1</c> after it hides the name plate).
+    /// </summary>
+    public bool CanSetSpeakers(string path, byte[] data) => true;
 
     /// <summary>Checks a translated speaker name for the game: its length and its characters.</summary>
     public static IReadOnlyList<string> NameProblems(string name)

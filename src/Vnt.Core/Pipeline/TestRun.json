@@ -1,0 +1,18 @@
+{
+  "formatVersion": 1,
+  "cases": [
+    { "id": "ruler", "wrap": false, "text": "1234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890" },
+    { "id": "narrator", "text": "T1: Narration. No name plate should show for this line." },
+    { "id": "speaker", "speaker": "Testa", "text": "T2: A spoken line. The name plate should read Testa." },
+    { "id": "long-name", "speaker": "Maximilian Testa", "text": "T3: The name plate should show the whole name, Maximilian Testa." },
+    { "id": "wrap", "text": "T4: Word wrap. Words should never be cut in two, and no row should run past the right edge of the message window." },
+    { "id": "overflow", "text": "T5: Too long for the window. This line is longer than the message window can hold at the normal size, so vnt draws it smaller to keep it inside the window, or splits it into two messages, one click each, in games that can't change the size. If neither works, it runs past the bottom of the window, which is what this line checks." },
+    { "id": "symbols", "text": "T6: Symbols: \"quotes\", it's 1,234.5; 50% & more! Really? (yes/no) a-b: end." },
+    { "id": "typography", "text": "T7: Typography: “curly quotes,” ‘single ones,’ an ellipsis… and a dash — here." },
+    { "id": "short", "text": "T8: Hm." },
+    { "id": "choice", "kind": "choice", "text": "T9: First choice" },
+    { "id": "long-choice", "kind": "choice", "text": "T10: A longer choice, to see the box's width" },
+    { "id": "title", "kind": "title", "text": "T11: Chapter title" },
+    { "id": "interface", "kind": "system", "note": "menu", "text": "T12 Menu" }
+  ]
+}

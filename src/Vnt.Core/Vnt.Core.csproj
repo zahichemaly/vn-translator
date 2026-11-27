@@ -4,4 +4,7 @@
     <InternalsVisibleTo Include="Vnt.Core.Tests" />
     <InternalsVisibleTo Include="Vnt.Translation" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Pipeline\TestRun.json" LogicalName="Vnt.Core.TestRun.json" />
+  </ItemGroup>
 </Project>

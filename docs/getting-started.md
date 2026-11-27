@@ -62,6 +62,11 @@ program. If it can't, it says so: see [Encrypted games](encrypted-games.md#shiin
 
 More: [unpack](commands/unpack.md).
 
+**Optional: see vnt's English in the game first.** `vnt repack --test` builds a test patch with a few lines of
+fixed English (narration, a speaker, a long line, choices, a ruler for the window's width), without changing your
+files. `vnt install` it, start a new game and look; then `vnt uninstall`. More:
+[repack --test](commands/repack.md#test).
+
 ## 4. Write the files to translate
 
 ```powershell

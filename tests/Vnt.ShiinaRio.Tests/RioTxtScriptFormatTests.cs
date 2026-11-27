@@ -122,6 +122,34 @@ public sealed class RioTxtScriptFormatTests
     }
 
     [TestMethod]
+    public void Inject_Speakers_NameANarrationLine_RenameOneLine_OrTakeTheNameAway()
+    {
+        byte[] data = Bytes("地の文。\r\n\r\n$VOICE,v\\A.ogv,0\r\n【ルナ】,1\r\n「一」\r\n\r\n【ルナ】\r\n「二」\r\n\r\n【少女】\r\n「三」\r\n");
+        var translations = new Dictionary<string, string>
+        {
+            ["A.TXT#0"] = "Named narration.",
+            ["A.TXT#1"] = "Another name.",
+            ["A.TXT#2"] = "Now narration.",
+            ["A.TXT#3"] = "Untouched speaker.",
+        };
+        var speakers = new Dictionary<string, string> { ["A.TXT#0"] = "Testa", ["A.TXT#1"] = "Maximilian Testa", ["A.TXT#2"] = "" };
+        Assert.IsTrue(_format.CanSetSpeakers("A.TXT", data));
+
+        byte[] result = _format.Inject("A.TXT", data, new PatchContent(translations, PatchContent.NoNames, speakers), Profile);
+
+        Assert.AreEqual(
+            "【Testa】\r\nNamed narration.\r\n\r\n$VOICE,v\\A.ogv,0\r\n【Maximilian Testa】\r\nAnother name.\r\n\r\n" +
+            "Now narration.\r\n\r\n【少女】\r\nUntouched speaker.\r\n",
+            RioText.ShiftJis.GetString(result),
+            "Speaker lines name one message: added, replaced without the ',1' that hides the plate, or taken away.");
+        CollectionAssert.AreEqual(
+            new[] { "Testa", "Maximilian Testa", null, "少女" },
+            _format.Extract("A.TXT", result, Profile).Select(u => u.Speaker).ToArray());
+        Assert.ThrowsExactly<VntException>(
+            () => _format.Inject("A.TXT", data, new PatchContent(translations, PatchContent.NoNames, new Dictionary<string, string> { ["A.TXT#0"] = "A name far too long for the plate" }), Profile));
+    }
+
+    [TestMethod]
     public void Inject_KeepsUntouchedLinesItCantDecode()
     {
         // 0xFA 0x54 (IBM ¬) isn't in .NET's code page 932. The line is read leniently and written back as it was.

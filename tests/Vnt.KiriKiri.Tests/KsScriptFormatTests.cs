@@ -273,6 +273,59 @@ public sealed class KsScriptFormatTests
     }
 
     [TestMethod]
+    public void Speakers_TagMode_AddTheScriptsNameTag_ChangeOne_OrRemoveIt()
+    {
+        string script = "*start|\n[name fn=\"双葉\"]「一」[ps]\n　地の文。[ps]\n@nm t=\"ハル\"\n「三」[ps]\n";
+        byte[] original = ShiftJis(script);
+        var translations = new Dictionary<string, string> { [Path + "#start.0"] = "One.", [Path + "#start.1"] = "Two.", [Path + "#start.2"] = "Three." };
+        var speakers = new Dictionary<string, string> { [Path + "#start.0"] = "", [Path + "#start.1"] = "Testa", [Path + "#start.2"] = "Maximilian Testa" };
+        Assert.IsTrue(_format.CanSetSpeakers(Path, original));
+        Assert.IsFalse(_format.CanSetSpeakers(Path, ShiftJis("「一」[ps]\n「二」[ps]\n")), "No name tag to copy.");
+
+        byte[] patched = _format.Inject(Path, original, new PatchContent(translations, PatchContent.NoNames, speakers), Profile);
+
+        Assert.AreEqual("*start|\nOne.[ps]\n[name fn=\"Testa\"]Two.[ps]\n@nm t=\"Maximilian Testa\"\nThree.[ps]\n", Decode(patched));
+        CollectionAssert.AreEqual(
+            new[] { null, "Testa", "Maximilian Testa" }, _format.Extract(Path, patched, Profile).Select(u => u.Speaker).ToArray());
+    }
+
+    [TestMethod]
+    public void Speakers_LineMode_GiveTheLineAPageOfItsOwn_AndRestoreThePage()
+    {
+        byte[] original = ShiftJis(LineMode);
+        var translations = new Dictionary<string, string>
+        {
+            [Path + "#start.0"] = "One.",
+            [Path + "#start.1"] = "Two.",
+            [Path + "#start.2"] = "Row.",
+            [Path + "#start.4"] = "Four.",
+        };
+        var speakers = new Dictionary<string, string>
+        {
+            [Path + "#start.0"] = "Testa",             // first on its page: the page's name line becomes this line's
+            [Path + "#start.1"] = "",                  // narration already: nothing changes
+            [Path + "#start.2"] = "Maximilian Testa",  // in the middle of a narration page: a page of its own
+            [Path + "#start.4"] = "",                  // first on a named page, which goes on after it
+        };
+        Assert.IsTrue(_format.CanSetSpeakers(Path, original));
+
+        byte[] patched = _format.Inject(Path, original, new PatchContent(translations, PatchContent.NoNames, speakers), Profile);
+        string text = Decode(patched);
+
+        StringAssert.Contains(text, "【徹/Testa】\n\tOne.\n", "The lookup name is the first the script uses.");
+        StringAssert.Contains(text, "\t\n【徹/Maximilian Testa】\nRow.\n\n　[nor]", "A blank line before and after the line's own page.");
+        StringAssert.Contains(text, "@メッセージ窓初期化\n【徹/Testa】\n");
+        StringAssert.Contains(text, "[ミーナ voice=1020001]\n\n\tFour.\n\n【ミーナ/？】\n@SE F03", "The page gets its name line back after the line.");
+        IReadOnlyList<TextUnit> after = _format.Extract(Path, patched, Profile);
+        CollectionAssert.AreEqual(
+            new[] { "One.", "Two.", "Row.", "ただでさえ[みは]瞠られていた少女の瞳が。", "Four.", "「とおる、さん」", "「お前も……」" },
+            after.Select(u => u.Source).ToArray());
+        CollectionAssert.AreEqual(
+            new[] { "Testa", null, "Maximilian Testa", null, null, "？", "徹" }, after.Select(u => u.Speaker).ToArray(),
+            "Each test line shows its own speaker; the game's lines after them keep theirs.");
+    }
+
+    [TestMethod]
     public void LineMode_Inject_LeavesUntouchedScriptsByteForByte()
     {
         byte[] original = ShiftJis(LineMode);

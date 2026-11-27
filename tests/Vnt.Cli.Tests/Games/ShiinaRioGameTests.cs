@@ -136,6 +136,36 @@ public sealed class ShiinaRioGameTests
     }
 
     /// <summary>
+    /// <c>repack --test</c> right after <c>unpack</c> (dev-docs/TEST-PATCH.md): the built-in cases go into the first story
+    /// script, and the patched archives, read through the game's own keys and extra steps, hold the ruler, the narration
+    /// case, the speaker's test name and the choice case. Nothing changes in the project's store.
+    /// </summary>
+    [TestMethod]
+    [DynamicData(nameof(Games))]
+    public async Task TestPatch_PutsTheBuiltInCasesIntoTheGame(string id)
+    {
+        var engine = new ShiinaRioEngine();
+        using GamePipeline pipeline = await GamePipeline.UnpackAsync(id, engine);
+        (CliResult test, string story) = await pipeline.RepackTestAsync();
+
+        // Every built-in case fits Shift-JIS and the game's rooms (44 columns for an option), so none is skipped.
+        Assert.IsFalse(test.Out.Contains("Skipped:", StringComparison.Ordinal), test.Out);
+        async Task<byte[]> ReadAsync(string file)
+        {
+            string archive = ((IEngine)engine).AssignPatchArchives(pipeline.Game.Folder, [file])[file];
+            using var keys = (WarcReader)engine.Archive!.Open(Installer.FindOriginal(pipeline.Game.Folder, archive));
+            using WarcReader patch = WarcReader.Open(Path.Combine(pipeline.Project, "build", archive));
+            patch.Scheme = keys.Scheme;
+            patch.EngineVersion = keys.EngineVersion;
+            using var output = new MemoryStream();
+            await patch.ExtractAsync(patch.WarcEntries.Single(e => e.Path.Equals(file, StringComparison.OrdinalIgnoreCase)), output, CancellationToken.None);
+            return output.ToArray();
+        }
+
+        await pipeline.AssertTestPatchAsync(test, story, ReadAsync, RioText.LenientShiftJis.GetString);
+    }
+
+    /// <summary>
     /// The tables the game looks speakers up in by name, with a speaker in them and how many times: NUKITASHI's faces and
     /// BLOODY RONDO's standing pictures (one per picture of the character). Libra has none.
     /// </summary>

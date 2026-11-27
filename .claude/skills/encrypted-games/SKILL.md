@@ -118,7 +118,7 @@ Two worked examples, both per-game "cxdec" encryption in `plugin/<game>.tpm`:
    - **A warning that no extracted file matches:** extract the originals again.
    - **Detected at the same time:** word-wrap settings, from the extracted `Config.tjs` and fonts.
 5. **Confirm in the game:**
-   - **Build it:** `vnt repack --wrap-test` (its output names the key), then `vnt install`.
+   - **Build it:** `vnt repack --wrap-test` or `vnt repack --test` (its output names the key), then `vnt install`.
    - **What to do:** start a new game. The ruler and sample should show.
    - **Clean up:** `vnt uninstall` afterwards, with the game closed.
 

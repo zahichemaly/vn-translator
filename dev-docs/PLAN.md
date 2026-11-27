@@ -231,6 +231,21 @@ other engines can be added later without changing the core.
     inside the window. SINCLIENT's hidden name stays hidden.
   - **Not done:** SINCLIENT's exact wrap width and its novel-mode window; how Nikuniku's plugin builds its block,
     which would make GARbro's copy unneeded.
+- **Test patch: built** (2026-11-27), planned in [TEST-PATCH.md](TEST-PATCH.md). `vnt repack --test` builds
+  a patch in which a few lines are replaced by fixed English from `test-run.json` (the ruler, narration, a speaker,
+  wrap, overflow, symbols, choices, interface text), the way `--wrap-test` builds its ruler. The project's
+  `translation/` and `store/` don't change; `--wrap-test` stays as a shortcut on the same code.
+  - **Speakers from test-run.json:** each test line shows its case's speaker (a dummy name such as "Testa", or none
+    for narration), whatever the game's line was. Every story format can set one line's speaker
+    (`IScriptFormat.CanSetSpeakers`): Shiina Rio `.TXT`, KAG tag mode, KAG line mode (a page of its own) and `.scn`.
+  - **Test games:** all eight build it right after `unpack`: the ruler and T1 to T8 are the story script's first
+    lines, in order, T2 and T3 with their names, and no case is skipped. Choices, titles and interface text are
+    elsewhere or not in the game (titles, choices in `.ks` games).
+  - **First in-game check, Tsukikage:** the ruler to T5 showed; T6's `&` stopped the game, because KAGEX evaluates a
+    line's speech copy as a TJS string. Bugs for real translations too: `.scn` messages now escape `%`, `$`, `&`, `#`
+    and `\` for the text renderer, and speech copies hold `&` and `$` as `＆` and `＄`. With both, the test went fine.
+  - **Not done:** checking it in a game for Shiina Rio and the two KAG modes; detecting the script a new game starts
+    with (the name-order guess is wrong for SINCLIENT, BLOODY RONDO and Libra; `--script` corrects it).
 
 ## Decisions
 

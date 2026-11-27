@@ -8,8 +8,15 @@ using Vnt.Core.Text;
 namespace Vnt.Core.Pipeline;
 
 /// <param name="WrapTest">Build a calibration patch instead: a ruler and a wrapped sample replace the first lines of a script.</param>
-/// <param name="WrapTestScript">The script for the wrap test; by default the first story script (one with speakers).</param>
-public sealed record RepackOptions(bool WrapTest = false, string? WrapTestScript = null);
+/// <param name="TestScript">
+/// The script for a test patch (<paramref name="WrapTest"/> or <paramref name="Test"/>); by default the first story
+/// script (one with speakers).
+/// </param>
+/// <param name="Test">
+/// Build a test patch instead, from these cases (<c>test-run.json</c>): each replaces a line of the game with fixed
+/// English. Imported translations aren't included.
+/// </param>
+public sealed record RepackOptions(bool WrapTest = false, string? TestScript = null, IReadOnlyList<TestCase>? Test = null);
 
 /// <param name="PatchPaths">
 /// The built patch archives in the project's <c>build/</c> folder: one, or for engines whose patch replaces
@@ -18,7 +25,7 @@ public sealed record RepackOptions(bool WrapTest = false, string? WrapTestScript
 /// <param name="ScriptCount">Scripts put into the patch.</param>
 /// <param name="LineCount">Translated lines in those scripts.</param>
 /// <param name="NameCount">Translated speaker names applied.</param>
-/// <param name="WrapTest">Set for a calibration patch.</param>
+/// <param name="WrapTest">Set for a test patch with a ruler: how to measure the window with it.</param>
 /// <param name="Encryption">How the patch was encrypted to match the game, or null when it wasn't.</param>
 /// <param name="ShrunkLines">Lines drawn smaller to fit the message window.</param>
 /// <param name="SmallestScale">The smallest size used for those lines, in percent.</param>
@@ -28,10 +35,11 @@ public sealed record RepackOptions(bool WrapTest = false, string? WrapTestScript
 /// Tables the game looks speakers up in by name (see <see cref="IScriptFormat.IsNameTable"/>) that took translated
 /// names, by path.
 /// </param>
+/// <param name="Test">For a test patch from <see cref="RepackOptions.Test"/>: what became of each case.</param>
 public sealed record RepackResult(
     IReadOnlyList<string> PatchPaths, int ScriptCount, int LineCount, int NameCount, WrapTestInfo? WrapTest = null,
     string? Encryption = null, int ShrunkLines = 0, int SmallestScale = 100, int SplitLines = 0, int ImageCount = 0,
-    IReadOnlyList<string>? NameTables = null)
+    IReadOnlyList<string>? NameTables = null, TestPatchReport? Test = null)
 {
     /// <summary>The first built patch archive (the only one, except when a patch replaces several archives).</summary>
     public string PatchPath => PatchPaths[0];
@@ -39,27 +47,17 @@ public sealed record RepackResult(
 
 /// <param name="Script">The script whose first lines were replaced.</param>
 /// <param name="DigitWidth">Width of one ruler digit: pixels in proportional mode, columns otherwise.</param>
-/// <param name="ShrinkScale">The size of the third test line, too long for the window and drawn smaller; null when lines don't shrink.</param>
+/// <param name="ShrinkScale">The size of the test line too long for the window and drawn smaller; null when lines don't shrink.</param>
 public sealed record WrapTestInfo(string Script, WrapSettings Settings, double DigitWidth, int? ShrinkScale = null);
 
 /// <summary>
 /// <c>vnt repack</c>: puts the imported translations and speaker names into copies of the original scripts, wraps
 /// lines to fit the message window, and builds the patch archive. Only scripts that change go into the patch, with
-/// the edited interface images imported into <c>store/images</c>.
+/// the edited interface images imported into <c>store/images</c>. A test patch (<c>--test</c>, <c>--wrap-test</c>)
+/// takes its lines from <see cref="TestPatch"/> instead.
 /// </summary>
 public sealed class Repacker
 {
-    private const string Ruler = "1234567890";
-
-    private const string WrapSample =
-        "This line shows how vnt wraps English text with the current settings. Words should never be split, " +
-        "and each line should end close to the right edge of the window without running past it. If lines stop " +
-        "well before the edge, increase wrap.width; if words run off the edge, decrease it.";
-
-    private const string ShrinkSample =
-        "This line is too long for the window at the normal size, so vnt draws it smaller to keep it inside the " +
-        "window instead of letting it run past the bottom edge and over the buttons.";
-
     private readonly EngineRegistry _engines;
 
     public Repacker(EngineRegistry engines)
@@ -116,45 +114,59 @@ public sealed class Repacker
             return format!.ScaleText(fit.Text, fit.Scale, fitter.FontSize)!;
         }
 
-        Dictionary<string, string> names = options.WrapTest
+        bool isTest = options.WrapTest || options.Test is not null;
+        Dictionary<string, string> names = isTest
             ? new Dictionary<string, string>(StringComparer.Ordinal)
             : await LoadNamesAsync(project, cancellationToken);
         WrapTestInfo? testInfo = null;
+        TestPatchReport? testReport = null;
+        IReadOnlyDictionary<string, string>? speakers = null;
         var work = new List<(StoreFile Store, string Script, Dictionary<string, string> Translations)>();
 
-        if (options.WrapTest)
+        if (isTest)
         {
-            (StoreFile store, string script) = ChooseWrapTestScript(stores, options.WrapTestScript);
-
-            List<TextUnit> lines = store.Units.Where(u => u.Kind == TextKind.Dialogue).Take(4).ToList();
-            IScriptFormat? format = engine.ScriptFormats.FirstOrDefault(f => f.Id == store.Format);
-            string Wrapped(string text) => fitter is null ? text : WordWrapper.Wrap(text, wrap.Width, fitter.Measurer);
-            var test = new Dictionary<string, string>(StringComparer.Ordinal)
+            // Test lines show their case's speaker; the word-wrap test keeps the lines' own.
+            Func<string, bool>? canSetSpeakers = null;
+            if (options.Test is not null)
             {
-                // The ruler stays unwrapped: the point is to see where the game itself breaks it.
-                [lines[0].Id] = string.Concat(Enumerable.Repeat(Ruler, 10)),
-
-                // Only as many lines as the window shows: games draw further lines over the window's buttons.
-                [lines[1].Id] = string.Join('\n', Wrapped(WrapSample).Split('\n').Take(Math.Max(1, wrap.MaxLines))),
-            };
-
-            const string end = "End of the word-wrap test. Run 'vnt repack' again to build the real patch.";
-            TextFit? demo = fitter is not null && CanShrink(fitter, format) ? ShrinkDemo(fitter, wrap) : null;
-            if (demo is not null)
-            {
-                test[lines[2].Id] = format!.ScaleText(demo.Text, demo.Scale, fitter!.FontSize)!;
-                if (lines.Count >= 4)
+                var known = new Dictionary<string, bool>(StringComparer.Ordinal);
+                canSetSpeakers = script =>
                 {
-                    test[lines[3].Id] = Wrapped(end);
-                }
-            }
-            else
-            {
-                test[lines[2].Id] = Wrapped(end);
+                    if (!known.TryGetValue(script, out bool can))
+                    {
+                        StoreFile store = stores.First(s => s.Script == script).Store;
+                        string rawPath = SafePaths.Combine(project.RawDirectory, script);
+                        can = known[script] = File.Exists(rawPath)
+                            && engine.ScriptFormats.FirstOrDefault(f => f.Id == store.Format) is { } format
+                            && format.CanSetSpeakers(script, File.ReadAllBytes(rawPath));
+                    }
+
+                    return can;
+                };
             }
 
-            work.Add((store, script, test));
-            testInfo = new WrapTestInfo(script, wrap, fitter?.Measurer.Width('0') ?? 1, demo?.Scale);
+            TestPatchContent content = TestPatch.Build(
+                stores, engine.ScriptFormats, wrap, fitter, options.Test ?? TestPatch.WrapTestCases, options.TestScript,
+                options.WrapTest ? "the word-wrap test" : "the test patch", canSetSpeakers);
+            speakers = content.Speakers;
+
+            // The test's script first, then the others in the order their lines were placed.
+            foreach (IGrouping<string, TestLine> group in content.Lines.GroupBy(l => l.Script, StringComparer.Ordinal)
+                         .OrderBy(g => g.Key == content.Report.Script ? 0 : 1))
+            {
+                StoreFile store = stores.First(s => s.Script == group.Key).Store;
+                IScriptFormat? format = engine.ScriptFormats.FirstOrDefault(f => f.Id == store.Format);
+
+                // The ruler stays unwrapped: the point is to see where the game itself breaks it.
+                Dictionary<string, string> translations = group.ToDictionary(
+                    l => l.Unit.Id, l => l.Wrap ? Fit(l.Unit with { Translation = l.Text }, format) : l.Text, StringComparer.Ordinal);
+                work.Add((store, group.Key, translations));
+            }
+
+            testInfo = content.HasRuler
+                ? new WrapTestInfo(content.Report.Script, wrap, fitter?.Measurer.Width('0') ?? 1, content.ShrinkScale)
+                : null;
+            testReport = options.Test is null ? null : content.Report;
         }
         else
         {
@@ -172,7 +184,7 @@ public sealed class Repacker
             }
         }
 
-        List<(ImageEntry Image, string Stored)> images = options.WrapTest ? [] : await FindEditedImagesAsync(project, cancellationToken);
+        List<(ImageEntry Image, string Stored)> images = isTest ? [] : await FindEditedImagesAsync(project, cancellationToken);
         if (work.Count == 0 && images.Count == 0)
         {
             throw new VntException("Nothing to repack: no translations have been imported yet. Run 'vnt import' first.");
@@ -217,7 +229,7 @@ public sealed class Repacker
             }
 
             byte[] patched = format.Inject(
-                script, await File.ReadAllBytesAsync(rawPath, cancellationToken), new PatchContent(translations, names), profile);
+                script, await File.ReadAllBytesAsync(rawPath, cancellationToken), new PatchContent(translations, names, speakers), profile);
             string target = SafePaths.Combine(filesDirectory, script);
             FileSystem.EnsureParentDirectory(target);
             await File.WriteAllBytesAsync(target, patched, cancellationToken);
@@ -242,7 +254,7 @@ public sealed class Repacker
 
         // Tables the game looks speakers up in by name take the translated names too, or it wouldn't find them.
         var tables = new List<string>();
-        foreach ((string path, IScriptFormat format) in options.WrapTest || names.Count == 0 ? [] : FindNameTables(project, engine))
+        foreach ((string path, IScriptFormat format) in names.Count == 0 ? [] : FindNameTables(project, engine))
         {
             byte[] original = await File.ReadAllBytesAsync(SafePaths.Combine(project.RawDirectory, path), cancellationToken);
             byte[] patched = format.Inject(path, original, new PatchContent(new Dictionary<string, string>(), names), profile);
@@ -277,7 +289,8 @@ public sealed class Repacker
             string patchPath = Path.Combine(project.BuildDirectory, patchFileName!);
             ArchiveBuildResult built = await archive.BuildAsync(patchPath, packFiles, null, project.Root, cancellationToken);
             return new RepackResult(
-                [patchPath], scriptCount, lineCount, names.Count, testInfo, built.Encryption, shrunk, smallestScale, split, images.Count, tables);
+                [patchPath], scriptCount, lineCount, names.Count, testInfo, built.Encryption, shrunk, smallestScale, split, images.Count, tables,
+                testReport);
         }
 
         // A patch that replaces archives: one per game archive the patched files come from, each built from its original.
@@ -309,7 +322,8 @@ public sealed class Repacker
         List<string> replaced = [.. groups.Select(g => g.Key)];
         await project.UpdateAsync(c => c with { PatchFileNames = replaced }, cancellationToken);
         return new RepackResult(
-            patchPaths, scriptCount, lineCount, names.Count, testInfo, encryption, shrunk, smallestScale, split, images.Count, tables);
+            patchPaths, scriptCount, lineCount, names.Count, testInfo, encryption, shrunk, smallestScale, split, images.Count, tables,
+            testReport);
     }
 
     /// <summary>
@@ -405,77 +419,9 @@ public sealed class Repacker
             IScriptFormat.MessageBreak,
             wrapped.Split('\n').Chunk(Math.Max(1, rowsPerMessage)).Select(rows => string.Join('\n', rows)));
 
-    /// <summary>
-    /// The script whose first lines the wrap test replaces: the one asked for, or else the first story script, one
-    /// with speakers and at least three lines. Games also have menu, help and demo scripts the player may never see
-    /// when starting a new game.
-    /// </summary>
-    private static (StoreFile Store, string Script) ChooseWrapTestScript(
-        List<(StoreFile Store, string Script)> stores, string? wanted)
-    {
-        static bool HasThreeLines(StoreFile store) => store.Units.Count(u => u.Kind == TextKind.Dialogue) >= 3;
-
-        if (wanted is not null)
-        {
-            string normalized = SafePaths.Normalize(wanted) ?? wanted;
-            (StoreFile Store, string Script) match = stores.FirstOrDefault(s =>
-                string.Equals(s.Script, normalized, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(Path.GetFileName(s.Script), normalized, StringComparison.OrdinalIgnoreCase));
-            if (match.Store is null)
-            {
-                throw new VntException($"No script named '{wanted}' was unpacked. 'vnt status' lists the scripts.");
-            }
-
-            return HasThreeLines(match.Store)
-                ? match
-                : throw new VntException($"{match.Script} has fewer than three dialogue lines, which the word-wrap test needs.");
-        }
-
-        (StoreFile Store, string Script) chosen = stores.FirstOrDefault(s => HasThreeLines(s.Store) && s.Store.Units.Any(u => u.Speaker is not null));
-        if (chosen.Store is null)
-        {
-            chosen = stores.FirstOrDefault(s => HasThreeLines(s.Store));
-        }
-
-        return chosen.Store is not null
-            ? chosen
-            : throw new VntException("No script has three dialogue lines to use for the word-wrap test. Run 'vnt unpack' first.");
-    }
-
     /// <summary>Whether lines may be drawn smaller: the settings allow it and the script format can change the size.</summary>
     public static bool CanShrink(TextFitter fitter, IScriptFormat? format) =>
         fitter.MinScale < 100 && format?.ScaleText(string.Empty, 100, fitter.FontSize) is not null;
-
-    /// <summary>
-    /// A test line just long enough to need drawing smaller, at about 90% (or the smallest allowed size, if larger),
-    /// so the word-wrap test shows how shrunk lines look. Null if no length of the sample fits even when shrunk.
-    /// </summary>
-    private static TextFit? ShrinkDemo(TextFitter fitter, WrapSettings wrap)
-    {
-        int target = Math.Max(fitter.MinScale, 90);
-        string[] words = ShrinkSample.Split(' ');
-        TextFit? best = null;
-        for (int count = 1; count <= words.Length * 20; count++)
-        {
-            string text = string.Join(' ', Enumerable.Range(0, count).Select(i => words[i % words.Length]));
-            TextFit fit = fitter.Fit(text, canShrink: true);
-            if (fit.Lines > wrap.MaxLines)
-            {
-                break; // Too long even at the smallest size.
-            }
-
-            if (fit.Scale < 100)
-            {
-                best = fit;
-                if (fit.Scale <= target)
-                {
-                    break;
-                }
-            }
-        }
-
-        return best;
-    }
 
     private static async Task<Dictionary<string, string>> LoadNamesAsync(Project project, CancellationToken cancellationToken)
     {

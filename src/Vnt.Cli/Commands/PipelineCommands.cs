@@ -3,6 +3,7 @@ using Vnt.Core;
 using Vnt.Core.Engines;
 using Vnt.Core.Pipeline;
 using Vnt.Core.Projects;
+using Vnt.Core.Storage;
 using Vnt.Core.Text;
 using Vnt.Translation;
 
@@ -282,13 +283,38 @@ internal static class PipelineCommands
     public static async Task<int> RepackAsync(
         CommandServices services, Invocation invocation, CommandContext context, CancellationToken ct)
     {
-        Project project = await OpenProjectAsync(services, invocation, context, ct);
-        RepackResult result = await new Repacker(services.Engines)
-            .RunAsync(project, new RepackOptions(WrapTest: invocation.HasOption("wrap-test"), WrapTestScript: invocation.Option("script")), ct);
-
-        if (result.WrapTest is { } test)
+        bool test = invocation.HasOption("test");
+        bool wrapTest = invocation.HasOption("wrap-test");
+        if (test && wrapTest)
         {
-            WriteWrapTestInstructions(context, result, test);
+            context.Error.WriteLine("error: --test and --wrap-test build different test patches. Use one of them.");
+            return ExitCodes.Usage;
+        }
+
+        Project project = await OpenProjectAsync(services, invocation, context, ct);
+        IReadOnlyList<TestCase>? cases = null;
+        if (test)
+        {
+            if (await TestRunFile.EnsureAsync(project.Root, services.Paths.ToolDirectory, ct))
+            {
+                context.Out.WriteLine($"Created {TestRunFile.FileName} with the default cases. Edit it to change the test lines.");
+            }
+
+            cases = (await TestRunFile.ReadAsync(project.Root, ct)).Cases;
+        }
+
+        RepackResult result = await new Repacker(services.Engines)
+            .RunAsync(project, new RepackOptions(wrapTest, invocation.Option("script"), cases), ct);
+
+        if (result.Test is { } report)
+        {
+            WriteTestReport(context, result, report);
+            return ExitCodes.Success;
+        }
+
+        if (result.WrapTest is { } info)
+        {
+            WriteWrapTestInstructions(context, result, info);
             return ExitCodes.Success;
         }
 
@@ -332,6 +358,74 @@ internal static class PipelineCommands
     }
 
     private static string EncryptionNote(RepackResult result) => result.Encryption is { } note ? $" ({note})" : "";
+
+    /// <summary><c>repack --test</c>: where each case went, how it will look, and what to check in the game.</summary>
+    private static void WriteTestReport(CommandContext context, RepackResult result, TestPatchReport report)
+    {
+        foreach (string patchPath in result.PatchPaths)
+        {
+            context.Out.WriteLine($"Built a test patch: {patchPath}{EncryptionNote(result)}");
+        }
+
+        context.Out.WriteLine($"It replaces the real patch until you run 'vnt repack'. The cases are in {TestRunFile.FileName}.");
+        if (result.WrapTest is { } wrap)
+        {
+            context.Out.WriteLine($"Current word wrap: {wrap.Settings.Describe()}.");
+        }
+
+        int width = report.Cases.Max(c => Label(c.Case).Length);
+        void WriteGroup(string title, IEnumerable<TestCaseReport> cases, Func<TestCaseReport, string> where)
+        {
+            List<TestCaseReport> list = [.. cases];
+            if (list.Count == 0)
+            {
+                return;
+            }
+
+            context.Out.WriteLine();
+            context.Out.WriteLine(title);
+            foreach (TestCaseReport c in list)
+            {
+                context.Out.WriteLine($"  {Label(c.Case).PadRight(width)}  {where(c)}");
+            }
+        }
+
+        WriteGroup(
+            $"In {report.Script} (start a new game), from its first line, one after another:",
+            report.Cases.Where(c => c.Outcome == TestCaseOutcome.Placed).OrderBy(c => c.Unit!.Context.Order),
+            c => $"{c.Unit!.Id[c.Script!.Length..]}  {c.Detail}");
+        WriteGroup(
+            "Elsewhere (save before it):",
+            report.Cases.Where(c => c.Outcome == TestCaseOutcome.Elsewhere),
+            c => $"{c.Unit!.Id}  {c.Detail}");
+        WriteGroup("Not in this game:", report.Cases.Where(c => c.Outcome == TestCaseOutcome.NotInGame), c => c.Detail);
+        WriteGroup(
+            "Skipped:",
+            report.Cases.Where(c => c.Outcome == TestCaseOutcome.Skipped),
+            c => c.Unit is null ? c.Detail : $"{c.Unit.Id}: {c.Detail}");
+
+        if (result.WrapTest is { } ruler)
+        {
+            context.Out.WriteLine();
+            context.Out.WriteLine("The ruler: count the characters on its first row: complete groups x 10 plus the last digit (a final 0 counts as 10).");
+            context.Out.WriteLine(
+                $"Set the width with 'vnt config wrap-width <n>', where n is that count x {ruler.DigitWidth:0.##} " +
+                (ruler.Settings.Mode == WrapMode.Proportional ? "px (the width of one digit)." : "columns."));
+        }
+
+        context.Out.WriteLine();
+        context.Out.WriteLine("Next: run 'vnt install' and start a new game. Also check the backlog, a save slot, and skip and auto mode.");
+        context.Out.WriteLine("When done, run 'vnt repack' and 'vnt install' for the real patch, or 'vnt uninstall'.");
+
+        // The marker a case's text starts with, such as "T1" in "T1: …" or "T13 Menu", in front of its name.
+        static string Label(TestCase testCase)
+        {
+            string text = testCase.Text;
+            int end = text.Length > 1 && text[0] == 'T' ? 1 + text.AsSpan(1).IndexOfAnyExcept("0123456789") : 0;
+            bool marker = end > 1 && end < text.Length && text[end] is ':' or ' ';
+            return marker ? $"{text[..end]} {testCase.Id}" : testCase.Id;
+        }
+    }
 
     private static void WriteWrapTestInstructions(CommandContext context, RepackResult result, WrapTestInfo test)
     {

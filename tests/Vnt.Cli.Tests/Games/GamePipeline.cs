@@ -1,4 +1,6 @@
+using System.Security.Cryptography;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Vnt.Cli.Tests.Fakes;
 using Vnt.Core.Engines;
@@ -199,6 +201,106 @@ internal sealed class GamePipeline : IDisposable
             Assert.IsTrue(ids.All(id => units[id].Speaker == Name), $"Every line of {Speaker} in {script} has the translated name.");
         }
     }
+
+    /// <summary>The cases of the built-in test-run.json, by name.</summary>
+    private static readonly string[] TestCases =
+        ["ruler", "narrator", "speaker", "long-name", "wrap", "overflow", "symbols", "typography", "short", "choice", "long-choice", "title", "interface"];
+
+    /// <summary>
+    /// Runs <c>repack --test</c> with the built-in cases, right after <c>unpack</c>, and checks it changed nothing in the
+    /// project's <c>store/</c>, wrote no translation files and reported every case. Returns its output and the script
+    /// the dialogue cases went into.
+    /// </summary>
+    public async Task<(CliResult Result, string Story)> RepackTestAsync()
+    {
+        string store = Path.Combine(Project, "store");
+        Dictionary<string, string> before = Hashes(store);
+        CliResult result = await Cli.RunOkAsync("repack", "--test");
+
+        CollectionAssert.AreEquivalent(before.ToArray(), Hashes(store).ToArray(), "repack --test changes nothing in store/.");
+        Assert.IsFalse(Directory.Exists(Path.Combine(Project, "translation")), "repack --test writes no translation files.");
+        foreach (string testCase in TestCases)
+        {
+            Assert.IsTrue(Regex.IsMatch(result.Out, $@"^  (T\d+ )?{Regex.Escape(testCase)} ", RegexOptions.Multiline), $"{testCase} is reported:\n{result.Out}");
+        }
+
+        Match story = Regex.Match(result.Out, @"^In (.+?) \(start a new game\)", RegexOptions.Multiline);
+        Assert.IsTrue(story.Success, result.Out);
+        return (result, story.Groups[1].Value);
+    }
+
+    /// <summary>
+    /// Checks a test patch, its files read as the game reads them:
+    /// <list type="bullet">
+    /// <item>the story script's test lines are its first lines, the ruler first and then the cases in their order, with
+    /// no Japanese line between them;</item>
+    /// <item>the ruler and the narration case have no speaker, and the two name cases show their dummy names, whoever
+    /// spoke the game's lines;</item>
+    /// <item>the first choice of the game (in the story script, else in the first script with one) has the choice case,
+    /// or the output says the game has none.</item>
+    /// </list>
+    /// </summary>
+    public async Task AssertTestPatchAsync(CliResult result, string story, Func<string, Task<byte[]>> read, Func<byte[], string> text)
+    {
+        List<TextUnit> dialogue = [.. Engine.ScriptFormats.First(f => f.CanHandle(story)).Extract(story, await read(story), Profile)
+            .Where(u => u.Kind == TextKind.Dialogue)];
+        static string Plain(TextUnit unit) => Regex.Replace(unit.Source, @"\{[^}]*\}", "").Replace('\n', ' ');
+        string ruler = string.Concat(Enumerable.Repeat("1234567890", 10));
+
+        int first = dialogue.FindIndex(u => Plain(u).Contains(ruler, StringComparison.Ordinal));
+        Assert.AreEqual(0, first, $"{story}: the ruler is its first line.");
+        List<(int Index, int Number)> markers = [.. dialogue
+            .Select((u, i) => (Index: i, Match: Regex.Match(Plain(u), @"^T(\d+):")))
+            .Where(x => x.Match.Success)
+            .Select(x => (x.Index, int.Parse(x.Match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture)))];
+        Assert.IsTrue(markers.Count >= 5 && markers[0].Index > first, $"{story}: the cases come after the ruler.");
+        CollectionAssert.AreEqual(markers.Select(m => m.Number).Order().ToArray(), markers.Select(m => m.Number).ToArray(), $"{story}: the cases are in order.");
+        for (int i = first; i <= markers[^1].Index; i++)
+        {
+            Assert.IsFalse(
+                Regex.IsMatch(Plain(dialogue[i]), @"[\p{IsHiragana}\p{IsCJKUnifiedIdeographs}]"),
+                $"{story}: {dialogue[i].Id} lies between the test lines and is still Japanese: {dialogue[i].Source}");
+        }
+
+        // Every test game's story script can set a line's speaker, so each line shows its case's, whatever it was.
+        Assert.IsFalse(result.Out.Contains("this script can't", StringComparison.Ordinal), result.Out);
+        string? SpeakerOf(string marker) => dialogue.First(u => Plain(u).StartsWith(marker, StringComparison.Ordinal)).Speaker;
+        Assert.IsNull(dialogue[first].Speaker, $"{story}: the ruler is narration.");
+        Assert.IsNull(SpeakerOf("T1: "), $"{story}: the narration case has no speaker.");
+        Assert.AreEqual("Testa", SpeakerOf("T2: "), $"{story}: the dummy speaker of T2.");
+        Assert.AreEqual("Maximilian Testa", SpeakerOf("T3: "), $"{story}: the dummy speaker of T3.");
+
+        if (FirstChoice(story) is { } choice)
+        {
+            byte[] patched = await read(choice);
+            IScriptFormat format = Engine.ScriptFormats.First(f => f.CanHandle(choice));
+            bool found = format.Extract(choice, patched, Profile).Any(u => u.Source == "T9: First choice")
+                || text(patched).Contains("T9: First choice", StringComparison.Ordinal);
+            Assert.IsTrue(found, $"{choice} has the choice case.");
+        }
+        else
+        {
+            StringAssert.Contains(result.Out, "no choices");
+        }
+
+        AssertNothingInstalled();
+    }
+
+    /// <summary>The script of the first choice, read from store/ the way repack --test looks: the story script first.</summary>
+    private string? FirstChoice(string story)
+    {
+        string store = Path.Combine(Project, "store");
+        List<(string Script, JsonObject Root)> files = [.. Directory.EnumerateFiles(store, "*.json", SearchOption.AllDirectories)
+            .Where(f => Path.GetDirectoryName(f) != store || Path.GetFileName(f) is not ("names.json" or "images.json"))
+            .Order(StringComparer.Ordinal)
+            .Select(f => JsonNode.Parse(File.ReadAllText(f))!.AsObject())
+            .Select(root => (root["script"]!.GetValue<string>(), root))];
+        return files.OrderBy(f => f.Script == story ? 0 : 1).FirstOrDefault(f => Units(f.Root).Any(u => Kind(u) == "choice")).Script;
+    }
+
+    private static Dictionary<string, string> Hashes(string folder) =>
+        Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+            .ToDictionary(f => Path.GetRelativePath(folder, f), f => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(f))));
 
     /// <summary>Checks the game folder still holds exactly the files it had: nothing was installed.</summary>
     public void AssertNothingInstalled() =>

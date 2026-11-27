@@ -48,14 +48,16 @@ public sealed class ScnScriptFormat : IScriptFormat
                 continue;
             }
 
-            string raw = ScnText.FromTranslation(translation, escapeNewlines);
+            // Only messages go through the game's text renderer; choices and titles may be drawn as they are.
+            string raw = ScnText.FromTranslation(translation, escapeNewlines, escapeSymbols: slot.Unit.Kind == TextKind.Dialogue);
             if (raw == slot.Raw)
             {
                 continue;
             }
 
             slot.Set(new PsbString(raw));
-            slot.SetCopies?.Invoke(ScnText.ToPlainText(translation));
+            string plain = ScnText.ToPlainText(translation);
+            slot.SetCopies?.Invoke(ScnText.ToSpeechText(plain), plain);
         }
 
         if (content.Names.Count > 0)
@@ -69,7 +71,53 @@ public sealed class ScnScriptFormat : IScriptFormat
             }
         }
 
+        if (content.Speakers is { Count: > 0 } speakers)
+        {
+            SetSpeakers(path, document.File.Root, speakers);
+        }
+
         return document.Save();
+    }
+
+    /// <summary>
+    /// Each text has its own name and display name, so any line can show another speaker, or none.
+    /// </summary>
+    public bool CanSetSpeakers(string path, byte[] data) => true;
+
+    /// <summary>
+    /// Gives single texts another shown speaker, or none (<see cref="PatchContent.Speakers"/>). The display name shows
+    /// the speaker; a text without a name also gets the first character name the script uses, since the game looks
+    /// characters up by name. For none, both are cleared; in the v2 layout the name is shared by the text's dialogues,
+    /// so only the display name is.
+    /// </summary>
+    private static void SetSpeakers(string path, PsbValue root, IReadOnlyDictionary<string, string> speakers)
+    {
+        List<TextSite> sites = [.. TextSites(root)];
+        string? lookup = sites.Select(s => s.Name).FirstOrDefault(n => n is not null);
+        foreach (TextSite site in sites)
+        {
+            if (!speakers.TryGetValue($"{path}#{site.Id}", out string? shown))
+            {
+                continue;
+            }
+
+            if (shown.Length == 0)
+            {
+                site.Container[site.DisplayIndex] = PsbNull.Instance;
+                if (site.NameIndex is { } index)
+                {
+                    site.Container[index] = PsbNull.Instance;
+                }
+
+                continue;
+            }
+
+            site.Container[site.DisplayIndex] = new PsbString(shown);
+            if (site.NameIndex is { } nameIndex && OptionalString(site.Container, nameIndex) is null)
+            {
+                site.Container[nameIndex] = new PsbString(lookup ?? shown);
+            }
+        }
     }
 
     public IReadOnlyList<string> TranslationRules { get; } =
@@ -105,27 +153,43 @@ public sealed class ScnScriptFormat : IScriptFormat
     /// A translatable string in the value tree (<paramref name="Raw"/> as stored), how to replace it, and how to
     /// update the copies kept for speech and search, if it has any.
     /// </summary>
-    private sealed record Slot(TextUnit Unit, string Raw, Action<PsbValue> Set, Action<string>? SetCopies = null);
+    private sealed record Slot(TextUnit Unit, string Raw, Action<PsbValue> Set, Action<string, string>? SetCopies = null);
 
     /// <summary>
     /// A message: the list holding its text and display name, the outer (internal) name, and where the list keeps
     /// its speech and search copies.
     /// </summary>
+    /// <param name="NameIndex">Where the name is in <see cref="Container"/> (v1); null when the text's dialogues share it (v2).</param>
     private sealed record TextSite(
-        string Id, string? Label, List<PsbValue> Container, int TextIndex, int DisplayIndex, string? Name, int[] CopyIndexes)
+        string Id, string? Label, List<PsbValue> Container, int TextIndex, int DisplayIndex, string? Name, int[] CopyIndexes, int? NameIndex = null)
     {
         public string? Speaker => OptionalString(Container, DisplayIndex) ?? Name;
 
         public string Text => ((PsbString)Container[TextIndex]).Value;
 
-        /// <summary>Replaces the speech and search copies that exist as strings; missing ones stay missing.</summary>
-        public void SetCopies(string plainText)
+        /// <summary>
+        /// Replaces the speech and search copies (<see cref="CopyIndexes"/>, speech first) that exist as strings. A text
+        /// without them gets them when its speech copy differs from the plain text: the game would otherwise speak, and so
+        /// evaluate, the text itself (<see cref="ScnText.ToSpeechText"/>). In the v1 layout the nowait value before them
+        /// stays null.
+        /// </summary>
+        public void SetCopies(string speech, string search)
         {
-            foreach (int index in CopyIndexes)
+            bool add = speech != search && Container.Count >= CopyIndexes[0] - 1;
+            foreach ((int index, string value) in new[] { (CopyIndexes[0], speech), (CopyIndexes[1], search) })
             {
                 if (index < Container.Count && Container[index] is PsbString)
                 {
-                    Container[index] = new PsbString(plainText);
+                    Container[index] = new PsbString(value);
+                }
+                else if (add)
+                {
+                    while (Container.Count <= index)
+                    {
+                        Container.Add(PsbNull.Instance);
+                    }
+
+                    Container[index] = new PsbString(value);
                 }
             }
         }
@@ -222,7 +286,7 @@ public sealed class ScnScriptFormat : IScriptFormat
             // v1: [name, display_name, text, voice, flag, state, nowait, speech_text, search_text]
             if (items.Count >= 3 && IsOptionalString(items[0]) && IsOptionalString(items[1]) && items[2] is PsbString)
             {
-                yield return new TextSite(id, label, items, TextIndex: 2, DisplayIndex: 1, name, CopyIndexes: [7, 8]);
+                yield return new TextSite(id, label, items, TextIndex: 2, DisplayIndex: 1, name, CopyIndexes: [7, 8], NameIndex: 0);
                 continue;
             }
 

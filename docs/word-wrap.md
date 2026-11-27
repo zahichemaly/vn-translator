@@ -49,6 +49,10 @@ their window elsewhere, so check it once in the game.
 
 If the count matches what was detected, there's nothing to change.
 
+**`vnt repack --test`** has the same ruler as its first line, followed by a line that fills the window, one too long
+for it, and the other test cases ([repack --test](commands/repack.md#test)). It prints the same steps for counting
+the ruler.
+
 ## Lines too long for the window
 
 Some games draw extra rows over the window's buttons instead of starting a new page. vnt avoids that:

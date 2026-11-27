@@ -52,6 +52,9 @@ not built yet. Everything else works today; until phase 7, translations are writ
 2. Count the ruler's digits per row and apply the width with `vnt config wrap-width <n>`, as the wrap test's
    instructions say.
 3. `vnt uninstall` removes the test patch.
+4. `vnt repack --test` does the same with more: after the ruler, narration, a speaker with a test name, a line
+   that fills the window, one too long for it, symbols, choices and interface text, from `test-run.json`
+   ([TEST-PATCH.md](TEST-PATCH.md)).
 
 ### 6. Pick the model *(phase 7)*
 

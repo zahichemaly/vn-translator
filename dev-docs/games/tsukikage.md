@@ -65,7 +65,7 @@ From `scn_survey.py`, matching what vnt finds:
 - **`system/Initialize.tjs` is compiled,** so `vnt inspect` says it couldn't read it.
 - **Its constants** hold `useArchiveIfExists`, `patch.xp3`, `patch` and `.xp3>`, the strings of the KAGEX loader the
   other games use (`patch.xp3`, then `patch2.xp3`, …). Another copy of the game on the PC carries fan patches named
-  `patch2.xp3` and `patch3.xp3`. **Not checked in the game.**
+  `patch2.xp3` and `patch3.xp3`. **The game loads our `patch.xp3`** ([In-game tests](#in-game-tests)).
 
 ## Message font and word wrap
 
@@ -86,7 +86,28 @@ From `scn_survey.py`, matching what vnt finds:
 
 ## In-game tests
 
-None yet.
+### Test patch (2026-11-27)
+
+`vnt repack --test` with the built-in cases, in `scn/00_01.txt.scn`, checked by the user after a new game:
+
+- **The game loads `patch.xp3`:** the ruler and T1 to T5 showed in place of the opening lines.
+- **T6 stopped the game:** a fatal error box, "Syntax error" at `start.ks` line 20, the `[sceneplay]` that plays the
+  scenarios. T6 is `T6: Symbols: "quotes", it's 1,234.5; 50% & more! Really? (yes/no) a-b: end.`
+- **The game's log says why:** `savedata/krkr.console.log` (in the game folder) has "Un-terminated string/regexp/octet
+  literal" with the trace `applyInlineStringVariableExtract` (`Utils.tjs`) ← `getSpeechText` ← `checkLineVoice`
+  (`MainWindow.tjs`). Before it plays a line without voice, KAGEX reads the line's speech copy (index 7 of a text), or
+  its text when it has none, as a TJS string `@'…'`. `&…;` there becomes `${…}`, an expression, so a plain `&` with no
+  `;` after it leaves the string unterminated. Nikuniku's readable `MainWindow.tjs` and `Utils.tjs` have the same code.
+- **First fix, needed but not enough:** messages are drawn by KAGEX's text renderer (`main/custom.tjs` loads
+  `rendermsgwin.tjs`), which reads `%` (font), `$` (a value), `&` (a picture), `#` (a colour), `\` (an escape) and `[`
+  (ruby) as codes. KAGEX's own `TagTextConverter.tjs` writes these with a `\` before them, so `.scn` messages now do
+  too (`ScnText.FromTranslation`). The game still stopped at T6, since T6's speech copy had the plain `&`.
+- **Second fix:** speech copies hold `&` and `$` as `＆` and `＄` (`ScnText.ToSpeechText`), and a text without copies
+  gets them when its English has one of these characters, so the game never evaluates the text itself. The search copy
+  keeps the plain text. Choices and titles stay as written, since a game may draw them without the renderer. No
+  scenario of Tsukikage, Nikuniku or Beyond Clouds has one of these characters outside a code, so untouched lines still
+  give the original files.
+- **After the second fix:** the user ran the test patch again and reported that it went fine, T6 included.
 
 ## Round-trip targets
 
@@ -105,6 +126,6 @@ the PC: `TsukikageTests` (inspect, scenarios, compiled scripts, word wrap), and 
 
 ## Not checked yet
 
-- Everything in the game: that it loads `patch.xp3`, the wrap width and the number of rows.
+- In the game: the wrap width and the number of rows.
 - Whether the fan patch's `tukiPatch.dll` changes which archives `tuki2_EN.exe` loads.
 - Interface text in the compiled `.tjs` scripts.

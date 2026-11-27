@@ -123,9 +123,13 @@ public static class CommandCatalog
         new(new CommandSpec(
                 "repack", "Put translations and edited images into the patch archive", PipelineGroup, [],
                 [
+                    new("test", "Build a test patch from test-run.json instead: a ruler, narration, speakers, long lines, choices"),
                     new("wrap-test", "Build a calibration patch to check the word-wrap width in the game"),
-                    new("script", "With --wrap-test: the script to put the test in (default: the first story script)", "path"),
-                ]),
+                    new("script", "With --test or --wrap-test: the script to put the test in (default: the first story script)", "path"),
+                ],
+                "--test replaces a few lines of the game with fixed English from test-run.json in the project folder,\n" +
+                "created with the default cases the first time. It needs only 'vnt unpack', and changes nothing in the\n" +
+                "translation files: the next 'vnt repack' builds the real patch again."),
             (invocation, context, ct) => PipelineCommands.RepackAsync(services, invocation, context, ct)),
         new(new CommandSpec(
                 "install", "Copy the patch into the game folder, backing up replaced files", PipelineGroup, [], []),

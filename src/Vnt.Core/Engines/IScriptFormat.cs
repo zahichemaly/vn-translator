@@ -65,6 +65,12 @@ public interface IScriptFormat
     IReadOnlyList<string> CheckName(string name) => [];
 
     /// <summary>
+    /// Whether <see cref="Inject"/> can give single translated lines of this script another shown speaker, or none
+    /// (<see cref="PatchContent.Speakers"/>). Test patches use it to show a test name, or no name, on a line.
+    /// </summary>
+    bool CanSetSpeakers(string path, byte[] data) => false;
+
+    /// <summary>
     /// Whether the format's files are tables the game looks speakers up in by the name the scripts give them, such as
     /// one that finds each speaker's face picture. They hold no lines: <c>repack</c> puts the translated speaker names
     /// into them with <see cref="Inject"/>, without translations, so the game still finds the translated speakers.
@@ -97,7 +103,15 @@ public interface IScriptFormat
 /// <summary>What to put into a script.</summary>
 /// <param name="Translations">Line ID → English text, already word-wrapped.</param>
 /// <param name="Names">Speaker name as it appears in the game → English name.</param>
-public sealed record PatchContent(IReadOnlyDictionary<string, string> Translations, IReadOnlyDictionary<string, string> Names)
+/// <param name="Speakers">
+/// For test patches, and only for formats that <see cref="IScriptFormat.CanSetSpeakers"/>: line ID → the speaker
+/// that translated line shows instead of its own, or an empty string for none. Other lines of the same speaker keep
+/// their name, and <paramref name="Names"/> doesn't apply to these lines.
+/// </param>
+public sealed record PatchContent(
+    IReadOnlyDictionary<string, string> Translations,
+    IReadOnlyDictionary<string, string> Names,
+    IReadOnlyDictionary<string, string>? Speakers = null)
 {
     public static IReadOnlyDictionary<string, string> NoNames { get; } = new Dictionary<string, string>();
 }

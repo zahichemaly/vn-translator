@@ -154,6 +154,42 @@ public sealed class KiriKiriGameTests
     }
 
     /// <summary>
+    /// <c>repack --test</c> right after <c>unpack</c> (dev-docs/TEST-PATCH.md): the built-in cases go into the first story
+    /// script, and the patch, read as the game reads it, holds the ruler, the narration case, the speaker's test name and
+    /// the choice case (or the output says the game has no choices). Nothing changes in the project's store.
+    /// </summary>
+    [TestMethod]
+    [DynamicData(nameof(Games))]
+    public async Task TestPatch_PutsTheBuiltInCasesIntoTheGame(string id)
+    {
+        using GamePipeline pipeline = await GamePipeline.UnpackAsync(id, new KiriKiriEngine());
+        (CliResult test, string story) = await pipeline.RepackTestAsync();
+
+        string built = Directory.GetFiles(Path.Combine(pipeline.Project, "build"), "*.xp3").Single();
+        using Xp3Reader patch = Xp3Reader.Open(built, CxdecCipher.Load(pipeline.Project));
+        Xp3PatchKey? key = Xp3PatchKey.Load(pipeline.Project);
+        await pipeline.AssertTestPatchAsync(test, story, path => ReadFromPatchAsync(patch, key, path), data => KiriKiriText.Decode(data).Text);
+    }
+
+    /// <summary>A file of the patch as the game reads it, decrypted with the patch key when the patch has one.</summary>
+    private static async Task<byte[]> ReadFromPatchAsync(Xp3Reader patch, Xp3PatchKey? key, string path)
+    {
+        string name = Path.GetFileName(path);
+        Xp3Entry entry = patch.Xp3Entries.Single(e => e.Path == name);
+        using var buffer = new MemoryStream();
+        if (key is null)
+        {
+            await patch.ExtractAsync(entry, buffer, CancellationToken.None);
+            return buffer.ToArray();
+        }
+
+        await patch.ExtractUncheckedAsync(entry, buffer, CancellationToken.None);
+        byte[] data = buffer.ToArray();
+        key.Apply(data, name);
+        return data;
+    }
+
+    /// <summary>
     /// A caption of the game's menu bar (built in sysscn/Override.tjs) and the picture of the "quit the game?" question
     /// go through the pipeline into the patch (dev-docs/UI-TEXT-AND-IMAGES.md).
     /// </summary>

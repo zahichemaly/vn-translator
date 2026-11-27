@@ -207,11 +207,16 @@ method (for example the survey and vnt).
 Ask the user before each launch, and say exactly what to look at.
 
 1. **Does the game load our patch?**
-   - **Build it:** `vnt repack --wrap-test`, then `vnt install`.
-   - **Which script:** the test goes into the first story script (one with speakers). Check the script name it
-     prints is one a new game reaches; otherwise pass `--script <path>`.
+   - **Build it:** `vnt repack --wrap-test`, then `vnt install`. Or `vnt repack --test`, which adds narration, a
+     speaker with a test name, an overflowing line, symbols, choices and interface text to the ruler, and lists
+     where each went and which cases the game can't show (dev-docs/TEST-PATCH.md).
+   - **Which script:** the test goes into the first story script (one with speakers), guessed from the file names.
+     Check the script name it prints is one a new game reaches; otherwise pass `--script <path>`.
    - **What to do:** start a new game.
    - **A crash or "invalid psb file":** the game decrypts our patch too; see `encrypted-games`.
+   - **A script error box** (KiriKiri, such as "Syntax error" at `start.ks`): read `krkr.console.log` in the game's
+     save folder (`savedata/`); it ends with the TJS error and a trace of the functions involved. Tsukikage's named
+     `getSpeechText`, which evaluates a line's speech copy (dev-docs/games/tsukikage.md).
 2. **Width:**
    - **Read the ruler:** the user counts the digits on the first row.
    - **Compute it:** width = count × the digit width the command prints.

@@ -357,12 +357,13 @@ internal sealed class FakeNameTableFormat : IScriptFormat
 }
 
 /// <summary>
-/// UTF-8 text scripts: <c>*label</c> lines, <c># comments</c>, <c>Speaker: text</c> dialogue and plain narration, and
-/// <c>@key text</c> lines that use the text as a lookup key.
+/// UTF-8 text scripts: <c>*label</c> lines, <c># comments</c>, <c>Speaker: text</c> dialogue and plain narration,
+/// <c>&gt; text</c> choices, and <c>@key text</c> lines that use the text as a lookup key.
 /// </summary>
 internal sealed class FakeScriptFormat : IScriptFormat
 {
     private const string KeyLine = "@key ";
+    private const string ChoiceLine = "> ";
 
     public string Id => "fakescript";
 
@@ -381,6 +382,11 @@ internal sealed class FakeScriptFormat : IScriptFormat
     /// <summary>A name with '#' would start a comment.</summary>
     public IReadOnlyList<string> CheckName(string name) => name.Contains('#') ? ["'#' would start a comment"] : [];
 
+    /// <summary>Whether a line can show another speaker (see <see cref="PatchContent.Speakers"/>); on by default.</summary>
+    public bool SetsSpeakers { get; set; } = true;
+
+    public bool CanSetSpeakers(string path, byte[] data) => SetsSpeakers;
+
     public bool CanHandle(string path) => path.EndsWith(".fakescript", StringComparison.OrdinalIgnoreCase);
 
     public IReadOnlyList<TextUnit> Extract(string path, byte[] data, GameProfile profile) =>
@@ -394,13 +400,19 @@ internal sealed class FakeScriptFormat : IScriptFormat
         {
             bool translated = content.Translations.TryGetValue(unit.Id, out string? translation);
             string? speaker = unit.Speaker is { } s && content.Names.TryGetValue(s, out string? name) ? name : unit.Speaker;
+            if (translated && content.Speakers?.TryGetValue(unit.Id, out string? shown) == true)
+            {
+                speaker = shown.Length == 0 ? null : shown;
+            }
+
             if (translated || speaker != unit.Speaker)
             {
                 string lineEnd = lines[index].EndsWith('\r') ? "\r" : "";
                 string text = translated
                     ? translation!.Replace("\n", " / ", StringComparison.Ordinal).Replace("\f", " || ", StringComparison.Ordinal)
                     : unit.Source;
-                lines[index] = (speaker is not null ? $"{speaker}: " : "") + text + lineEnd;
+                string prefix = unit.Kind == TextKind.Choice ? ChoiceLine : speaker is not null ? $"{speaker}: " : "";
+                lines[index] = prefix + text + lineEnd;
             }
         }
 
@@ -433,8 +445,20 @@ internal sealed class FakeScriptFormat : IScriptFormat
                 continue;
             }
 
-            int colon = line.IndexOf(": ", StringComparison.Ordinal);
             int order = result.Count + 1;
+            if (line.StartsWith(ChoiceLine, StringComparison.Ordinal))
+            {
+                result.Add((i, new TextUnit
+                {
+                    Id = $"{path}#{order:D4}",
+                    Kind = TextKind.Choice,
+                    Source = line[ChoiceLine.Length..],
+                    Context = new TextContext(order, label, i + 1),
+                }));
+                continue;
+            }
+
+            int colon = line.IndexOf(": ", StringComparison.Ordinal);
             result.Add((i, new TextUnit
             {
                 Id = $"{path}#{order:D4}",

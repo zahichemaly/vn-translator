@@ -163,6 +163,73 @@ public sealed class ScnScriptFormatTests
     }
 
     [TestMethod]
+    public void Symbols_InMessages_AreEscaped_SoTheGameShowsThem()
+    {
+        // KAGEX reads %, $, &, # and \ in message text as codes: "50% & more" stopped Tsukikage with "Syntax error".
+        byte[] original = V1Scenario();
+        var translations = new Dictionary<string, string>
+        {
+            ["1_01.ks.scn#s1.title"] = "50% & more",
+            ["1_01.ks.scn#s1.t0"] = "50% & more{%D500}",
+            ["1_01.ks.scn#s1.c0"] = "50% & more",
+        };
+
+        byte[] patched = _format.Inject(Path, original, Lines(translations), Profile);
+
+        var scene = (PsbObject)((PsbList)((PsbObject)PsbReader.Read(patched).Root)["scenes"]!).Items[1];
+        List<PsbValue> message = ((PsbList)((PsbList)scene["texts"]!).Items[0]).Items;
+        Assert.AreEqual(@"50\% \& more%D500", ((PsbString)message[2]).Value, "The message; the placeholder stays a code.");
+        Assert.AreEqual("50% & more", ((PsbString)scene["title"]!).Value, "Titles may be drawn as they are.");
+        Assert.AreEqual("50% & more", ((PsbString)((PsbObject)((PsbList)scene["selects"]!).Items[0])["text"]!).Value, "So may choices.");
+
+        const string path = "s101.txt.scn";
+        byte[] escaped = EscapedScenario();
+        IReadOnlyList<TextUnit> units = _format.Extract(path, escaped, Profile);
+        List<PsbValue> withCopies = SceneText(_format.Inject(path, escaped, Lines(new() { [units[0].Id] = "50% & more" }), Profile), 0);
+        Assert.AreEqual(@"50\% \& more", ((PsbString)withCopies[2]).Value);
+        Assert.AreEqual("50% ＆ more", ((PsbString)withCopies[7]).Value, "The speech copy: plain text, without a plain &.");
+        Assert.AreEqual("50% & more", ((PsbString)withCopies[8]).Value, "The search copy: plain text.");
+    }
+
+    [TestMethod]
+    public void SpeechCopies_NeverHoldAPlainAmpersandOrDollar_SoTheGameCanEvaluateThem()
+    {
+        // KAGEX evaluates the speech copy, or the text when there is none, as a TJS string where & and ${ start an
+        // expression. A text without copies gets them when its English has one of those characters.
+        const string path = "s101.txt.scn";
+        byte[] original = EscapedScenario();
+        IReadOnlyList<TextUnit> units = _format.Extract(path, original, Profile);
+
+        byte[] patched = _format.Inject(path, original, Lines(new() { [units[0].Id] = "R&D costs $5.", [units[1].Id] = "\"Q&A?\"" }), Profile);
+
+        List<PsbValue> withCopies = SceneText(patched, 0);
+        Assert.AreEqual("R＆D costs ＄5.", ((PsbString)withCopies[7]).Value);
+        Assert.AreEqual("R&D costs $5.", ((PsbString)withCopies[8]).Value);
+        List<PsbValue> added = SceneText(patched, 1);
+        Assert.AreEqual(9, added.Count, "Speech and search copies added.");
+        Assert.IsInstanceOfType<PsbNull>(added[6], "The nowait value stays empty.");
+        Assert.AreEqual("\"Q＆A?\"", ((PsbString)added[7]).Value);
+        Assert.AreEqual("\"Q&A?\"", ((PsbString)added[8]).Value);
+
+        byte[] plain = _format.Inject(path, original, Lines(new() { [units[1].Id] = "\"Wait.\"" }), Profile);
+        Assert.AreEqual(6, SceneText(plain, 1).Count, "Not needed without those characters.");
+
+        byte[] v2 = PsbWriter.Write(FileWith(Obj(("scenes", List(Obj(
+            ("label", Str("*a")),
+            ("texts", List(List(Str("ハル"), List(List(PsbNull.Instance, Str("一つ目"))))))))))));
+        List<PsbValue> dialogue = ((PsbList)((PsbList)SceneText(_format.Inject(Path, v2, Lines(new() { ["1_01.ks.scn#s0.t0.d0"] = "Q&A" }), Profile), 0)[1]).Items[0]).Items;
+        CollectionAssert.AreEqual(new[] { @"Q\&A", "Q＆A", "Q&A" }, dialogue.Skip(1).Select(v => ((PsbString)v).Value).ToArray(), "v2: [display, text, speech, search].");
+    }
+
+    [TestMethod]
+    public void EscapedSymbols_GetABackslash_ExceptInPlaceholdersAndLineBreaks()
+    {
+        Assert.AreEqual(@"50\% \& more, \$5 or \#1 a\\b%D500.{x}\n", ScnText.FromTranslation(@"50% & more, $5 or #1 a\b{%D500}.{{x}}\n", escapeSymbols: true));
+        Assert.AreEqual(@"a\\", ScnText.FromTranslation(@"a\", escapeSymbols: true), "A backslash at the end.");
+        Assert.AreEqual("50% & more", ScnText.FromTranslation("50% & more"), "Only when asked.");
+    }
+
+    [TestMethod]
     public void Extract_HandlesTheV2Layout()
     {
         byte[] data = PsbWriter.Write(FileWith(Obj(("scenes", List(Obj(
@@ -198,6 +265,41 @@ public sealed class ScnScriptFormatTests
         Assert.AreEqual("???", ((PsbString)natsu[1]).Value, "An existing display name is translated in place.");
         Assert.IsInstanceOfType<PsbNull>(((PsbList)texts.Items[0]).Items[1], "Narration has no speaker to translate.");
         Assert.AreEqual("Haru", _format.Extract(Path, patched, Profile)[2].Speaker);
+    }
+
+    [TestMethod]
+    public void Speakers_NameANarrationLine_ChangeOne_OrClearIt()
+    {
+        var translations = new Dictionary<string, string>
+        {
+            ["1_01.ks.scn#s1.t0"] = "Named narration.",
+            ["1_01.ks.scn#s1.t1"] = "Now narration.",
+            ["1_01.ks.scn#s1.t2"] = "Another name.",
+        };
+        var speakers = new Dictionary<string, string>
+        {
+            ["1_01.ks.scn#s1.t0"] = "Testa",
+            ["1_01.ks.scn#s1.t1"] = "",
+            ["1_01.ks.scn#s1.t2"] = "Maximilian Testa",
+        };
+        Assert.IsTrue(_format.CanSetSpeakers(Path, V1Scenario()));
+
+        byte[] patched = _format.Inject(Path, V1Scenario(), new PatchContent(translations, PatchContent.NoNames, speakers), Profile);
+
+        PsbList texts = (PsbList)((PsbObject)((PsbList)((PsbObject)PsbReader.Read(patched).Root)["scenes"]!).Items[1])["texts"]!;
+        List<PsbValue> narration = ((PsbList)texts.Items[0]).Items;
+        List<PsbValue> haru = ((PsbList)texts.Items[1]).Items;
+        List<PsbValue> natsu = ((PsbList)texts.Items[2]).Items;
+        Assert.AreEqual("ハル", ((PsbString)narration[0]).Value, "A name the script uses, for the game's character lookup.");
+        Assert.AreEqual("Testa", ((PsbString)narration[1]).Value);
+        Assert.IsInstanceOfType<PsbNull>(haru[0]);
+        Assert.IsInstanceOfType<PsbNull>(haru[1]);
+        Assert.AreEqual(Str("haru_0001").Value, ((PsbString)((PsbList)haru[3]).Items[0]).Value, "The voice stays.");
+        Assert.AreEqual("ナツ", ((PsbString)natsu[0]).Value, "A spoken line keeps its character.");
+        Assert.AreEqual("Maximilian Testa", ((PsbString)natsu[1]).Value);
+        CollectionAssert.AreEqual(
+            new[] { "Testa", null, "Maximilian Testa" },
+            _format.Extract(Path, patched, Profile).Where(u => u.Kind == TextKind.Dialogue).Select(u => u.Speaker).ToArray());
     }
 
     [TestMethod]

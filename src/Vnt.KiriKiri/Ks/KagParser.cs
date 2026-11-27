@@ -19,8 +19,14 @@ internal sealed record KagTag(string Name, string Raw, IReadOnlyList<KagAttribut
 /// <param name="InText">Written in the text of a line-mode name line (<c>【name/shown】</c>), not in a tag attribute.</param>
 /// <param name="Prefix">Written before an English name: <c>/</c> when a name line shows the speaker's own name.</param>
 /// <param name="Hidden">The game shows no name (a blank shown name): the name is context for translators and stays.</param>
+/// <param name="Tag">For a name tag: the tag's name as written, such as <c>name</c>.</param>
+/// <param name="Attribute">For a name tag: the attribute holding the name, such as <c>fn</c>.</param>
+/// <param name="SpanStart">Where the whole name tag, or line-mode name line, starts.</param>
+/// <param name="SpanEnd">Where it ends (after <c>]</c> or <c>】</c>).</param>
+/// <param name="Lookup">For a line-mode name line: the name the game looks the character up by, before any <c>/</c>.</param>
 internal sealed record KagSpeaker(
-    string Name, int Start, int Length, char? Quote, bool InText = false, string Prefix = "", bool Hidden = false);
+    string Name, int Start, int Length, char? Quote, bool InText = false, string Prefix = "", bool Hidden = false,
+    string? Tag = null, string? Attribute = null, int SpanStart = -1, int SpanEnd = -1, string? Lookup = null);
 
 /// <summary>A message: text shown together, with its inline tags, and where it is in the script.</summary>
 /// <param name="Label">The label it's under (without <c>*</c> and the save title), or null before the first label.</param>
@@ -316,7 +322,7 @@ internal static class KagParser
                     StartLabel(first + 1, lineEnd);
                     return;
                 case '@':
-                    HandleTag(ParseTag(text, first + 1, lineEnd), first);
+                    HandleTag(ParseTag(text, first + 1, lineEnd), first, lineEnd);
                     return;
             }
 
@@ -331,7 +337,7 @@ internal static class KagParser
             if (lineMode && text[first] == '【' && text.IndexOf('】', first, lineEnd - first) is int nameEnd and > 0)
             {
                 Close();
-                _speaker = NameLine(first + 1, nameEnd);
+                _speaker = NameLine(first, first + 1, nameEnd);
                 i = nameEnd + 1;
             }
 
@@ -352,7 +358,7 @@ internal static class KagParser
                     }
                     else
                     {
-                        HandleTag(tag, i);
+                        HandleTag(tag, i, close + 1);
                         if (_block is not null)
                         {
                             return; // The rest of the line belongs to the script or macro.
@@ -390,20 +396,27 @@ internal static class KagParser
         /// an English name replaces, or the name, after which an English one is inserted as the shown name. A blank shown
         /// name shows no name at all, so it stays; <c>【】</c> clears the speaker.
         /// </summary>
-        private KagSpeaker? NameLine(int innerStart, int innerEnd)
+        private KagSpeaker? NameLine(int lineStart, int innerStart, int innerEnd)
         {
             string inner = text[innerStart..innerEnd];
             int slash = inner.IndexOf('/', StringComparison.Ordinal);
+            int spanEnd = innerEnd + 1;
             if (slash < 0)
             {
-                return inner.Length == 0 ? null : new KagSpeaker(inner, innerEnd, 0, null, InText: true, Prefix: "/");
+                return inner.Length == 0
+                    ? null
+                    : new KagSpeaker(inner, innerEnd, 0, null, InText: true, Prefix: "/", SpanStart: lineStart, SpanEnd: spanEnd, Lookup: inner);
             }
 
             string name = inner[..slash];
             string shown = inner[(slash + 1)..];
             return shown.Trim(' ', '　', '\t').Length == 0
-                ? (name.Length == 0 ? null : new KagSpeaker(name, innerStart, slash, null, InText: true, Hidden: true))
-                : new KagSpeaker(shown, innerStart + slash + 1, shown.Length, null, InText: true);
+                ? (name.Length == 0
+                    ? null
+                    : new KagSpeaker(name, innerStart, slash, null, InText: true, Hidden: true, SpanStart: lineStart, SpanEnd: spanEnd, Lookup: name))
+                : new KagSpeaker(
+                    shown, innerStart + slash + 1, shown.Length, null, InText: true, SpanStart: lineStart, SpanEnd: spanEnd,
+                    Lookup: name.Length == 0 ? null : name);
         }
 
         private string? BlockName(int first, int lineEnd)
@@ -429,7 +442,9 @@ internal static class KagParser
             _speaker = null;
         }
 
-        private void HandleTag(KagTag tag, int position)
+        /// <param name="position">Where the tag starts: its <c>[</c>, or the <c>@</c> of a tag line.</param>
+        /// <param name="end">Where it ends: after its <c>]</c>, or at the end of the tag line.</param>
+        private void HandleTag(KagTag tag, int position, int end)
         {
             string name = tag.Name.ToLowerInvariant();
             if (name is "iscript" or "macro")
@@ -475,7 +490,9 @@ internal static class KagParser
                     .Select(a => tag.Attributes.FirstOrDefault(x => x.Name.Equals(a, StringComparison.OrdinalIgnoreCase)))
                     .FirstOrDefault(a => a is { Value.Length: > 0 }) is { } attribute)
             {
-                _speaker = new KagSpeaker(attribute.Value, attribute.ValueStart, attribute.ValueLength, attribute.Quote);
+                _speaker = new KagSpeaker(
+                    attribute.Value, attribute.ValueStart, attribute.ValueLength, attribute.Quote,
+                    Tag: tag.Name, Attribute: attribute.Name, SpanStart: position, SpanEnd: end);
             }
             else if (NameTags.ContainsKey(tag.Name))
             {
