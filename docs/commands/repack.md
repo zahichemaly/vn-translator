@@ -10,11 +10,12 @@ Builds the patch: puts the imported translations into copies of the game's scrip
 archive in the project's `build` folder.
 
 ```
-vnt repack [--test | --wrap-test] [--script <path>]
+vnt repack [--flag-scripts | --test | --wrap-test] [--script <path>]
 ```
 
 | Option | Meaning |
 |---|---|
+| `--flag-scripts` | Replace the first dialogue line of every script with the script's name, to see in the game where each script starts ([below](#flag-scripts)) |
 | `--test` | Build a test patch from `test-run.json` instead of the real patch: a ruler, narration, speakers, long lines, choices and interface text in English ([below](#test)) |
 | `--wrap-test` | Build a test patch for checking word wrap in the game, instead of the real patch |
 | `--script <path>` | With `--test` or `--wrap-test`: the script to put the test in, by path or file name. Default: the first story script |
@@ -77,6 +78,45 @@ Patched 4 scripts with 24 translated lines and 3 speaker names.
 Built C:\Tools\vnt\projects\SomeVN\build\BR_T.WAR
 ```
 
+## --flag-scripts
+
+Shows in the game where each script starts. It builds the patch as usual, except that the first dialogue line of
+every script is replaced by the script's name, as the translation folder names it without `.json`: `OP001.TXT` for
+`OP001.TXT.json`, `scenario/01_02.ks` for `scenario/01_02.ks.json`. It needs only `vnt unpack`.
+
+```powershell
+vnt repack --flag-scripts
+vnt install
+```
+
+- **Where a new game starts:** start a new game, and the first line names the script it opens with. It often isn't
+  the first one by name: a game may open in `OP001.TXT` rather than `AR001.TXT`. Give that name to
+  [`--test`](#test) with `--script`, so the test lines are the first ones a new game shows.
+- **Following the story:** each time the game moves on to another script, its first line shows the new name, so you
+  can tell which file holds the scene on screen. A script the game enters partway through, at a label, shows its name
+  only if play passes its first line.
+- **The line is replaced:** the name takes the place of the line's own text, translated or not, and isn't wrapped.
+  The line keeps its speaker, so the name plate shows as before.
+- **Everything else is the real patch:** imported translations, speaker names and edited pictures go in as usual,
+  and nothing in the project's files changes. Run `vnt repack` and `vnt install` again for the patch without the
+  names.
+- **Scripts without dialogue,** such as those with only choices or interface text, aren't flagged; the output lists
+  them.
+- **Characters the game can't show:** Shiina Rio games read `_` as the start of a code, so a name shows it
+  full-width, as in `E-KYO01＿01.TXT`. The output says which names have such characters.
+
+```
+Project: SomeVN
+Flagged 80 scripts: the first dialogue line of each shows the script's name instead, as in the translation folder.
+Not flagged, no dialogue line: 2 scripts (SRC_MAIN.SCN, START.SCN)
+Built C:\Tools\vnt\projects\SomeVN\build\BR_T.WAR
+Next: run 'vnt install' and start a new game: the first name you see is the script it opens with.
+When done, run 'vnt repack' and 'vnt install' for the patch without the names, or 'vnt uninstall'.
+```
+
+With translations imported, the output adds a line such as "Also in the patch: 1,200 translated lines and 42 speaker
+names."
+
 ## --test
 
 Shows how vnt's English looks in the game before you translate anything. It builds a test patch in which a few
@@ -92,7 +132,8 @@ vnt install
   replaces the real one in the `build` folder until you run `vnt repack` again.
 - **Where the lines go:** the dialogue cases replace the first lines of the first story script, one each, in the
   order of `test-run.json`, whatever those lines were: a new game shows the ruler, then T1, T2 and so on, then the
-  game's own lines. Use `--script` if a new game starts in another script.
+  game's own lines. Use `--script` if a new game starts in another script; [`--flag-scripts`](#flag-scripts) shows
+  which one it is.
 - **Speakers:** each line shows its case's `speaker` as the name plate, or no name plate when the case has none,
   whoever spoke the game's line. The name is for that line only: other lines of the same character keep their names.
   A test name isn't one the game knows, so it shows without a face, and a voice the game's line had may still play.
@@ -226,5 +267,7 @@ Use `--script` if the first story script isn't what a new game shows first. How 
 - **"None of the test cases found a line to replace":** with `--test`, every case was skipped or found no line;
   the message lists why for each. Choose another script with `--script`, or edit `test-run.json`.
 - **"… has fewer than three dialogue lines":** the script given with `--script` is too short for a test.
+- **"No script has a dialogue line that can show its name":** with `--flag-scripts`, no script has dialogue, or the
+  game can't show any of the names; the message says which for each.
 - **"… would both be stored as '…' in the patch":** two scripts in different folders have the same file name.
   KiriKiri patches store files by name only, so only one of them can be patched.

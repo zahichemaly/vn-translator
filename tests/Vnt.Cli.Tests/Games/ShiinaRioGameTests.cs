@@ -166,6 +166,52 @@ public sealed class ShiinaRioGameTests
     }
 
     /// <summary>
+    /// <c>repack --flag-scripts</c> right after <c>unpack</c>: every .TXT script is in the patched archives, read through
+    /// the game's own keys and extra steps, with its name as its first message and every other message as before. The
+    /// game reads '_' as the start of a code, so names show it full-width (Libra's E-KYO01＿01.TXT).
+    /// </summary>
+    [TestMethod]
+    [DynamicData(nameof(Games))]
+    public async Task FlagScripts_ShowEachScriptsNameOnItsFirstLine(string id)
+    {
+        var engine = new ShiinaRioEngine();
+        using GamePipeline pipeline = await GamePipeline.UnpackAsync(id, engine);
+        IReadOnlyDictionary<string, string> owners = ((IEngine)engine).AssignPatchArchives(pipeline.Game.Folder, pipeline.ScriptsWithDialogue());
+        var patches = new Dictionary<string, WarcReader>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            async Task<byte[]> ReadAsync(string file)
+            {
+                string archive = owners[file];
+                if (!patches.TryGetValue(archive, out WarcReader? patch))
+                {
+                    using var keys = (WarcReader)engine.Archive!.Open(Installer.FindOriginal(pipeline.Game.Folder, archive));
+                    patch = patches[archive] = WarcReader.Open(Path.Combine(pipeline.Project, "build", archive));
+                    patch.Scheme = keys.Scheme;
+                    patch.EngineVersion = keys.EngineVersion;
+                }
+
+                using var output = new MemoryStream();
+                await patch.ExtractAsync(patch.WarcEntries.Single(e => e.Path.Equals(file, StringComparison.OrdinalIgnoreCase)), output, CancellationToken.None);
+                return output.ToArray();
+            }
+
+            CliResult flagged = await pipeline.AssertFlaggedScriptsAsync(ReadAsync, name => name.Replace('_', '＿'));
+            Assert.AreEqual(
+                pipeline.ScriptsWithDialogue().Any(s => s.Contains('_', StringComparison.Ordinal)),
+                flagged.Out.Contains("full-width characters where the game can't show the plain ones", StringComparison.Ordinal),
+                flagged.Out);
+        }
+        finally
+        {
+            foreach (WarcReader patch in patches.Values)
+            {
+                patch.Dispose();
+            }
+        }
+    }
+
+    /// <summary>
     /// The tables the game looks speakers up in by name, with a speaker in them and how many times: NUKITASHI's faces and
     /// BLOODY RONDO's standing pictures (one per picture of the character). Libra has none.
     /// </summary>

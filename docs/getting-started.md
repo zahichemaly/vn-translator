@@ -67,6 +67,10 @@ fixed English (narration, a speaker, a long line, choices, a ruler for the windo
 files. `vnt install` it, start a new game and look; then `vnt uninstall`. More:
 [repack --test](commands/repack.md#test).
 
+**Optional: find where a new game starts.** `vnt repack --flag-scripts` replaces the first line of every script
+with the script's name. `vnt install` it and start a new game: the first line names the script it opens with, often
+not the first one by name. More: [repack --flag-scripts](commands/repack.md#flag-scripts).
+
 ## 4. Write the files to translate
 
 ```powershell

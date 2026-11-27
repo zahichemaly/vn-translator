@@ -291,6 +291,13 @@ internal static class PipelineCommands
             return ExitCodes.Usage;
         }
 
+        bool flagScripts = invocation.HasOption("flag-scripts");
+        if (flagScripts && (test || wrapTest))
+        {
+            context.Error.WriteLine("error: --flag-scripts builds the real patch, not a test patch. Use it without --test or --wrap-test.");
+            return ExitCodes.Usage;
+        }
+
         Project project = await OpenProjectAsync(services, invocation, context, ct);
         IReadOnlyList<TestCase>? cases = null;
         if (test)
@@ -304,7 +311,7 @@ internal static class PipelineCommands
         }
 
         RepackResult result = await new Repacker(services.Engines)
-            .RunAsync(project, new RepackOptions(wrapTest, invocation.Option("script"), cases), ct);
+            .RunAsync(project, new RepackOptions(wrapTest, invocation.Option("script"), cases, flagScripts), ct);
 
         if (result.Test is { } report)
         {
@@ -318,7 +325,17 @@ internal static class PipelineCommands
             return ExitCodes.Success;
         }
 
-        if (result.ScriptCount > 0)
+        if (result.Flags is { } flags)
+        {
+            WriteFlags(context, flags);
+            if (result.LineCount > 0 || result.NameCount > 0)
+            {
+                context.Out.WriteLine(
+                    $"Also in the patch: {Count(result.LineCount, "translated line")}" +
+                    (result.NameCount > 0 ? $" and {Count(result.NameCount, "speaker name")}." : "."));
+            }
+        }
+        else if (result.ScriptCount > 0)
         {
             context.Out.WriteLine(
                 $"Patched {Count(result.ScriptCount, "script")} with {Count(result.LineCount, "translated line")}" +
@@ -353,11 +370,44 @@ internal static class PipelineCommands
             context.Out.WriteLine($"Built {patchPath}{EncryptionNote(result)}");
         }
 
+        if (result.Flags is not null)
+        {
+            context.Out.WriteLine("Next: run 'vnt install' and start a new game: the first name you see is the script it opens with.");
+            context.Out.WriteLine("When done, run 'vnt repack' and 'vnt install' for the patch without the names, or 'vnt uninstall'.");
+            return ExitCodes.Success;
+        }
+
         context.Out.WriteLine("Next: vnt install");
         return ExitCodes.Success;
     }
 
     private static string EncryptionNote(RepackResult result) => result.Encryption is { } note ? $" ({note})" : "";
+
+    /// <summary><c>repack --flag-scripts</c>: how many scripts show their names, and which don't, and why.</summary>
+    private static void WriteFlags(CommandContext context, IReadOnlyList<ScriptFlag> flags)
+    {
+        static string SuchAs(IEnumerable<string> items)
+        {
+            List<string> list = [.. items.Take(4)];
+            return list.Count < 4 ? string.Join(", ", list) : string.Join(", ", list.Take(3)) + ", …";
+        }
+
+        List<ScriptFlag> flagged = [.. flags.Where(f => f.IsFlagged)];
+        context.Out.WriteLine(
+            $"Flagged {Count(flagged.Count, "script")}: the first dialogue line of each shows the script's name instead, as in the translation folder.");
+        List<ScriptFlag> fullWidth = [.. flagged.Where(f => f.Text != f.Script)];
+        if (fullWidth.Count > 0)
+        {
+            context.Out.WriteLine(
+                $"{Count(fullWidth.Count, "name")} {(fullWidth.Count == 1 ? "has" : "have")} full-width characters where the game can't show " +
+                $"the plain ones: {SuchAs(fullWidth.Select(f => f.Text!))}");
+        }
+
+        foreach (IGrouping<string?, ScriptFlag> group in flags.Where(f => !f.IsFlagged).GroupBy(f => f.Problem))
+        {
+            context.Out.WriteLine($"Not flagged, {group.Key}: {Count(group.Count(), "script")} ({SuchAs(group.Select(f => f.Script))})");
+        }
+    }
 
     /// <summary><c>repack --test</c>: where each case went, how it will look, and what to check in the game.</summary>
     private static void WriteTestReport(CommandContext context, RepackResult result, TestPatchReport report)

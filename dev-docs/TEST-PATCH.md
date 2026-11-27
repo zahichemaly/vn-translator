@@ -246,9 +246,54 @@ When done, run 'vnt repack' and 'vnt install' for the real patch, or 'vnt uninst
 - **`docs/word-wrap.md`**, **`docs/getting-started.md`**, `dev-docs/PLAN.md` Status, `dev-docs/JOURNEY.md`, and the
   in-game steps of the `new-game-bringup` and `encrypted-games` skills.
 
+## Script flags
+
+`vnt repack --flag-scripts` (asked for by the user on 2026-11-27, built the same day): the real patch, with the first
+dialogue line of every script replaced by the script's path as in `translation/` without `.json` (`OP001.TXT`). A new
+game's first line then names the script it opens with, on every engine, without reverse engineering; and each script
+the game moves on to shows its name as play reaches its first line.
+
+- **Decisions (the user's):** the name replaces the line rather than being added above it, so it shows in the game
+  whatever the line was; every script's first dialogue line; the option is `--flag-scripts`.
+- **Why replacing is simple:** the name goes in as the line's translation, so no format needed changes. Keeping the
+  line's Japanese under the name would have needed each format's `Inject` to keep untranslated text as it is: Shiina
+  Rio's writer turns `…` into `...` and trims `　`, and KAG and `.scn` escape ruby brackets in translations.
+- **The rest of the patch:** translations, names, name tables and edited pictures as for `vnt repack`; scripts with
+  nothing translated go in for their flag. Not with `--test` or `--wrap-test`. Nothing in `store/` or `translation/`
+  changes.
+- **Not flagged:** scripts without a dialogue line (only choices or interface text: `.tjs`, Shiina Rio `.SCN`), and
+  names the game can't show in any form; the output lists both.
+- **Characters:** a name the format refuses (`CheckTranslation`) gets full-width forms of the ASCII symbols it refuses
+  on their own, then of every symbol, then of every character. Shiina Rio refuses `_`, so Libra's `E-KYO01_01.TXT`
+  shows as `E-KYO01＿01.TXT`.
+- **Code:** `Vnt.Core/Pipeline/ScriptFlags.cs`, the `FlagScripts` branch of `Repacker`, and `repack --flag-scripts`
+  in `CommandCatalog` and `PipelineCommands`.
+- **Tests:** `ScriptFlagsTests` (Core), `FlagScriptsTests` (CLI, fake engine), and
+  `FlagScripts_ShowEachScriptsNameOnItsFirstLine` per engine: right after `unpack`, every script with dialogue, read
+  back from the patch, has its name as its first dialogue line with that line's speaker, and every other line as
+  before.
+- **The test games** (right after `unpack`, read back from the patch): no name refused, and every other line as
+  before.
+
+  | Game | Flagged | Not flagged (no dialogue) | Names with full-width characters |
+  |---|---|---|---|
+  | Beyond Clouds | 110 (108 `.scn`, 2 `.ks`) | 44 `.tjs` | none |
+  | Nikuniku | 75 (69 `.scn`, 6 `.ks`) | 35 `.tjs` | none |
+  | Meiki | 97 `.ks` | 6 `.tjs` | none |
+  | Tsukikage | 90 (87 `.scn`, 3 `.ks`) | 4 `.tjs` | none |
+  | SINCLIENT | 241 `.ks` | 26 `.tjs` | none |
+  | BLOODY RONDO | 80 `.TXT` | `SRC_MAIN.SCN`, `START.SCN` | none |
+  | Libra | 131 `.TXT` | `PLAUNCH.SCN`, `SRC_MAIN.SCN`, `START.SCN` | all 131 (`E-KYO01＿01.TXT`) |
+  | NUKITASHI | 133 `.TXT` | `PLAUNCH.SCN`, `SRC_MAIN.SCN`, `START.SCN` | 132 (`01＿C＿00.TXT`) |
+
+  NUKITASHI's 133rd is the font's license in `NUKITASHI_D.WAR`, which reads as messages, so that archive is rebuilt
+  too ([nukitashi.md](games/nukitashi.md)).
+- **Not done:** checking it in a game.
+
 ## Later
 
 - **Detecting the start script:** Shiina Rio's `START.SCN` event table and KAGEX's `start.ks` (researched 2026-11-27).
+  `--flag-scripts` shows it in the game instead, on every engine.
 - **Missing glyphs:** list the test characters the game's font has no glyph for. Both font classes have `HasGlyph`;
   it would move onto `IFontMetrics`.
 - **Every line:** a mode that puts a short marker (its ID) into every line of every script, to check that the game

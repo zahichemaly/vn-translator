@@ -212,6 +212,10 @@ Ask the user before each launch, and say exactly what to look at.
      where each went and which cases the game can't show (dev-docs/TEST-PATCH.md).
    - **Which script:** the test goes into the first story script (one with speakers), guessed from the file names.
      Check the script name it prints is one a new game reaches; otherwise pass `--script <path>`.
+   - **Finding the start script:** `vnt repack --flag-scripts`, then `vnt install`: every script's first dialogue
+     line shows the script's name, so the first line of a new game names the script it opens with. Record it in the
+     game's note, and give it to `--test` with `--script`. It also checks that the game runs with every script
+     patched.
    - **What to do:** start a new game.
    - **A crash or "invalid psb file":** the game decrypts our patch too; see `encrypted-games`.
    - **A script error box** (KiriKiri, such as "Syntax error" at `start.ks`): read `krkr.console.log` in the game's

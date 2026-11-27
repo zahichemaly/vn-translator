@@ -246,6 +246,11 @@ other engines can be added later without changing the core.
     and `\` for the text renderer, and speech copies hold `&` and `$` as `＆` and `＄`. With both, the test went fine.
   - **Not done:** checking it in a game for Shiina Rio and the two KAG modes; detecting the script a new game starts
     with (the name-order guess is wrong for SINCLIENT, BLOODY RONDO and Libra; `--script` corrects it).
+- **Script flags: built** (2026-11-27), in [TEST-PATCH.md](TEST-PATCH.md#script-flags).
+  `vnt repack --flag-scripts` builds the real patch with the first dialogue line of every script replaced by the
+  script's name, as in `translation/` without `.json`, so a new game shows which script it opens with: the
+  engine-agnostic answer to detecting the start script.
+  - **Not done:** checking it in a game.
 
 ## Decisions
 
@@ -353,7 +358,7 @@ Every command starts by printing which project it is working on, so it's always 
 | `vnt import` | Reads translations back into `store/` and checks them |
 | `vnt status` | Translation progress per file (translated, reviewed, machine), totals and names |
 | `vnt validate` | Errors: placeholders that don't match, text the game would misread. Warnings: rows that don't fit the window, unused glossary terms. Exits with 1 on errors |
-| `vnt repack` | Puts translations into the scripts and builds `build/patchN.xp3` |
+| `vnt repack [--flag-scripts]` | Puts translations into the scripts and builds `build/patchN.xp3`. `--flag-scripts` replaces each script's first dialogue line with its name, to see in the game where it starts |
 | `vnt install` / `vnt uninstall` | Copies the patch (and `version.dll` if needed) into the game folder with a backup, or removes it. Shiina Rio: renames the game's archive to `NAME.BAK` and moves the patch in; `uninstall` renames it back |
 
 ## Architecture

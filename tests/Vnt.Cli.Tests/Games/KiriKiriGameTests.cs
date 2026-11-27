@@ -171,6 +171,34 @@ public sealed class KiriKiriGameTests
         await pipeline.AssertTestPatchAsync(test, story, path => ReadFromPatchAsync(patch, key, path), data => KiriKiriText.Decode(data).Text);
     }
 
+    /// <summary>
+    /// <c>repack --flag-scripts</c> right after <c>unpack</c>: every script with dialogue is in the patch, read as the game
+    /// reads it, with its path as its first dialogue line and every other line in Japanese as before. KiriKiri shows
+    /// paths as they are.
+    /// </summary>
+    [TestMethod]
+    [DynamicData(nameof(Games))]
+    public async Task FlagScripts_ShowEachScriptsNameOnItsFirstLine(string id)
+    {
+        using GamePipeline pipeline = await GamePipeline.UnpackAsync(id, new KiriKiriEngine());
+        Xp3Reader? patch = null; // built by the repack the check runs first
+        try
+        {
+            await pipeline.AssertFlaggedScriptsAsync(
+                path =>
+                {
+                    patch ??= Xp3Reader.Open(
+                        Directory.GetFiles(Path.Combine(pipeline.Project, "build"), "*.xp3").Single(), CxdecCipher.Load(pipeline.Project));
+                    return ReadFromPatchAsync(patch, Xp3PatchKey.Load(pipeline.Project), path);
+                },
+                name => name);
+        }
+        finally
+        {
+            patch?.Dispose();
+        }
+    }
+
     /// <summary>A file of the patch as the game reads it, decrypted with the patch key when the patch has one.</summary>
     private static async Task<byte[]> ReadFromPatchAsync(Xp3Reader patch, Xp3PatchKey? key, string path)
     {

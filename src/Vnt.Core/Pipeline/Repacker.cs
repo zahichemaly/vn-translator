@@ -16,14 +16,18 @@ namespace Vnt.Core.Pipeline;
 /// Build a test patch instead, from these cases (<c>test-run.json</c>): each replaces a line of the game with fixed
 /// English. Imported translations aren't included.
 /// </param>
-public sealed record RepackOptions(bool WrapTest = false, string? TestScript = null, IReadOnlyList<TestCase>? Test = null);
+/// <param name="FlagScripts">
+/// Build the real patch with each script's first dialogue line replaced by the script's name (<see cref="ScriptFlags"/>),
+/// so the game shows where each script starts. Not with a test patch.
+/// </param>
+public sealed record RepackOptions(bool WrapTest = false, string? TestScript = null, IReadOnlyList<TestCase>? Test = null, bool FlagScripts = false);
 
 /// <param name="PatchPaths">
 /// The built patch archives in the project's <c>build/</c> folder: one, or for engines whose patch replaces
 /// archives, one per game archive it replaces.
 /// </param>
 /// <param name="ScriptCount">Scripts put into the patch.</param>
-/// <param name="LineCount">Translated lines in those scripts.</param>
+/// <param name="LineCount">Translated lines in those scripts, not counting the lines that show a script's name.</param>
 /// <param name="NameCount">Translated speaker names applied.</param>
 /// <param name="WrapTest">Set for a test patch with a ruler: how to measure the window with it.</param>
 /// <param name="Encryption">How the patch was encrypted to match the game, or null when it wasn't.</param>
@@ -36,10 +40,11 @@ public sealed record RepackOptions(bool WrapTest = false, string? TestScript = n
 /// names, by path.
 /// </param>
 /// <param name="Test">For a test patch from <see cref="RepackOptions.Test"/>: what became of each case.</param>
+/// <param name="Flags">With <see cref="RepackOptions.FlagScripts"/>: every script, flagged or not.</param>
 public sealed record RepackResult(
     IReadOnlyList<string> PatchPaths, int ScriptCount, int LineCount, int NameCount, WrapTestInfo? WrapTest = null,
     string? Encryption = null, int ShrunkLines = 0, int SmallestScale = 100, int SplitLines = 0, int ImageCount = 0,
-    IReadOnlyList<string>? NameTables = null, TestPatchReport? Test = null)
+    IReadOnlyList<string>? NameTables = null, TestPatchReport? Test = null, IReadOnlyList<ScriptFlag>? Flags = null)
 {
     /// <summary>The first built patch archive (the only one, except when a patch replaces several archives).</summary>
     public string PatchPath => PatchPaths[0];
@@ -54,7 +59,8 @@ public sealed record WrapTestInfo(string Script, WrapSettings Settings, double D
 /// <c>vnt repack</c>: puts the imported translations and speaker names into copies of the original scripts, wraps
 /// lines to fit the message window, and builds the patch archive. Only scripts that change go into the patch, with
 /// the edited interface images imported into <c>store/images</c>. A test patch (<c>--test</c>, <c>--wrap-test</c>)
-/// takes its lines from <see cref="TestPatch"/> instead.
+/// takes its lines from <see cref="TestPatch"/> instead. With <c>--flag-scripts</c>, every script with dialogue goes
+/// in, its first dialogue line showing its name (<see cref="ScriptFlags"/>).
 /// </summary>
 public sealed class Repacker
 {
@@ -115,6 +121,11 @@ public sealed class Repacker
         }
 
         bool isTest = options.WrapTest || options.Test is not null;
+        if (isTest && options.FlagScripts)
+        {
+            throw new VntException("A test patch can't also show the scripts' names. Build one or the other.");
+        }
+
         Dictionary<string, string> names = isTest
             ? new Dictionary<string, string>(StringComparer.Ordinal)
             : await LoadNamesAsync(project, cancellationToken);
@@ -122,6 +133,8 @@ public sealed class Repacker
         TestPatchReport? testReport = null;
         IReadOnlyDictionary<string, string>? speakers = null;
         var work = new List<(StoreFile Store, string Script, Dictionary<string, string> Translations)>();
+        IReadOnlyList<ScriptFlag>? flags = options.FlagScripts ? ScriptFlags.Build(stores, engine.ScriptFormats) : null;
+        HashSet<string> flagLines = [.. (flags ?? []).Where(f => f.IsFlagged).Select(f => f.Unit!.Id)];
 
         if (isTest)
         {
@@ -170,12 +183,27 @@ public sealed class Repacker
         }
         else
         {
+            if (flags is not null && !flags.Any(f => f.IsFlagged))
+            {
+                IEnumerable<string> reasons = flags.GroupBy(f => f.Problem).Select(g =>
+                    $"  {g.Key}: {string.Join(", ", g.Take(5).Select(f => f.Script))}{(g.Count() > 5 ? ", …" : "")}");
+                throw new VntException("No script has a dialogue line that can show its name:\n" + string.Join('\n', reasons));
+            }
+
+            Dictionary<string, ScriptFlag> flagOf = (flags ?? []).Where(f => f.IsFlagged).ToDictionary(f => f.Script, StringComparer.Ordinal);
             foreach ((StoreFile store, string script) in stores)
             {
                 IScriptFormat? format = engine.ScriptFormats.FirstOrDefault(f => f.Id == store.Format);
                 Dictionary<string, string> translations = store.Units
                     .Where(u => u.IsTranslated)
                     .ToDictionary(u => u.Id, u => Fit(u, format), StringComparer.Ordinal);
+
+                // The name goes in as it is, not wrapped, in place of the line's translation or Japanese.
+                if (flagOf.TryGetValue(script, out ScriptFlag? flag))
+                {
+                    translations[flag.Unit!.Id] = flag.Text!;
+                }
+
                 bool hasNames = names.Count > 0 && store.Units.Any(u => u.Speaker is { } speaker && names.ContainsKey(speaker));
                 if (translations.Count > 0 || hasNames)
                 {
@@ -235,7 +263,7 @@ public sealed class Repacker
             await File.WriteAllBytesAsync(target, patched, cancellationToken);
 
             packFiles.Add(new PackFile(entryPath, target));
-            lineCount += translations.Count;
+            lineCount += translations.Keys.Count(id => !flagLines.Contains(id));
         }
 
         int scriptCount = packFiles.Count;
@@ -290,7 +318,7 @@ public sealed class Repacker
             ArchiveBuildResult built = await archive.BuildAsync(patchPath, packFiles, null, project.Root, cancellationToken);
             return new RepackResult(
                 [patchPath], scriptCount, lineCount, names.Count, testInfo, built.Encryption, shrunk, smallestScale, split, images.Count, tables,
-                testReport);
+                testReport, flags);
         }
 
         // A patch that replaces archives: one per game archive the patched files come from, each built from its original.
@@ -323,7 +351,7 @@ public sealed class Repacker
         await project.UpdateAsync(c => c with { PatchFileNames = replaced }, cancellationToken);
         return new RepackResult(
             patchPaths, scriptCount, lineCount, names.Count, testInfo, encryption, shrunk, smallestScale, split, images.Count, tables,
-            testReport);
+            testReport, flags);
     }
 
     /// <summary>

@@ -76,7 +76,8 @@ From `rio_txt_survey.py`, matching what vnt finds:
   `_t!250,[パートナー]オカズ` and `[_t!250,7,3,せいしょくしゃ]性触者` (brackets).
 - **Scene titles:** 131 `$TITLE` commands (`$TITLE,冷泉問答-5.5-`), which vnt doesn't offer.
 - **The font's license** (`ROUNDED-X-MGENPLUS-1M.TXT`, in `NUKITASHI_D.WAR`) reads as messages too. The game never
-  shows it, so translating it is harmless.
+  shows it, so translating it is harmless. `repack --flag-scripts` flags it like every script with messages, so that
+  patch rebuilds `NUKITASHI_D.WAR` (62 MB) besides `NUKITASHI_T.WAR`.
 - **Message length:** up to 282 characters, median 25.
 
 ### Choices (`SRC_MAIN.SCN`)

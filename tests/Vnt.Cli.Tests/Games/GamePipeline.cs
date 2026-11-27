@@ -287,15 +287,60 @@ internal sealed class GamePipeline : IDisposable
     }
 
     /// <summary>The script of the first choice, read from store/ the way repack --test looks: the story script first.</summary>
-    private string? FirstChoice(string story)
+    private string? FirstChoice(string story) =>
+        StoreFiles().OrderBy(f => f.Script == story ? 0 : 1).FirstOrDefault(f => Units(f.Root).Any(u => Kind(u) == "choice")).Script;
+
+    /// <summary>The scripts in the project's store/, in order, with their files' contents.</summary>
+    private List<(string Script, JsonObject Root)> StoreFiles()
     {
         string store = Path.Combine(Project, "store");
-        List<(string Script, JsonObject Root)> files = [.. Directory.EnumerateFiles(store, "*.json", SearchOption.AllDirectories)
+        return [.. Directory.EnumerateFiles(store, "*.json", SearchOption.AllDirectories)
             .Where(f => Path.GetDirectoryName(f) != store || Path.GetFileName(f) is not ("names.json" or "images.json"))
             .Order(StringComparer.Ordinal)
             .Select(f => JsonNode.Parse(File.ReadAllText(f))!.AsObject())
             .Select(root => (root["script"]!.GetValue<string>(), root))];
-        return files.OrderBy(f => f.Script == story ? 0 : 1).FirstOrDefault(f => Units(f.Root).Any(u => Kind(u) == "choice")).Script;
+    }
+
+    /// <summary>The scripts in the project's store/ that have a dialogue line.</summary>
+    public IReadOnlyList<string> ScriptsWithDialogue() =>
+        [.. StoreFiles().Where(f => Units(f.Root).Any(u => Kind(u) == "dialogue")).Select(f => f.Script)];
+
+    /// <summary>
+    /// Runs <c>repack --flag-scripts</c> right after <c>unpack</c>, and checks every script of store/, read from the patch
+    /// as the game reads it: one with dialogue has its name (as <paramref name="shown"/> writes it for the game) as its
+    /// first dialogue line, which keeps its speaker, and every other line as before; one without is reported as not
+    /// flagged. Returns the output.
+    /// </summary>
+    public async Task<CliResult> AssertFlaggedScriptsAsync(Func<string, Task<byte[]>> read, Func<string, string> shown)
+    {
+        CliResult result = await Cli.RunOkAsync("repack", "--flag-scripts");
+        int flagged = 0, without = 0;
+        foreach ((string script, JsonObject root) in StoreFiles())
+        {
+            List<JsonObject> before = [.. Units(root).Where(u => Kind(u) == "dialogue")];
+            if (before.Count == 0)
+            {
+                without++;
+                continue;
+            }
+
+            IScriptFormat format = Engine.ScriptFormats.First(f => f.CanHandle(script));
+            List<TextUnit> after = [.. format.Extract(script, await read(script), Profile).Where(u => u.Kind == TextKind.Dialogue)];
+            Assert.AreEqual(shown(script), after[0].Source, $"{script}: its first dialogue line shows its name.");
+            Assert.AreEqual(before[0]["speaker"]?.GetValue<string>(), after[0].Speaker, $"{script}: the line keeps its speaker.");
+            CollectionAssert.AreEqual(
+                before.Skip(1).Select(u => $"{u["id"]!.GetValue<string>()} {u["speaker"]?.GetValue<string>()} {u["source"]!.GetValue<string>()}").ToArray(),
+                after.Skip(1).Select(u => $"{u.Id} {u.Speaker} {u.Source}").ToArray(),
+                $"{script}: the other lines are as before.");
+            flagged++;
+        }
+
+        Assert.IsTrue(flagged > 0, result.Out);
+        StringAssert.Contains(result.Out, $"Flagged {flagged:N0} scripts: ");
+        StringAssert.Contains(result.Out, without == 0 ? "" : $"Not flagged, no dialogue line: {without:N0} script");
+        Assert.IsFalse(result.Out.Contains("can't show the name", StringComparison.Ordinal), result.Out);
+        AssertNothingInstalled();
+        return result;
     }
 
     private static Dictionary<string, string> Hashes(string folder) =>
