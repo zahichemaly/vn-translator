@@ -237,6 +237,40 @@ public sealed class Xp3PatchKey
         }
     }
 
+    /// <summary>Whether most of the archives' smallest files, read as stored, fail their checksums.</summary>
+    internal static async Task<bool> ArchivesLookEncryptedAsync(IReadOnlyList<string> archives, CancellationToken cancellationToken)
+    {
+        var readers = new List<Xp3Reader>();
+        try
+        {
+            var entries = new List<(Xp3Reader Reader, Xp3Entry Entry)>();
+            foreach (string archive in archives)
+            {
+                try
+                {
+                    readers.Add(Xp3Reader.Open(archive));
+                }
+                catch (VntException)
+                {
+                    continue;
+                }
+
+                entries.AddRange(readers[^1].Xp3Entries
+                    .Where(e => e.Checksum != 0 && e.Size > 0 && !e.Path.StartsWith("$$$", StringComparison.Ordinal))
+                    .Select(e => (readers[^1], e)));
+            }
+
+            return await LooksEncryptedAsync(entries, cancellationToken);
+        }
+        finally
+        {
+            foreach (Xp3Reader reader in readers)
+            {
+                reader.Dispose();
+            }
+        }
+    }
+
     private static async Task<bool> LooksEncryptedAsync(List<(Xp3Reader Reader, Xp3Entry Entry)> entries, CancellationToken cancellationToken)
     {
         int failed = 0, sampled = 0;

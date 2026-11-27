@@ -11,6 +11,17 @@ internal sealed record KagAttribute(string Name, string Value, int ValueStart, i
 /// <param name="Raw">The tag in bracket form, <c>[name a=1]</c>, whichever way it was written.</param>
 internal sealed record KagTag(string Name, string Raw, IReadOnlyList<KagAttribute> Attributes);
 
+/// <summary>A message's speaker, and where the name the game shows is written.</summary>
+/// <param name="Name">The name translators see, which <c>names.json</c> translates.</param>
+/// <param name="Start">Where the shown name starts in the script, or where an English one is inserted.</param>
+/// <param name="Length">The shown name's length; 0 when an English one is inserted.</param>
+/// <param name="Quote">For a tag attribute, the quote around its value.</param>
+/// <param name="InText">Written in the text of a line-mode name line (<c>【name/shown】</c>), not in a tag attribute.</param>
+/// <param name="Prefix">Written before an English name: <c>/</c> when a name line shows the speaker's own name.</param>
+/// <param name="Hidden">The game shows no name (a blank shown name): the name is context for translators and stays.</param>
+internal sealed record KagSpeaker(
+    string Name, int Start, int Length, char? Quote, bool InText = false, string Prefix = "", bool Hidden = false);
+
 /// <summary>A message: text shown together, with its inline tags, and where it is in the script.</summary>
 /// <param name="Label">The label it's under (without <c>*</c> and the save title), or null before the first label.</param>
 /// <param name="Index">Its position among the messages under that label.</param>
@@ -18,8 +29,10 @@ internal sealed record KagTag(string Name, string Raw, IReadOnlyList<KagAttribut
 /// <param name="End">Just after the last text character.</param>
 /// <param name="StartsLine">Nothing but tabs comes before it on its line, so a leading <c>*</c>, <c>;</c> or <c>@</c> would change the line's meaning.</param>
 /// <param name="Source">The text for translators (see <see cref="KagParser"/>).</param>
-/// <param name="Name">The speaker's name attribute, from a name tag just before the message.</param>
-internal sealed record KagMessage(string? Label, int Index, int Start, int End, bool StartsLine, string Source, KagAttribute? Name);
+/// <param name="Speaker">The speaker, from a name tag just before the message or, in line mode, the page's name line.</param>
+/// <param name="LineMode">The script is in line mode (see <see cref="KagParser"/>), where a leading <c>【</c> starts a name.</param>
+internal sealed record KagMessage(
+    string? Label, int Index, int Start, int End, bool StartsLine, string Source, KagSpeaker? Speaker, bool LineMode = false);
 
 /// <summary>
 /// Finds the messages in a KAG scenario (<c>.ks</c>). KAG is line-based:
@@ -30,8 +43,15 @@ internal sealed record KagMessage(string? Label, int Index, int Start, int End, 
 /// </list>
 /// A message runs from its first text character to the first tag that isn't an inline one (usually a click wait
 /// such as <c>[p]</c> or a game's own page macro). In the text translators see, <c>[r]</c> is a line break, ruby
-/// (<c>[ruby text=よみ]字</c>) is shown as <c>[よみ]字</c> like in <c>.scn</c> files, and other inline tags become
-/// <c>{[tag]}</c> placeholders.
+/// (<c>[ruby text=よみ]字</c>, or <c>[字'よみ]</c> and <c>[字|よみ]</c>) is shown as <c>[よみ]字</c> like in <c>.scn</c>
+/// files, and other inline tags become <c>{[tag]}</c> placeholders.
+/// <para>
+/// <b>Line mode</b> (KAGEX's <c>linemode</c>, seen in SINCLIENT, dev-docs/games/sinclient.md): the line ends do the
+/// work of click waits. A line on its own like <c>【name/shown name】</c> names the speaker of the page, which runs to
+/// the next blank line. Each text line is a message, with a click after it in novel mode or a new row in window mode;
+/// <c>[nor]</c> cancels the next line end, so the line after it belongs to the same message. A script is read this way
+/// when it has a name line or a <c>[nor]</c>.
+/// </para>
 /// </summary>
 internal static class KagParser
 {
@@ -53,7 +73,42 @@ internal static class KagParser
         ["名前"] = ["name", "text", "t", "n"],
     };
 
-    public static List<KagMessage> Parse(string text) => new Scanner(text).Run();
+    public static List<KagMessage> Parse(string text) => new Scanner(text, UsesLineMode(text)).Run();
+
+    /// <summary>Whether a script is in line mode: a line other than a comment is a name line or has a <c>[nor]</c>.</summary>
+    internal static bool UsesLineMode(string text)
+    {
+        foreach (string line in text.Split('\n'))
+        {
+            string content = line.TrimStart('\t').TrimEnd();
+            if (content.StartsWith(';'))
+            {
+                continue;
+            }
+
+            if ((content.StartsWith('【') && content.EndsWith('】')) || content.Contains("[nor]", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// A ruby tag's text and reading, or null: KAGEX writes <c>[字'よみ]</c> for a reading over the whole text and
+    /// <c>[字|よ,み]</c> for one per character, with the text in the tag's name.
+    /// </summary>
+    internal static (string Text, string Reading)? RubyTag(string tagName)
+    {
+        int split = tagName.IndexOf('|', StringComparison.Ordinal);
+        if (split <= 0)
+        {
+            split = tagName.IndexOf('\'', StringComparison.Ordinal);
+        }
+
+        return split > 0 ? (tagName[..split], tagName[(split + 1)..]) : null;
+    }
 
     /// <summary>
     /// Where the tag starting at <paramref name="start"/> (a <c>[</c>) closes, or -1 when it doesn't close on this line.
@@ -173,7 +228,7 @@ internal static class KagParser
         return new KagTag(name, $"[{text[innerStart..innerEnd].Trim()}]", attributes);
     }
 
-    private sealed class Scanner(string text)
+    private sealed class Scanner(string text, bool lineMode)
     {
         private readonly List<KagMessage> _messages = [];
         private readonly Dictionary<string, int> _labelUses = new(StringComparer.Ordinal);
@@ -183,7 +238,7 @@ internal static class KagParser
         private string? _label;
         private int _index;
         private string? _block;
-        private KagAttribute? _speaker;
+        private KagSpeaker? _speaker;
 
         private int _start = -1;
         private int _end;
@@ -192,6 +247,9 @@ internal static class KagParser
 
         /// <summary>The first inline tag on this line before a message's text, which then belongs to the message.</summary>
         private int _preStart = -1;
+
+        /// <summary>Line mode: a <c>[nor]</c> on this line, so its end doesn't end the message.</summary>
+        private bool _noLineEnd;
 
         public List<KagMessage> Run()
         {
@@ -223,6 +281,13 @@ internal static class KagParser
 
             if (first >= lineEnd)
             {
+                if (lineMode && _block is null)
+                {
+                    // A blank line ends the page, and with it the speaker.
+                    Close();
+                    _speaker = null;
+                }
+
                 return;
             }
 
@@ -255,7 +320,21 @@ internal static class KagParser
                     return;
             }
 
+            // Line mode: a line ending in \ goes on in the next one, on the same row (KAG's line continuation).
+            bool continued = lineMode && text[lineEnd - 1] == '\\';
+            if (continued)
+            {
+                lineEnd--;
+            }
+
             int i = first;
+            if (lineMode && text[first] == '【' && text.IndexOf('】', first, lineEnd - first) is int nameEnd and > 0)
+            {
+                Close();
+                _speaker = NameLine(first + 1, nameEnd);
+                i = nameEnd + 1;
+            }
+
             while (i < lineEnd)
             {
                 char c = text[i];
@@ -266,10 +345,18 @@ internal static class KagParser
                 }
                 else if (c == '[' && FindTagEnd(text, i, lineEnd) is int close and >= 0)
                 {
-                    HandleTag(ParseTag(text, i + 1, close), i);
-                    if (_block is not null)
+                    KagTag tag = ParseTag(text, i + 1, close);
+                    if (RubyTag(tag.Name) is ({ } rubyText, { } reading))
                     {
-                        return; // The rest of the line belongs to the script or macro.
+                        AddRuby(i, close + 1, rubyText, reading, first);
+                    }
+                    else
+                    {
+                        HandleTag(tag, i);
+                        if (_block is not null)
+                        {
+                            return; // The rest of the line belongs to the script or macro.
+                        }
                     }
 
                     i = close + 1;
@@ -281,6 +368,42 @@ internal static class KagParser
                     i += length;
                 }
             }
+
+            if (lineMode && _start >= 0 && !continued)
+            {
+                if (_noLineEnd && !IsBlank(_source))
+                {
+                    // [nor]: the next line goes on in the same message, on a new row.
+                    _pending.Append('\n');
+                    _noLineEnd = false;
+                }
+                else
+                {
+                    // A spacer line (a full-width space and [nor], for an empty row) stays as it is.
+                    Close();
+                }
+            }
+        }
+
+        /// <summary>
+        /// A line-mode name line, <c>【name】</c> or <c>【name/shown name】</c>: the shown name when there is one, which
+        /// an English name replaces, or the name, after which an English one is inserted as the shown name. A blank shown
+        /// name shows no name at all, so it stays; <c>【】</c> clears the speaker.
+        /// </summary>
+        private KagSpeaker? NameLine(int innerStart, int innerEnd)
+        {
+            string inner = text[innerStart..innerEnd];
+            int slash = inner.IndexOf('/', StringComparison.Ordinal);
+            if (slash < 0)
+            {
+                return inner.Length == 0 ? null : new KagSpeaker(inner, innerEnd, 0, null, InText: true, Prefix: "/");
+            }
+
+            string name = inner[..slash];
+            string shown = inner[(slash + 1)..];
+            return shown.Trim(' ', '　', '\t').Length == 0
+                ? (name.Length == 0 ? null : new KagSpeaker(name, innerStart, slash, null, InText: true, Hidden: true))
+                : new KagSpeaker(shown, innerStart + slash + 1, shown.Length, null, InText: true);
         }
 
         private string? BlockName(int first, int lineEnd)
@@ -316,6 +439,12 @@ internal static class KagParser
                 return;
             }
 
+            if (lineMode && name == "nor")
+            {
+                _noLineEnd = _start >= 0;
+                return;
+            }
+
             bool inline = InlineTags.Contains(name);
             if (_start >= 0)
             {
@@ -341,11 +470,16 @@ internal static class KagParser
             }
 
             ResetPrefix();
-            if (NameTags.TryGetValue(tag.Name, out string[]? attributes))
-            {
-                _speaker = attributes
+            if (NameTags.TryGetValue(tag.Name, out string[]? attributes)
+                && attributes
                     .Select(a => tag.Attributes.FirstOrDefault(x => x.Name.Equals(a, StringComparison.OrdinalIgnoreCase)))
-                    .FirstOrDefault(a => a is { Value.Length: > 0 });
+                    .FirstOrDefault(a => a is { Value.Length: > 0 }) is { } attribute)
+            {
+                _speaker = new KagSpeaker(attribute.Value, attribute.ValueStart, attribute.ValueLength, attribute.Quote);
+            }
+            else if (NameTags.ContainsKey(tag.Name))
+            {
+                _speaker = null;
             }
         }
 
@@ -369,14 +503,7 @@ internal static class KagParser
 
         private void AddText(int position, int length, string value, int firstOnLine)
         {
-            if (_start < 0)
-            {
-                _start = _preStart >= 0 ? _preStart : position;
-                _startsLine = _start == firstOnLine;
-            }
-
-            _source.Append(_pending);
-            _pending.Clear();
+            Begin(position, firstOnLine);
             if (_ruby is not null)
             {
                 _source.Append('[');
@@ -386,25 +513,56 @@ internal static class KagParser
             }
 
             AppendEscaped(_source, value);
-
             _end = position + length;
         }
+
+        /// <summary>A KAGEX ruby tag (<see cref="RubyTag"/>): its text, shown with the reading like other ruby.</summary>
+        private void AddRuby(int position, int end, string rubyText, string reading, int firstOnLine)
+        {
+            Begin(position, firstOnLine);
+            _source.Append('[');
+            AppendEscaped(_source, reading);
+            _source.Append(']');
+            AppendEscaped(_source, rubyText);
+            _end = end;
+        }
+
+        /// <summary>Starts the message at its first text, or adds what came since the last text.</summary>
+        private void Begin(int position, int firstOnLine)
+        {
+            if (_start < 0)
+            {
+                _start = _preStart >= 0 ? _preStart : position;
+                _startsLine = _start == firstOnLine;
+            }
+
+            _source.Append(_pending);
+            _pending.Clear();
+        }
+
+        private static bool IsBlank(StringBuilder source) => source.ToString().Trim(' ', '　', '\t').Length == 0;
 
         private void Close()
         {
             if (_start >= 0)
             {
                 string source = _source.ToString();
-                if (source.Trim(' ', '　', '\t').Length > 0)
+                if (!IsBlank(_source))
                 {
-                    _messages.Add(new KagMessage(_label, _index++, _start, _end, _startsLine, source, _speaker));
+                    _messages.Add(new KagMessage(_label, _index++, _start, _end, _startsLine, source, _speaker, lineMode));
                 }
             }
 
             _start = -1;
             _source.Clear();
+            _noLineEnd = false;
             ResetPrefix();
-            _speaker = null;
+
+            // A name tag names one message; in line mode the name line names the whole page.
+            if (!lineMode)
+            {
+                _speaker = null;
+            }
         }
 
         private void ResetPrefix()
@@ -428,3 +586,4 @@ internal static class KagParser
         }
     }
 }
+

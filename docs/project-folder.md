@@ -43,7 +43,7 @@ SomeVN\
   build\                     the patched scripts and the patch archive
   backup\                    game files that install replaced, put back by uninstall
   fonts\                     the game's font, used for word wrap
-  keys\                      encrypted games only: how to encrypt the patch
+  keys\                      encrypted games only: the game's keys, or how to encrypt the patch
 ```
 
 - **Yours to edit:** `translation\`, its `images\` (see [Menus and interface](interface.md)) and `glossary.json`

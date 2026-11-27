@@ -19,12 +19,15 @@ internal static partial class KiriKiriInspector
     private const int ScriptSamplesPerType = 40;
     private static readonly string[] ScriptExtensions = [".scn", ".ks", ".tjs", ".csv", ".func", ".txt"];
 
+    /// <param name="projectDirectory">The project, whose cxdec keys are used when it has them; null for none.</param>
     public static async Task<InspectionReport> InspectAsync(
-        KiriKiriEngine engine, string gameDirectory, string? ownPatchFileName, CancellationToken cancellationToken)
+        KiriKiriEngine engine, string gameDirectory, string? ownPatchFileName, string? projectDirectory, CancellationToken cancellationToken)
     {
         var sections = new List<InspectionSection>();
         var findings = new List<string>();
-        (InspectionSection folder, string? engineVersion) = InspectGameFolder(gameDirectory, findings);
+        CxdecPlugin? plugin = CxdecPlugin.Find(gameDirectory);
+        CxdecCipher? cipher = CxdecCipher.ForGame(gameDirectory, projectDirectory);
+        (InspectionSection folder, string? engineVersion) = InspectGameFolder(gameDirectory, plugin, cipher, findings);
         sections.Add(folder);
 
         var readers = new List<Xp3Reader>();
@@ -43,7 +46,7 @@ internal static partial class KiriKiriInspector
                 Xp3Reader reader;
                 try
                 {
-                    reader = Xp3Reader.Open(path);
+                    reader = Xp3Reader.Open(path, cipher);
                 }
                 catch (VntException ex)
                 {
@@ -94,13 +97,37 @@ internal static partial class KiriKiriInspector
                     $"{Count(rootFiles.Count, "file")} at the root of data.xp3 ({string.Join(", ", rootFiles.Order(StringComparer.OrdinalIgnoreCase))}) " +
                     "can't be replaced by a patch: the game finds them before it searches patch archives.");
             }
-            if (sampled > 0)
+            // A game whose plugin shows no control block may still be one GARbro's database has the keys of.
+            string? known = failed > 0 && cipher is null && plugin is null
+                ? (await CxdecKnownBlocks.FindAsync(gameDirectory, null, engine.FindArchives(gameDirectory, ownPatchFileName), cancellationToken)).Cipher?.Source
+                : null;
+            if (known is not null)
             {
-                findings.Add(failed == 0
-                    ? $"The archives aren't encrypted: all {sampled} sampled files passed their checksums."
-                    : $"{failed} of {sampled} sampled files failed their checksums or couldn't be decompressed, so the " +
-                      "archives are probably encrypted. Extract them with another tool and use 'vnt unpack --from-folder'; " +
-                      "vnt then also learns how to encrypt the patch so the game can read it.");
+                findings.Add(
+                    $"{failed} of {sampled} sampled files failed their checksums: the archives are encrypted with cxdec, and GARbro's " +
+                    $"database has this game's keys ({known}). 'vnt unpack' can use them (it asks first).");
+            }
+            else if (sampled > 0)
+            {
+                findings.Add((failed, cipher, plugin) switch
+                {
+                    (0, null, _) => $"The archives aren't encrypted: all {sampled} sampled files passed their checksums.",
+                    (0, _, _) =>
+                        $"The archives are encrypted with cxdec, and the project has their keys: all {sampled} sampled files " +
+                        "decrypt and pass their checksums. 'vnt repack' encrypts the patch to match.",
+                    (_, null, { } cxdec) =>
+                        $"{failed} of {sampled} sampled files failed their checksums: the archives are encrypted with cxdec, by " +
+                        $"{cxdec.Path}. 'vnt unpack' can try to work out the keys from the game's own files (it asks first); if " +
+                        "that fails, extract the files with another tool and use 'vnt unpack --from-folder'.",
+                    (_, null, null) =>
+                        $"{failed} of {sampled} sampled files failed their checksums or couldn't be decompressed, so the " +
+                        "archives are probably encrypted. Extract them with another tool and use 'vnt unpack --from-folder'; " +
+                        "vnt then also learns how to encrypt the patch so the game can read it.",
+                    _ =>
+                        $"{failed} of {sampled} sampled files failed their checksums even after decryption with the project's " +
+                        $"keys. Delete {Path.Combine("keys", Path.GetFileName(CxdecCipher.PathFor("")))} in the project and run " +
+                        "'vnt unpack' to work them out again.",
+                });
             }
 
             List<(Xp3Reader Reader, Xp3Entry Entry)> files = effective.Values.ToList();
@@ -120,10 +147,11 @@ internal static partial class KiriKiriInspector
     }
 
     /// <summary>
-    /// The game folder's executables and plugins, and the engine as the first KiriKiri executable names it, such as
-    /// "KiriKiri Z (krkr.exe)"; null when no executable is recognized.
+    /// The game folder's executables, plugins and cxdec encryption, and the engine as the first KiriKiri executable
+    /// names it, such as "KiriKiri Z (krkr.exe)"; null when no executable is recognized.
     /// </summary>
-    private static (InspectionSection Section, string? Engine) InspectGameFolder(string gameDirectory, List<string> findings)
+    private static (InspectionSection Section, string? Engine) InspectGameFolder(
+        string gameDirectory, CxdecPlugin? cxdec, CxdecCipher? cipher, List<string> findings)
     {
         var rows = new List<InspectionRow>();
         string? engine = null;
@@ -149,7 +177,17 @@ internal static partial class KiriKiriInspector
             rows.Add(new InspectionRow("Plugin", $"{Path.GetRelativePath(gameDirectory, plugin)} ({FormatSize(new FileInfo(plugin).Length)})"));
         }
 
-        if (plugins.Count > 0)
+        if (cxdec is not null || cipher is not null)
+        {
+            string keys = cipher switch
+            {
+                null => "",
+                { Source: { } source } => $"; the project has its keys, from GARbro's database ({source})",
+                _ => "; the project has its keys",
+            };
+            rows.Add(new InspectionRow("Encryption", (cxdec is null ? "cxdec" : $"cxdec in {cxdec.Path}") + keys));
+        }
+        else if (plugins.Count > 0)
         {
             findings.Add(
                 $"Found {Count(plugins.Count, ".tpm plugin")}. Games keep their archive encryption in these; " +

@@ -7,4 +7,9 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Vnt.KiriKiri.Tests" />
   </ItemGroup>
+
+  <ItemGroup>
+    <!-- GARbro's stored cxdec control blocks, written by .claude/skills/encrypted-games/scripts/garbro_cxdec.py. -->
+    <EmbeddedResource Include="Xp3\KnownCxdecBlocks.json" LogicalName="Vnt.KiriKiri.KnownCxdecBlocks.json" />
+  </ItemGroup>
 </Project>

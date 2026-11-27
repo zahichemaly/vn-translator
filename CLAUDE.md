@@ -10,6 +10,11 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
 - **`src/Vnt.Core`:** engine-agnostic: models, the unpack/export/import/repack/install pipeline, storage, word wrap
   (`Text/`), and images (`Images/`: our own PNG writer and reader, and the hook for an engine's own image formats).
 - **`src/Vnt.KiriKiri`:** XP3 archives (`Xp3/`), PSB and `.scn` scenarios (`Psb/`, `Scn/`), KAG text decoding, fonts.
+  - **cxdec encryption:** `Xp3/Cxdec.cs` (ported from GARbro), and `Xp3/CxdecKeySearch.cs`, which works out a game's
+    keys from its plugin and archives.
+  - **`Xp3/KnownCxdecBlocks.json`:** the control blocks of the 63 cxdec games whose plugin hides it, built into
+    `vnt.exe`. It is imported from GARbro's database by `.claude/skills/encrypted-games/scripts/garbro_cxdec.py
+    --export`; regenerate it with that script, never edit it by hand. Credited in `THIRD-PARTY-NOTICES.md`.
 - **`src/Vnt.ShiinaRio`:** Shiina Rio (phase 8): `RIO.INI`, the registry's install folder, WARC archives (`Warc/`),
   `.TXT` story scripts (`Txt/`), the choice menus and interface text of compiled `.SCN` scripts (`Scn/`), `.S25`
   pictures (`S25/`), inspect. Plan:
@@ -82,8 +87,9 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
   - **Paths:** set only in `tests/games.json`, relative to the repo root or absolute with `%VARIABLES%` instead of
     a user name. Notes, docs and skills never repeat them (`GameMapTests` checks the notes); a game that moves
     changes there alone.
-  - **Encrypted games:** Nikuniku's tests read the files extracted into its `data` folder (`fromFolder`), checked
-    against `data.xp3`'s index.
+  - **Encrypted games:** the pipeline tests unpack SINCLIENT and Nikuniku with `--decrypt` (keys worked out, or from
+    GARbro's database). Tests of the `--from-folder` route decrypt the files they need into a temporary folder. A game
+    the map gives a `fromFolder` would be unpacked from those extracted files instead; none has one now.
 
 ## Pitfalls
 

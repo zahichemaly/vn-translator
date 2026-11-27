@@ -6,6 +6,12 @@ public interface IArchiveFormat
     IArchiveReader Open(string archivePath);
 
     /// <summary>
+    /// Opens one of the game's archives for a project, with the keys the project keeps for encrypted archives (see
+    /// <see cref="IEngine.FindArchiveKeysAsync"/>).
+    /// </summary>
+    IArchiveReader Open(string archivePath, string projectDirectory) => Open(archivePath);
+
+    /// <summary>
     /// Builds an archive containing <paramref name="files"/>. Replaces <paramref name="outputPath"/> if it exists.
     /// </summary>
     /// <param name="originalArchive">

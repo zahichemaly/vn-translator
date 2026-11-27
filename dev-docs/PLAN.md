@@ -207,6 +207,30 @@ other engines can be added later without changing the core.
     compiled, so only 11 interface lines are offered.
   - **NUKITASHI ([nukitashi.md](games/nukitashi.md)):** needed `UshimitsuCrypt` (from GARbro) and a fix to the key
     search, which took a wrong picture length when the small entries allowed two. Not checked in the game yet.
+- **cxdec keys and KAGEX line mode: built** (2026-11-27), from an eighth test game, SINCLIENT
+  ([sinclient.md](games/sinclient.md)): KiriKiri 2, cxdec archives GARbro doesn't know, `.ks` story in line mode.
+  - **cxdec:** ported from GARbro (`Xp3/Cxdec.cs`, `THIRD-PARTY-NOTICES.md`). The reader decrypts after
+    decompression; the patch is encrypted with the same keys, each file with its own Adler-32.
+  - **Keys worked out** (`Xp3/CxdecKeySearch.cs`): from the plugin's control block and the archives' checksums.
+    Small files give the low byte of their programs' results; a search over the generator's orders, choosing each
+    slot when first needed, leaves one answer; switch points give the mask and offset; 300 files check it.
+    SINCLIENT: 9 s on 28 cores, and all 15,807 files decrypt. Given GARbro's block for Nikuniku, it finds GARbro's
+    settings too.
+  - **Hidden blocks, from GARbro's database** (`Xp3/KnownCxdecBlocks.json`, `CxdecKnownBlocks`): Nikuniku's plugin
+    builds its real block while the game runs (its `.decc` section is encrypted), so for the 63 games GARbro stores a
+    block for, vnt carries it with the settings. `unpack` tries them first (a dozen small files each, then 300), then
+    the search. Nikuniku: 0.6 s, and all 10,452 files decrypt; its pipeline tests now unpack the archives (17,874
+    lines in 110 scripts, 366 interface images), and `--from-folder` keeps its own test.
+  - **Asked first:** `vnt unpack` says the archives are encrypted and asks; `--decrypt` answers in advance, and
+    without a terminal it's required. The keys are kept in `keys/xp3-cxdec.key`; `inspect` and word wrap use them.
+  - **Line mode** (`KagParser`): a script with name lines (`【name/shown】`) or `[nor]` gets one message per text
+    line, `[nor]` joining the next; speakers from the page's name line; KAGEX ruby (`[字'よみ]`) as text. SINCLIENT:
+    33,855 lines in 267 scripts (14,680 before, run together and split at ruby). The other games' counts don't change.
+  - **Confirmed in the game** (2026-11-27, SINCLIENT and Nikuniku): a patch encrypted with the cxdec keys (each
+    file with its own Adler-32) loads without `version.dll`, and the first three lines of a new game show in English,
+    inside the window. SINCLIENT's hidden name stays hidden.
+  - **Not done:** SINCLIENT's exact wrap width and its novel-mode window; how Nikuniku's plugin builds its block,
+    which would make GARbro's copy unneeded.
 
 ## Decisions
 
@@ -219,7 +243,7 @@ other engines can be added later without changing the core.
 | Format code | Everything KiriKiri-specific is written from scratch. Existing projects are documentation only (see [References](#references)). |
 | Translation files | JSON: one file per script, plus `names.json` for speaker names. |
 | Config files | JSON (`project.json`, game profiles). TOML isn't in the standard library. |
-| Encrypted games | **Extracting:** files from another tool through `unpack --from-folder`. **Loading the patch:** `repack` encrypts it with the key stream of one extracted original (see [XP3 archives](#xp3-archives)), confirmed in the second test game. KirikiriTools' `version.dll` stays the fallback for schemes this can't cover. Encryption we can't handle yet follows the steps in [Unsupported encryption](#unsupported-encryption-later). |
+| Encrypted games | **cxdec:** `unpack` works out the keys from the game's own files after asking, or takes them from GARbro's database for the 63 games whose plugin hides its control block, and `repack` encrypts the patch with them (see [XP3 archives](#xp3-archives)). **Other schemes, or cxdec it can't solve:** files from another tool through `unpack --from-folder`; `repack` encrypts the patch with the key stream of one extracted original, confirmed in the second test game. KirikiriTools' `version.dll` stays the fallback for schemes neither covers. Encryption we can't handle yet follows the steps in [Unsupported encryption](#unsupported-encryption-later). |
 | UI text and images | Interface text is `system` lines from the places a format knows are shown (KiriKiri: `.tjs` calls and properties), never text the game also looks things up by. Interface pictures are edited by hand in `translation/images` and go into the patch when they differ from the original. See [UI-TEXT-AND-IMAGES.md](UI-TEXT-AND-IMAGES.md). |
 | AI translation | Planned for phase 7: `vnt translate` fills the translation JSON files before repacking, with one AI translator given rich context: an editable golden prompt, characters and story from VNDB, names and glossary. Claude, GPT, or a local model behind an OpenAI-compatible server. Milestone 7.1 is built: the core and `vnt translate`, with the providers next. See [AI translation](#ai-translation-planned). |
 
@@ -505,12 +529,29 @@ VN Translator/               wherever you unzip vnt.exe
   - **Limits:** no reverse engineering is needed, but the donor must be at least as large as the largest
     patched file. Schemes that depend on anything else, such as the file name, need `version.dll` or a
     per-game class.
+- **cxdec, decrypted by vnt** ([sinclient.md](games/sinclient.md)):
+  - **The cipher:** GARbro's CxEncryption, ported (`Xp3/Cxdec.cs`). A game's settings are its plugin's 4 KB
+    control block, a mask and offset (where a file's second key starts) and three orders that map the program
+    generator's random choices to instructions.
+  - **The settings:** worked out by `CxdecKeySearch` from the game's own files: the index's Adler-32 judges every
+    guess, and 300 files spread over all sizes check the answer.
+  - **Hidden blocks** ([nikuniku.md](games/nikuniku.md)): some plugins build the real block while the game runs.
+    For the 63 games GARbro stores a block for, vnt carries it and the settings (`KnownCxdecBlocks.json`, imported
+    by `garbro_cxdec.py --export`), tried before the search: a dozen small files each, then the same 300.
+  - **Reading:** `Xp3ArchiveFormat.Open(archive, project)` decrypts with the project's keys (`keys/xp3-cxdec.key`),
+    when the plugin they were found with is the game folder's (its own block, even when the keys use another).
+  - **Writing:** `repack` encrypts each patched file with the keys for its own Adler-32, which the index stores,
+    so the game and vnt's reader read the patch like the game's archives. Takes precedence over a learned key.
+  - **Not covered:** changed cxdecs (GARbro's Senren, Nana, Cabbage variants and others), and hidden blocks GARbro
+    doesn't have: the search gives no answer, and `--from-folder` stays the way.
 
 ### Unsupported encryption (later)
 
 `version.dll` doesn't unpack games; it only makes them load our patch (apart from its dump mode).
 When a new game's archives can't be read, try these in order:
 
+0. **cxdec:** `vnt unpack` works out the keys itself when the plugin has a standard cxdec control block (done
+   2026-11-27, [XP3 archives](#xp3-archives)).
 1. **GARbro.** It already supports many games' encryption.
 2. **Dump the files while the game runs.** The game has to decrypt its own files to play them, so a tool
    that hooks the running game gets them already decrypted, whatever the encryption: KrkrExtract, KrkrDump,

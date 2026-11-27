@@ -40,7 +40,8 @@ public sealed record TranslationOrigin(string Provider, string Model, DateTimeOf
 /// <summary>Where a line sits in its script. <see cref="Order"/> is its position among the script's lines.</summary>
 /// <param name="Note">
 /// Where the game shows the line, for interface text that isn't part of a scene: for example <c>menu item</c> or
-/// <c>message box</c>. Shown to translators and sent to the AI model.
+/// <c>message box</c>. For a line whose speaker the game doesn't name, who speaks. Shown to translators and sent to
+/// the AI model.
 /// </param>
 public sealed record TextContext(int Order, string? Label = null, int? Line = null, string? Note = null);
 

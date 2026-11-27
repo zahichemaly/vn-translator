@@ -73,14 +73,17 @@ internal sealed class GamePipeline : IDisposable
     /// <summary>The game's files and their sizes and times, before the pipeline ran.</summary>
     public IReadOnlyList<string> GameFiles { get; }
 
-    /// <summary>Creates the project and unpacks the game, from its extracted files for an encrypted game.</summary>
+    /// <summary>
+    /// Creates the project and unpacks the game: from its extracted files for an encrypted game that has them, otherwise
+    /// from its archives, working out their keys when vnt can.
+    /// </summary>
     public static async Task<GamePipeline> UnpackAsync(string id, IEngine engine)
     {
         var pipeline = new GamePipeline(TestGames.Get(id), engine);
         await pipeline.Cli.RunOkAsync("init", pipeline.Game.Folder, "--name", pipeline.Game.Id);
         pipeline.Unpack = pipeline.Game.FromFolder is { } folder
             ? await pipeline.Cli.RunOkAsync("unpack", "--from-folder", folder)
-            : await pipeline.Cli.RunOkAsync("unpack");
+            : await pipeline.Cli.RunOkAsync("unpack", "--decrypt");
         return pipeline;
     }
 

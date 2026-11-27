@@ -8,8 +8,9 @@ using Vnt.Core.Engines;
 namespace Vnt.KiriKiri.Xp3;
 
 /// <summary>
-/// Reads unencrypted XP3 archives: both header versions, raw or zlib-compressed indexes, files split into
-/// stored or zlib-compressed segments, and Adler-32 checks. Unknown index chunks are kept but otherwise ignored.
+/// Reads XP3 archives: both header versions, raw or zlib-compressed indexes, files split into stored or
+/// zlib-compressed segments, and Adler-32 checks. Unknown index chunks are kept but otherwise ignored. With a
+/// <see cref="CxdecCipher"/>, files are decrypted after decompression, as the game does, before their check.
 /// </summary>
 public sealed class Xp3Reader : IArchiveReader
 {
@@ -18,11 +19,13 @@ public sealed class Xp3Reader : IArchiveReader
 
     private readonly FileStream _stream;
     private readonly string _name;
+    private readonly CxdecCipher? _cipher;
 
-    private Xp3Reader(string path, FileStream stream)
+    private Xp3Reader(string path, FileStream stream, CxdecCipher? cipher)
     {
         _stream = stream;
         _name = Path.GetFileName(path);
+        _cipher = cipher;
         ArchivePath = path;
 
         (int version, long indexOffset) = ReadHeader();
@@ -53,12 +56,13 @@ public sealed class Xp3Reader : IArchiveReader
 
     public IReadOnlyList<ArchiveEntry> Entries => Xp3Entries;
 
-    public static Xp3Reader Open(string path)
+    /// <param name="cipher">The game's cxdec keys, for a game whose archives they decrypt; null to read files as stored.</param>
+    public static Xp3Reader Open(string path, CxdecCipher? cipher = null)
     {
         var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, BufferSize);
         try
         {
-            return new Xp3Reader(path, stream);
+            return new Xp3Reader(path, stream, cipher);
         }
         catch
         {
@@ -67,17 +71,18 @@ public sealed class Xp3Reader : IArchiveReader
         }
     }
 
+    /// <summary>The file's contents, decrypted if the reader has a cipher, checked against its Adler-32.</summary>
     public Task ExtractAsync(ArchiveEntry entry, Stream destination, CancellationToken cancellationToken) =>
-        ExtractAsync(entry, destination, verifyChecksum: true, cancellationToken);
+        ExtractAsync(entry, destination, asStored: false, cancellationToken);
 
     /// <summary>
-    /// The stored bytes after decompression, without checking the checksum: for an encrypted archive, the
+    /// The stored bytes after decompression, neither decrypted nor checked: for an encrypted archive, the
     /// encrypted contents.
     /// </summary>
     public Task ExtractUncheckedAsync(Xp3Entry entry, Stream destination, CancellationToken cancellationToken) =>
-        ExtractAsync(entry, destination, verifyChecksum: false, cancellationToken);
+        ExtractAsync(entry, destination, asStored: true, cancellationToken);
 
-    private async Task ExtractAsync(ArchiveEntry entry, Stream destination, bool verifyChecksum, CancellationToken cancellationToken)
+    private async Task ExtractAsync(ArchiveEntry entry, Stream destination, bool asStored, CancellationToken cancellationToken)
     {
         if (entry is not Xp3Entry file)
         {
@@ -88,6 +93,8 @@ public sealed class Xp3Reader : IArchiveReader
         try
         {
             uint checksum = Adler32.Initial;
+            long position = 0;
+            CxdecCipher? cipher = asStored ? null : _cipher;
             foreach (Xp3Segment segment in file.Segments)
             {
                 if (segment.Method is not (Xp3Format.MethodRaw or Xp3Format.MethodZlib))
@@ -124,15 +131,20 @@ public sealed class Xp3Reader : IArchiveReader
                         throw Damaged($"{file.Path} is shorter than its index says");
                     }
 
+                    cipher?.Apply(file.Checksum, position, buffer.AsSpan(0, read));
                     checksum = Adler32.Update(checksum, buffer.AsSpan(0, read));
                     await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
                     remaining -= read;
+                    position += read;
                 }
             }
 
-            if (verifyChecksum && file.Checksum != 0 && checksum != file.Checksum)
+            if (!asStored && file.Checksum != 0 && checksum != file.Checksum)
             {
-                throw new VntException($"{file.Path} in {_name} failed its checksum. The archive may be encrypted or damaged.");
+                throw new VntException(_cipher is null
+                    ? $"{file.Path} in {_name} failed its checksum. The archive may be encrypted or damaged."
+                    : $"{file.Path} in {_name} failed its checksum after decryption with {_cipher.Describe()}. " +
+                      "The archive may be damaged, or the game changed since its keys were worked out.");
             }
         }
         finally

@@ -48,6 +48,10 @@ Lines appear in the order the game shows them.
 such as `menu item` or `message box`. Keep it short, and keep the `&` that marks a menu's shortcut key. See
 [Menus and interface](interface.md).
 
+**Unnamed speakers:** some games let a character speak without showing a name. Those lines have no `speaker`,
+and their `note` says who speaks, such as `spoken by 徹, whose name the game doesn't show`. The game keeps showing no
+name there.
+
 **Choices** (`"kind": "choice"`) are the options of a menu the player picks from. In Shiina Rio games they come
 from the system script `SRC_MAIN.SCN`: each option is one line, labelled with its menu (`menu 3`), and its `note`
 shows the menu's other options, such as `Option 1 of 2: 実は彼女なんだ / ただの従妹だ`. Keep each to one line of at

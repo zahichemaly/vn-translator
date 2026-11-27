@@ -353,12 +353,12 @@ public sealed class ShiinaRioEngine : IEngine
     public IFontMetrics? LoadFont(string fileName, byte[] data) => null;
 
     /// <summary>
-    /// Nothing to learn: patches store their scripts unencrypted. Checks the extracted scripts against the archive
-    /// index instead (see <see cref="ExtractedFiles"/>).
+    /// Nothing to learn: patches store their scripts unencrypted. Checks extracted scripts against the archive index
+    /// instead (see <see cref="ExtractedFiles"/>).
     /// </summary>
     public Task<PatchEncryptionResult?> LearnPatchEncryptionAsync(
-        string gameDirectory, string? ownPatchFileName, string extractedFolder, string projectDirectory, CancellationToken cancellationToken) =>
-        Task.FromResult(ExtractedFiles.Check(this, gameDirectory, extractedFolder));
+        string gameDirectory, string? ownPatchFileName, string? extractedFolder, string projectDirectory, CancellationToken cancellationToken) =>
+        Task.FromResult(extractedFolder is null ? null : ExtractedFiles.Check(this, gameDirectory, extractedFolder));
 
     /// <summary>The archive's own name, without the <c>.BAK</c> our install adds.</summary>
     public static string ArchiveName(string path)

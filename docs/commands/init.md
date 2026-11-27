@@ -60,6 +60,6 @@ It's now the active project. Next: vnt unpack
 - **"warning: The game reads its files from …":** a Shiina Rio game reads the folder its registry entry names,
   which isn't the one you gave. This happens with a copied or moved game. Run `vnt config game "<that folder>"`
   so the patch goes where the game looks.
-- **"Word wrap: not detected":** common for encrypted games. It's detected again when you run
-  `vnt unpack --from-folder`, or you can set it up by hand (see [Word wrap](../word-wrap.md)).
+- **"Word wrap: not detected":** common for encrypted games. It's detected again when `vnt unpack` works out the
+  game's keys or reads files with `--from-folder`, or you can set it up by hand (see [Word wrap](../word-wrap.md)).
 - **The game moved?** Use `vnt config game <path>` instead of creating a new project.

@@ -11,10 +11,10 @@ using Vnt.Testing;
 namespace Vnt.KiriKiri.Tests;
 
 /// <summary>
-/// Checks against Nikuniku (dev-docs/games/nikuniku.md), whose archives are encrypted. Its folder comes from the game
-/// map (tests/games.json); the tests are skipped when it isn't on this PC. They read the original files that another
-/// tool extracted into its <c>data</c> folder, after checking them against the archive index. Nothing in the game
-/// folder is changed.
+/// Checks against Nikuniku (dev-docs/games/nikuniku.md), whose archives are encrypted with cxdec and whose plugin hides
+/// its control block. Its folder comes from the game map (tests/games.json); the tests are skipped when it isn't on
+/// this PC. They read the archives decrypted with the keys in GARbro's database, each file checked against its
+/// Adler-32. Nothing in the game folder is changed.
 /// </summary>
 [TestClass]
 public sealed class NikunikuTests
@@ -23,24 +23,42 @@ public sealed class NikunikuTests
 
     private static string GameOrSkip() => TestGames.FolderOrSkip("nikuniku");
 
-    /// <summary>
-    /// The extracted files that are data.xp3's own: same path, size and Adler-32 as in its index (the index stays
-    /// readable when the contents are encrypted). Copies left by other tools in the same folder are ignored.
-    /// </summary>
-    private static Dictionary<string, byte[]> OriginalFiles(string game, string extension)
+    /// <summary>The game's keys, from GARbro's database, which has the control block its plugin hides.</summary>
+    private static CxdecCipher Keys(string game)
+    {
+        CxdecKnownBlock known = CxdecKnownBlocks.All.Single(k => k.Games.Any(g => g.Title == "Shiniyuku Kimi, Yakata ni Mebuku Zouo"));
+        return new CxdecCipher(known.Scheme, known.ControlBlock, CxdecPlugin.Find(game));
+    }
+
+    /// <summary>data.xp3's files with the extension, decrypted and checked against their Adler-32.</summary>
+    private static async Task<Dictionary<string, byte[]>> DecryptedFilesAsync(string game, string extension)
     {
         var files = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
-        using Xp3Reader reader = Xp3Reader.Open(Path.Combine(game, "data.xp3"));
+        using Xp3Reader reader = Xp3Reader.Open(Path.Combine(game, "data.xp3"), Keys(game));
         foreach (Xp3Entry entry in reader.Xp3Entries.Where(e => e.Path.EndsWith(extension, StringComparison.OrdinalIgnoreCase)))
         {
-            string file = Path.Combine(game, "data", entry.Path);
-            if (File.Exists(file) && File.ReadAllBytes(file) is { } data && data.Length == entry.Size && Adler32.Compute(data) == entry.Checksum)
-            {
-                files[entry.Path] = data;
-            }
+            using var buffer = new MemoryStream();
+            await reader.ExtractAsync(entry, buffer, CancellationToken.None);
+            files[entry.Path] = buffer.ToArray();
         }
 
         return files;
+    }
+
+    /// <summary>
+    /// A folder of data.xp3's files with these extensions, decrypted and laid out by their archive paths: what another
+    /// tool would have extracted for <c>--from-folder</c>.
+    /// </summary>
+    internal static async Task ExtractAsync(string game, string folder, params string[] extensions)
+    {
+        using Xp3Reader reader = Xp3Reader.Open(Path.Combine(game, "data.xp3"), Keys(game));
+        foreach (Xp3Entry entry in reader.Xp3Entries.Where(e => extensions.Contains(Path.GetExtension(e.Path), StringComparer.OrdinalIgnoreCase)))
+        {
+            string file = Path.Combine(folder, entry.Path.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            await using FileStream output = File.Create(file);
+            await reader.ExtractAsync(entry, output, CancellationToken.None);
+        }
     }
 
     [TestMethod]
@@ -51,10 +69,61 @@ public sealed class NikunikuTests
         InspectionReport report = await new KiriKiriEngine().InspectAsync(game, null, CancellationToken.None);
         string findings = string.Join("\n", report.Findings);
 
-        StringAssert.Contains(findings, "archives are probably encrypted");
+        StringAssert.Contains(findings, $"73 of 73 sampled files failed their checksums: the archives are encrypted with cxdec, by {Path.Combine("plugin", "bug02_yakata.tpm")}");
         StringAssert.Contains(findings, "use 'vnt unpack --from-folder'");
         StringAssert.Contains(findings, "72 compiled .scn scenarios");
         StringAssert.Contains(findings, "Our patch will be named patch.xp3.");
+    }
+
+    /// <summary>
+    /// Nikuniku's cxdec is GARbro's usual one, but the 4 KB after the plugin's " Encryption control block" warning isn't
+    /// its control block: the plugin keeps the real one encrypted and builds it while the game runs, and GARbro's
+    /// database has a copy. With the plugin's block no order fits, so vnt's key search gives up rather than return wrong
+    /// keys. With GARbro's block, the same search finds GARbro's settings (dev-docs/games/nikuniku.md).
+    /// </summary>
+    [TestMethod]
+    public async Task KeySearch_GivesUp_WithTheBlockAfterThePluginsWarning()
+    {
+        string game = GameOrSkip();
+        CxdecPlugin plugin = CxdecPlugin.Find(game)!;
+
+        CxdecSearchResult result = await CxdecKeySearch.FindAsync(plugin, new KiriKiriEngine().FindArchives(game, null), CancellationToken.None);
+
+        Assert.AreEqual(Path.Combine("plugin", "bug02_yakata.tpm"), plugin.Path);
+        Assert.IsNull(result.Cipher);
+    }
+
+    /// <summary>
+    /// What <c>vnt unpack</c> does: the keys come from GARbro's database, which has the block the plugin hides, and
+    /// every file of the five archives decrypts to its checksum (10,452 files).
+    /// </summary>
+    [TestMethod]
+    public async Task Keys_ComeFromGARbrosDatabase_AndDecryptEveryFile()
+    {
+        string game = GameOrSkip();
+        using var temp = new TempDirectory();
+        var engine = new KiriKiriEngine();
+
+        StringAssert.Contains(await engine.FindArchiveKeysAsync(game, null, temp.Root, CancellationToken.None),
+            "Found the keys in GARbro's database (Shiniyuku Kimi, Yakata ni Mebuku Zouo)");
+        CxdecCipher cipher = CxdecCipher.ForGame(game, temp.Root)!;
+        Assert.AreEqual(Path.Combine("plugin", "bug02_yakata.tpm"), cipher.Plugin?.Path, "The plugin's own block ties the keys to the game.");
+
+        var counts = new List<string>();
+        foreach (string archive in engine.FindArchives(game, null))
+        {
+            using Xp3Reader reader = Xp3Reader.Open(archive, cipher);
+            List<Xp3Entry> files = [.. reader.Xp3Entries.Where(e => e.Checksum != 0 && !e.Path.StartsWith("$$$", StringComparison.Ordinal))];
+            foreach (Xp3Entry entry in files)
+            {
+                await reader.ExtractAsync(entry, Stream.Null, CancellationToken.None);
+            }
+
+            counts.Add($"{Path.GetFileName(archive)} {files.Count}");
+        }
+
+        CollectionAssert.AreEqual(
+            new[] { "data.xp3 1695", "evimage.xp3 612", "fgimage.xp3 1812", "video.xp3 1", "voice.xp3 6332" }, counts.ToArray());
     }
 
     [TestMethod]
@@ -68,19 +137,13 @@ public sealed class NikunikuTests
     }
 
     [TestMethod]
-    public void ExtractedFolder_HoldsEveryScenarioUnchanged()
+    public async Task EveryScnFile_SurvivesARoundTrip()
     {
         string game = GameOrSkip();
+        Dictionary<string, byte[]> scenarios = await DecryptedFilesAsync(game, ".scn");
 
-        Assert.AreEqual(72, OriginalFiles(game, ".scn").Count, "All 72 .scn files in data.xp3 have an original copy.");
-    }
-
-    [TestMethod]
-    public void EveryScnFile_SurvivesARoundTrip()
-    {
-        string game = GameOrSkip();
-
-        foreach ((string name, byte[] data) in OriginalFiles(game, ".scn"))
+        Assert.AreEqual(72, scenarios.Count, "data.xp3's 72 .scn files, each checked against its Adler-32.");
+        foreach ((string name, byte[] data) in scenarios)
         {
             PsbDocument document = PsbDocument.Load(data);
             PsbDocument again = PsbDocument.Load(document.Save());
@@ -89,13 +152,13 @@ public sealed class NikunikuTests
     }
 
     [TestMethod]
-    public void Scenarios_HoldTheExpectedLines()
+    public async Task Scenarios_HoldTheExpectedLines()
     {
         string game = GameOrSkip();
         var format = new ScnScriptFormat();
         var units = new List<TextUnit>();
         int scripts = 0;
-        foreach ((string name, byte[] data) in OriginalFiles(game, ".scn"))
+        foreach ((string name, byte[] data) in await DecryptedFilesAsync(game, ".scn"))
         {
             IReadOnlyList<TextUnit> extracted = format.Extract(name, data, Profile);
             units.AddRange(extracted);
@@ -113,11 +176,11 @@ public sealed class NikunikuTests
     }
 
     [TestMethod]
-    public void TranslatingLines_ChangesNothingElse()
+    public async Task TranslatingLines_ChangesNothingElse()
     {
         string game = GameOrSkip();
         const string path = "scn/s101.txt.scn";
-        byte[] original = OriginalFiles(game, ".scn")[path];
+        byte[] original = (await DecryptedFilesAsync(game, ".scn"))[path];
         var format = new ScnScriptFormat();
         IReadOnlyList<TextUnit> units = format.Extract(path, original, Profile);
         TextUnit escaped = units.First(u => u.Source.Contains('\n', StringComparison.Ordinal));
@@ -137,18 +200,23 @@ public sealed class NikunikuTests
         Assert.IsTrue(PsbValue.StructuralEquals(PsbReader.Read(original).Root, PsbReader.Read(untouched).Root));
     }
 
+    /// <summary>
+    /// The route for games vnt can't decrypt, on files decrypted here as another tool would extract them: the patch key
+    /// comes from the largest extracted original.
+    /// </summary>
     [TestMethod]
     public async Task PatchKey_ComesFromTheLargestExtractedOriginal()
     {
         string game = GameOrSkip();
         using var temp = new TempDirectory();
+        await ExtractAsync(game, temp.Combine("extracted"), ".scn", ".otf", ".ttf");
 
         PatchEncryptionResult? learned = await new KiriKiriEngine().LearnPatchEncryptionAsync(
-            game, null, Path.Combine(game, "data"), temp.Root, CancellationToken.None);
+            game, null, temp.Combine("extracted"), temp.Combine("project"), CancellationToken.None);
 
         Assert.IsNotNull(learned);
         Assert.IsTrue(learned.Ready, learned.Message);
-        Xp3PatchKey key = Xp3PatchKey.Load(temp.Root)!;
+        Xp3PatchKey key = Xp3PatchKey.Load(temp.Combine("project"))!;
         Assert.AreEqual("sysscn/SourceHanSansJP-Heavy.otf", key.Donor);
         Assert.AreEqual(0xE4774874u, key.Hash);
         Assert.AreEqual(4_802_668, key.KeyStream.Length);
@@ -156,14 +224,15 @@ public sealed class NikunikuTests
     }
 
     [TestMethod]
-    public async Task WrapDefaults_ComeFromTheExtractedFiles()
+    public async Task WrapDefaults_ComeFromConfigTjs_OnceTheKeysAreKnown()
     {
         string game = GameOrSkip();
         using var temp = new TempDirectory();
         var engine = new KiriKiriEngine();
 
         Assert.IsNull(await engine.SuggestWrapAsync(game, temp.Root, null, CancellationToken.None), "The archives are encrypted.");
-        WrapSettings? wrap = await engine.SuggestWrapAsync(game, temp.Root, Path.Combine(game, "data"), CancellationToken.None);
+        await Keys(game).SaveAsync(temp.Root, CancellationToken.None);
+        WrapSettings? wrap = await engine.SuggestWrapAsync(game, temp.Root, null, CancellationToken.None);
 
         Assert.IsNotNull(wrap);
         Assert.AreEqual(WrapMode.Proportional, wrap.Mode);

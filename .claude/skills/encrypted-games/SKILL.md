@@ -1,12 +1,57 @@
 ---
 name: encrypted-games
-description: Working with KiriKiri games whose XP3 archives are encrypted - recognising it, checking files extracted by another tool against the archive index, unpack --from-folder, the patch key vnt learns (Xp3PatchKey), and diagnosing a game that rejects our patch ("invalid psb file"). Use when vnt inspect reports checksum failures, unpack fails on checksums, a patch crashes the game, or when changing Xp3PatchKey, Xp3Writer encryption or LearnPatchEncryptionAsync.
+description: Working with KiriKiri games whose XP3 archives are encrypted - cxdec keys vnt works out itself (CxdecKeySearch, unpack --decrypt), recognising other encryption, checking files extracted by another tool against the archive index, unpack --from-folder, the patch key vnt learns (Xp3PatchKey), and diagnosing a game that rejects our patch ("invalid psb file"). Use when vnt inspect reports checksum failures or cxdec, unpack fails on checksums or can't work out keys, a patch crashes the game, or when changing Cxdec, CxdecKeySearch, Xp3PatchKey, Xp3Writer encryption or LearnPatchEncryptionAsync.
 ---
 
 # Encrypted KiriKiri games
 
-Nikuniku (dev-docs/games/nikuniku.md) is the worked example: per-game "cxdec" encryption in
-`plugin/<game>.tpm`.
+Two worked examples, both per-game "cxdec" encryption in `plugin/<game>.tpm`:
+- **SINCLIENT (dev-docs/games/sinclient.md):** vnt works out its keys from the plugin and decrypts it itself.
+- **Nikuniku (dev-docs/games/nikuniku.md):** its plugin hides the real control block (it builds it while the game
+  runs), so the keys come from GARbro's database, which vnt carries for the 63 such games.
+
+## cxdec: keys vnt works out
+
+**Try this first** when `vnt inspect` shows `Encryption  cxdec in plugin\<game>.tpm`.
+
+- **The cipher** (`src/Vnt.KiriKiri/Xp3/Cxdec.cs`): GARbro's CxEncryption, ported (`THIRD-PARTY-NOTICES.md`). A
+  game's settings: the plugin's 4 KB control block (the 4 KB starting with " Encryption control block" on a 4-byte
+  boundary), a mask and offset (a file's second key starts at `(hash & mask) + offset`), and three orders that map
+  the program generator's choices to instructions.
+- **The search** (`CxdecKeySearch.cs`), with no list of games:
+  - **Observations:** files of 128 bytes or less lie before the switch point, so one XOR byte gives their Adler-32.
+  - **Orders:** searched, choosing each slot when a program first needs it; the observations prune.
+  - **Mask and offset:** each medium file's switch point gives its Adler-32; all fit `(hash & mask) + offset`.
+  - **Check:** 300 files spread over all sizes must decrypt to their checksums.
+- **Hidden blocks** (`CxdecKnownBlocks.cs`, `KnownCxdecBlocks.json`): the 63 plain CxEncryption games GARbro stores
+  a block for, imported by `scripts/garbro_cxdec.py --export` (regenerate, never edit). Tried before the search: a
+  dozen small files each, games named for the folder's executables first, then the 300-file check. The saved keys
+  keep the plugin's own block, which ties them to the game.
+- **In the CLI:** `vnt unpack` asks first (`--decrypt` answers yes; without a terminal it's required). The keys go
+  to `<project>/keys/xp3-cxdec.key`, which `inspect`, word wrap and `repack` use.
+- **The patch:** each file is encrypted with the keys for its own Adler-32, so the game reads it like its own
+  archives. No donor and no size limit.
+- **When neither finds keys:**
+  - **A changed cxdec:** GARbro has a dozen variants (Senren, Nana, Cabbage, …) with another random generator or
+    extra steps. They need their own code.
+  - **A hidden block GARbro doesn't have,** or a newer database that has it: re-export the list with a newer
+    `Formats.dat`. Nikuniku showed the pattern: the warning text is there, the 4 KB after it isn't the block, and the
+    plugin's `.decc` section is encrypted (entropy above 7).
+  - **To tell which:** look the game up in GARbro's database, then run vnt's search with and without its block:
+
+    ```
+    python -I -X utf8 .claude/skills/encrypted-games/scripts/garbro_cxdec.py "%LOCALAPPDATA%\mørkt\GARbro\Formats.dat" <exe name>
+    python -I -X utf8 .claude/skills/encrypted-games/scripts/garbro_cxdec.py "<Formats.dat>" --dump "<title>" <scratch>\scheme.json
+    dotnet run .claude/skills/encrypted-games/scripts/cxdec_search.cs -- "<game>" [<scratch>\scheme.json]
+    ```
+
+    Keys only with GARbro's block: vnt reads the wrong block (Nikuniku). No keys either way: a changed cxdec, which
+    needs its own code.
+- **Tests:** `CxdecTests` (made-up games, known answers from the first probe's own port, hidden blocks),
+  `SinclientTests` (the search from scratch, every file's checksum), `NikunikuTests` (the keys from GARbro's database
+  and every file's checksum; the search giving up with the plugin's block).
+
+## Other encryption, and cxdec vnt can't solve
 
 ## How it works
 
@@ -19,8 +64,8 @@ Nikuniku (dev-docs/games/nikuniku.md) is the worked example: per-game "cxdec" en
   - **Our patch too:** the game decrypts every archive it loads. An unencrypted patch therefore reads as
     garbage, and the game reports "s101.txt.scn: invalid psb file" from `start.ks`.
 
-**What vnt does:**
-- **Extraction:** vnt can't decrypt yet. The files come from another tool through `vnt unpack --from-folder`.
+**What vnt does when it can't work out the keys:**
+- **Extraction:** the files come from another tool through `vnt unpack --from-folder`.
 - **Learning the key:**
   - **Donor:** at `unpack --from-folder`, vnt picks the largest extracted original (same name, size and Adler-32
     as its archive entry).
@@ -36,15 +81,16 @@ Nikuniku (dev-docs/games/nikuniku.md) is the worked example: per-game "cxdec" en
 - `Xp3Reader.ExtractUncheckedAsync`: reads encrypted bytes without the checksum check.
 - `KiriKiriEngine.LearnPatchEncryptionAsync`.
 - `Unpacker.cs`: calls it after a `--from-folder` unpack.
-- **Tests:** `Xp3PatchKeyTests` (a toy cxdec-shaped cipher), and `NikunikuTests.PatchKey_ComesFromTheLargestExtractedOriginal`.
-  An encrypted game's entry in the game map (`tests/games.json`) has `fromFolder`, the extracted folder, which the
-  per-engine pipeline tests (`KiriKiriGameTests`) unpack from; they decrypt the patch with the project's key.
+- **Tests:** `Xp3PatchKeyTests` (a toy cxdec-shaped cipher), `NikunikuTests.PatchKey_ComesFromTheLargestExtractedOriginal`
+  and `KiriKiriGameTests.Nikuniku_FromExtractedFiles_PatchDecryptsTheWayTheGameDoes`; both decrypt the files they need
+  into a temporary folder, as another tool would. A game vnt can't decrypt gets `fromFolder` in the game map
+  (`tests/games.json`), the extracted folder, which the per-engine pipeline tests unpack from; none has one now.
 
 ## Steps
 
 1. **Recognise it:**
    - **Signs:** `vnt inspect` says most sampled files failed their checksums, or `vnt unpack` stops on a
-     checksum.
+     checksum or can't work out cxdec keys.
    - **Hashed file names** (no readable paths in the index) are a different problem: the folder layout must
      come from the extraction tool.
 2. **Get the files:** extracted by another tool (GARbro, KrkrExtract, KrkrDump, or `version.dll`'s dump mode),
@@ -93,5 +139,5 @@ Nikuniku (dev-docs/games/nikuniku.md) is the worked example: per-game "cxdec" en
     unencrypted patches.
   - **Setting it up:** the user downloads it and puts it next to the game's executable; `vnt install` doesn't
     copy it yet.
-- **Later work:** a per-game decryption class (PLAN.md, "Unsupported encryption") would let vnt extract without
-  other tools. Recover the cxdec parameters from the `.tpm` only when that's asked for.
+- **Later work:** how a plugin like Nikuniku's builds its hidden block, and GARbro's changed cxdecs, would let vnt
+  decrypt more games itself (PLAN.md, "Unsupported encryption").

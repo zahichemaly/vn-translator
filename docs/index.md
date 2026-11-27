@@ -22,8 +22,9 @@ puts everything back.
   - **KiriKiri:** compiled `.scn` scenarios and KAG `.ks` scripts.
   - **Shiina Rio:** `.TXT` scripts, and the choices in the compiled `.SCN` system scripts.
   - **Both:** speaker names too.
-- **Encrypted games:** KiriKiri games are supported with files extracted by another tool; Shiina Rio games are
-  decrypted with the keys in the game's program (see [Encrypted games](encrypted-games.md)).
+- **Encrypted games:** KiriKiri games encrypted with cxdec are decrypted with keys vnt works out from the game's
+  own files, and others are supported with files extracted by another tool; Shiina Rio games are decrypted with the
+  keys in the game's program (see [Encrypted games](encrypted-games.md)).
 - **Word wrap:** English lines are broken to fit the game's message window. A line too long for it is drawn
   smaller (KiriKiri) or split into more messages (Shiina Rio).
 - **AI translation:** `vnt translate` fills empty lines with Claude, GPT or a model on your own machine, guided by

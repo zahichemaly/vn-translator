@@ -5,19 +5,78 @@ nav_order: 7
 
 # Encrypted games
 
-Many commercial KiriKiri games encrypt their archives. vnt can't decrypt them itself, but it can work with files
-extracted by another tool, and it builds a patch the game accepts. Shiina Rio games encrypt the files in theirs,
-and vnt usually decrypts those itself: see [their own section](#shiina-rio-games) below.
+Many commercial KiriKiri games encrypt their archives. For the most common kind, cxdec, vnt can work out the keys
+from the game's own files and decrypt the archives itself. For the others, it works with files extracted by
+another tool. Either way it builds a patch the game accepts. Shiina Rio games encrypt the files in theirs, and vnt
+usually decrypts those itself: see [their own section](#shiina-rio-games) below.
 
 ## Is the game encrypted?
 
 Run `vnt inspect`. It checks a sample of files against their checksums:
 
 - **"The archives aren't encrypted"**: nothing special to do; use `vnt unpack` as usual.
-- **Many files failing their checksums** means the archives are encrypted. `vnt unpack` would stop with a message
-  that a file can't be decompressed or fails its checksum.
+- **"… encrypted with cxdec"**: see [Games encrypted with cxdec](#games-encrypted-with-cxdec).
+- **Many files failing their checksums** otherwise means the archives are encrypted in another way. `vnt unpack`
+  would stop with a message that a file can't be decompressed or fails its checksum: see
+  [Other encrypted games](#other-encrypted-games).
 
-## 1. Extract the files with another tool
+## Games encrypted with cxdec
+
+`vnt inspect` names the game's encryption plugin:
+
+```
+Game folder:
+  Executable  SINCLIENT.exe (KiriKiri 2)
+  Plugin      plugin\SINCLIENT.tpm (240 KB)
+  Encryption  cxdec in plugin\SINCLIENT.tpm
+```
+
+`vnt unpack` then asks before it works out the keys:
+
+```
+The game's archives are encrypted with cxdec, by plugin\SINCLIENT.tpm. vnt can try to work out the keys from the game's own files. It usually takes under a minute, is done once for this project, and changes nothing in the game folder.
+Work out the keys now? [Y/n]: y
+Working out the keys...
+Found the keys in 9 s and checked them on 300 files. They're saved in the project (keys\xp3-cxdec.key).
+```
+
+- **How it works:** the plugin holds a table the keys are made from, and the archives record a checksum of every
+  file's decrypted contents, which tells vnt whether a guess is right. Nothing is sent anywhere.
+- **Plugins that hide the table:** some games build it only while they run. For 63 of them, vnt carries the
+  table and keys from the game database of [GARbro](https://github.com/morkt/GARbro) (MIT license), and uses them
+  when they fit the game's files:
+
+  ```
+  Found the keys in GARbro's database (Shiniyuku Kimi, Yakata ni Mebuku Zouo) and checked them on 291 files. They're saved in the project (keys\xp3-cxdec.key).
+  ```
+- **Once per project:** the keys are kept in the project, so later commands read the archives right away. `vnt
+  inspect` uses them too.
+- **Word wrap** is detected at this first unpack, since `vnt init` couldn't read the game's settings yet.
+- **The patch:** `vnt repack` encrypts it with the same keys, like the game's own archives, so the game needs no
+  `version.dll`:
+
+  ```
+  Built C:\Tools\vnt\projects\SomeVN\build\patch.xp3 (encrypted to match the game's archives, with the cxdec keys of plugin\SINCLIENT.tpm)
+  ```
+
+- **Answering no:** nothing is unpacked; extract the files with another tool instead (below).
+- **Without a terminal** (a script, or input from a file): `vnt unpack` can't ask, so it stops. Add `--decrypt` to
+  answer yes in advance:
+
+  ```powershell
+  vnt unpack --decrypt
+  ```
+
+- **If the keys can't be found:** some games change cxdec, or hide its table and aren't in GARbro's database. vnt
+  then says so, and the steps below still work:
+
+  ```
+  error: vnt couldn't work out the keys of plugin\SomeVN.tpm: the game may use a changed version of cxdec. Extract the game's files with another tool (such as GARbro or KrkrExtract) and use 'vnt unpack --from-folder'.
+  ```
+
+## Other encrypted games
+
+### 1. Extract the files with another tool
 
 Use a tool that supports the game's encryption, for example:
 
@@ -27,7 +86,7 @@ Use a tool that supports the game's encryption, for example:
 Extract the game's files into an empty folder. The folder should hold only the game's own files: copies made by
 other tools (for example converted images or text) can be mistaken for the originals.
 
-## 2. Unpack from that folder
+### 2. Unpack from that folder
 
 ```powershell
 vnt unpack --from-folder "D:\Extracted\SomeVN"
@@ -48,7 +107,7 @@ Built C:\Tools\vnt\projects\SomeVN\build\patch.xp3 (encrypted to match the game'
 
 Word wrap is detected from the extracted files too, if `vnt init` couldn't read the archives.
 
-## If the patch can't be encrypted
+### If the patch can't be encrypted
 
 ```
 warning: The game's archives look encrypted, but none of the extracted files matches its original in the archives, so the patch can't be encrypted to match. The game will probably need KirikiriTools' version.dll to load it.
@@ -62,8 +121,8 @@ warning: The game's archives look encrypted, but none of the extracted files mat
 
 ## If the game crashes or says "invalid psb file"
 
-The game is reading the patch with its own decryption, which scrambles it. Check that
-`vnt unpack --from-folder` reported that the patch will be encrypted, then run `vnt repack` and `vnt install`
+The game is reading the patch with its own decryption, which scrambles it. Check that `vnt unpack` (or
+`vnt unpack --from-folder`) reported that the patch will be encrypted, then run `vnt repack` and `vnt install`
 again.
 
 ## Shiina Rio games

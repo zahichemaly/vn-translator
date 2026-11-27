@@ -15,14 +15,16 @@ map, tests/games.json (dev-docs/GAMES.md lists them for people).
 - **Game files never go into git:** keep them in the repo's `games/` folder, which git ignores, or outside the
   repo.
 - **Probes are read-only too:** inspect with vnt and the probe scripts, don't modify the game.
-- **Archives that fail their checksums:** switch to the `encrypted-games` skill for steps 2–3, then come back.
+- **Archives that fail their checksums:** when `vnt inspect` shows `Encryption  cxdec in …`, `vnt unpack --decrypt`
+  works out the keys itself (SINCLIENT); otherwise, or when that fails, switch to the `encrypted-games` skill for
+  steps 2–3, then come back.
 
 ## 1. Add the game to the map, then inspect it
 
 1. **Pick an ID:** short and lower-case, after the game's name (`tsukikage`, `bloody-rondo`). It names the game's
    notes (`dev-docs/games/<id>.md`), its test class and its project.
 2. **Add it to the map:** an entry in `tests/games.json` (`id`, `title`, `engine`, `path`, `notes` pointing at
-   `dev-docs/games/<id>.md`, and `fromFolder` for an encrypted game's extracted files), and a row in
+   `dev-docs/games/<id>.md`, and `fromFolder` only for an encrypted game vnt can't decrypt), and a row in
    `dev-docs/GAMES.md` (title, engine, a link to the notes; no path).
    - **Paths:** relative to the repo root for `games/`, otherwise absolute, with `%ProgramFiles(x86)%`-style
      variables instead of a user name: the file is committed.
@@ -45,7 +47,8 @@ map, tests/games.json (dev-docs/GAMES.md lists them for people).
 
 ## 2. Unpack and count
 
-- `vnt unpack`, or `vnt unpack --from-folder <extracted files>` for encrypted games.
+- `vnt unpack`; `vnt unpack --decrypt` for cxdec games (it asks without the option, and this shell isn't a terminal);
+  `vnt unpack --from-folder <extracted files>` for other encrypted games.
 - **Compare the counts** with anything independent: VNDB, a readme, an earlier patch, or the survey in step 3.
 - **0 lines found:** `unpack` warns about it. Check which files the script formats accept (`CanHandle`) and what
   `vnt inspect` lists.
@@ -92,6 +95,8 @@ python -I .claude/skills/new-game-bringup/scripts/ks_survey.py "<project>\raw"
 | macros used around text | Read their definitions: does the name macro print the attribute, does the page macro contain `[p]`? | `name` prints `%fn` with `[ch text=…]`; `ps` contains `[p]` |
 | literal `[` or `《` in text | Ruby shows as `[よみ]字`; check `《…》` isn't misread | The third game uses `《…》` as title brackets |
 | (vnt's line count is too high) | Tag lines read as text: a stray quote in a tag | `charac="…"" leftc=…` in 40 tags; KAG only quotes at a value's start |
+| line mode (KAGEX) | Scripts with `【name】` lines or `[nor]`: vnt's line-mode count matches `messages`; read the game's `MainWindow.tjs` (`setLineMode`, `parseCh`, `parseR`) | SINCLIENT: 33,447 messages, 659 `[nor]` joins; before line mode, name lines were text and ruby split messages |
+| tags with `'` or `\|` in the name | KAGEX ruby (`[字'よみ]`, `[字\|よみ]`): text, not tags | SINCLIENT's `[瞠'みは]` split messages and lost its text |
 
 For Shiina Rio, the `.TXT` story scripts, then each archive's index:
 

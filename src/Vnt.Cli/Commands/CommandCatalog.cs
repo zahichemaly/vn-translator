@@ -69,6 +69,7 @@ public static class CommandCatalog
                 [
                     new("from-folder", "Use files extracted by another tool instead of the game's archives", "dir"),
                     new("all", "Extract every file, not just scripts and interface images"),
+                    new("decrypt", "Work out the keys of encrypted archives without asking"),
                 ]),
             (invocation, context, ct) => PipelineCommands.UnpackAsync(services, invocation, context, ct)),
         new(new CommandSpec(

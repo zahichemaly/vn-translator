@@ -13,8 +13,7 @@
       "title": "Nikuniku",
       "engine": "kirikiri",
       "path": "games/vn-game2",
-      "notes": "dev-docs/games/nikuniku.md",
-      "fromFolder": "data"
+      "notes": "dev-docs/games/nikuniku.md"
     },
     {
       "id": "meiki",
@@ -29,6 +28,13 @@
       "engine": "kirikiri",
       "path": "games/vn-game4",
       "notes": "dev-docs/games/tsukikage.md"
+    },
+    {
+      "id": "sinclient",
+      "title": "SINCLIENT",
+      "engine": "kirikiri",
+      "path": "%ProgramFiles(x86)%/Boost5/SINCLIENT",
+      "notes": "dev-docs/games/sinclient.md"
     },
     {
       "id": "bloody-rondo",

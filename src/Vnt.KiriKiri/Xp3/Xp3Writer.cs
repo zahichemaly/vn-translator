@@ -14,6 +14,8 @@ namespace Vnt.KiriKiri.Xp3;
 /// game's decryption for these files.</item>
 /// <item>With an <see cref="Xp3PatchKey"/>: every file is XORed with the key stream and gets the key's hash as its
 /// Adler-32, so a game that decrypts every archive reads the plain files.</item>
+/// <item>With a <see cref="CxdecCipher"/>: every file keeps its own Adler-32 and is encrypted with the game's cxdec
+/// keys for it, like the game's own archives.</item>
 /// </list>
 /// </summary>
 public static class Xp3Writer
@@ -27,8 +29,18 @@ public static class Xp3Writer
     public static Task WriteAsync(string outputPath, IReadOnlyList<PackFile> files, CancellationToken cancellationToken) =>
         WriteAsync(outputPath, files, key: null, cancellationToken);
 
-    public static async Task WriteAsync(
-        string outputPath, IReadOnlyList<PackFile> files, Xp3PatchKey? key, CancellationToken cancellationToken)
+    public static Task WriteAsync(
+        string outputPath, IReadOnlyList<PackFile> files, Xp3PatchKey? key, CancellationToken cancellationToken) =>
+        WriteAsync(outputPath, files, (file, ct) => OpenAsync(file, key, ct), cancellationToken);
+
+    public static Task WriteAsync(
+        string outputPath, IReadOnlyList<PackFile> files, CxdecCipher cipher, CancellationToken cancellationToken) =>
+        WriteAsync(outputPath, files, (file, ct) => EncryptAsync(file, cipher, ct), cancellationToken);
+
+    /// <param name="open">Each file's contents as they go into the archive, and the Adler-32 its entry stores.</param>
+    private static async Task WriteAsync(
+        string outputPath, IReadOnlyList<PackFile> files, Func<PackFile, CancellationToken, Task<(Stream Data, uint Checksum)>> open,
+        CancellationToken cancellationToken)
     {
         string? directory = Path.GetDirectoryName(outputPath);
         if (!string.IsNullOrEmpty(directory))
@@ -50,7 +62,8 @@ public static class Xp3Writer
                     long offset = output.Position;
                     bool compress = !StoredExtensions.Contains(Path.GetExtension(file.EntryPath));
                     long original;
-                    await using (Stream input = await OpenAsync(file, key, cancellationToken))
+                    (Stream data, uint checksum) = await open(file, cancellationToken);
+                    await using (Stream input = data)
                     {
                         original = input.Length;
                         if (compress)
@@ -64,7 +77,7 @@ public static class Xp3Writer
                         }
                     }
 
-                    WriteFileEntry(index, file.EntryPath, original, output.Position - offset, offset, compress, key?.Hash ?? 0);
+                    WriteFileEntry(index, file.EntryPath, original, output.Position - offset, offset, compress, checksum);
                 }
 
                 long indexOffset = output.Position;
@@ -86,17 +99,29 @@ public static class Xp3Writer
         }
     }
 
-    /// <summary>The file's contents, encrypted with the key if there is one (the game decrypts after decompressing).</summary>
-    private static async Task<Stream> OpenAsync(PackFile file, Xp3PatchKey? key, CancellationToken cancellationToken)
+    /// <summary>
+    /// The file's contents, encrypted with the key if there is one (the game decrypts after decompressing), and the
+    /// Adler-32 to store: 0, or the key's hash.
+    /// </summary>
+    private static async Task<(Stream Data, uint Checksum)> OpenAsync(PackFile file, Xp3PatchKey? key, CancellationToken cancellationToken)
     {
         if (key is null)
         {
-            return File.OpenRead(file.SourcePath);
+            return (File.OpenRead(file.SourcePath), 0);
         }
 
         byte[] data = await File.ReadAllBytesAsync(file.SourcePath, cancellationToken);
         key.Apply(data, file.EntryPath);
-        return new MemoryStream(data, writable: false);
+        return (new MemoryStream(data, writable: false), key.Hash);
+    }
+
+    /// <summary>The file encrypted with the game's cxdec keys for its own Adler-32, which the entry stores.</summary>
+    private static async Task<(Stream Data, uint Checksum)> EncryptAsync(PackFile file, CxdecCipher cipher, CancellationToken cancellationToken)
+    {
+        byte[] data = await File.ReadAllBytesAsync(file.SourcePath, cancellationToken);
+        uint checksum = Adler32.Compute(data);
+        cipher.Apply(checksum, 0, data);
+        return (new MemoryStream(data, writable: false), checksum);
     }
 
     private static void WriteFileEntry(
@@ -122,7 +147,7 @@ public static class Xp3Writer
         BinaryPrimitives.WriteInt64LittleEndian(segment.AsSpan(12), original);
         BinaryPrimitives.WriteInt64LittleEndian(segment.AsSpan(20), packed);
 
-        byte[] checksum = new byte[4]; // 0, or the patch key's hash: see the class summary.
+        byte[] checksum = new byte[4]; // 0, the patch key's hash, or the file's own: see the class summary.
         BinaryPrimitives.WriteUInt32LittleEndian(checksum, checksumValue);
 
         WriteChunkHeader(index, "File", (3 * 12) + info.Length + segment.Length + checksum.Length);
@@ -156,10 +181,23 @@ public sealed class Xp3ArchiveFormat : IArchiveFormat
 {
     public IArchiveReader Open(string archivePath) => Xp3Reader.Open(archivePath);
 
-    /// <summary>Encrypts the patch when the project has learned the game's key (<see cref="Xp3PatchKey"/>).</summary>
+    /// <summary>Decrypts the game's files when the project has their cxdec keys (<see cref="CxdecCipher.ForGame"/>).</summary>
+    public IArchiveReader Open(string archivePath, string projectDirectory) =>
+        Xp3Reader.Open(archivePath, CxdecCipher.ForGame(Path.GetDirectoryName(Path.GetFullPath(archivePath))!, projectDirectory));
+
+    /// <summary>
+    /// Encrypts the patch when the project has the game's cxdec keys (<see cref="CxdecCipher"/>) or has learned a
+    /// key from extracted files (<see cref="Xp3PatchKey"/>).
+    /// </summary>
     public async Task<ArchiveBuildResult> BuildAsync(
         string outputPath, IReadOnlyList<PackFile> files, string? originalArchive, string projectDirectory, CancellationToken cancellationToken)
     {
+        if (CxdecCipher.Load(projectDirectory) is { } cipher)
+        {
+            await Xp3Writer.WriteAsync(outputPath, files, cipher, cancellationToken);
+            return new ArchiveBuildResult($"encrypted to match the game's archives, with {cipher.Describe()}");
+        }
+
         Xp3PatchKey? key = Xp3PatchKey.Load(projectDirectory);
         await Xp3Writer.WriteAsync(outputPath, files, key, cancellationToken);
         return new ArchiveBuildResult(key is null ? null : $"encrypted to match the game's archives, with the key of {key.Donor}");

@@ -9,13 +9,14 @@ nav_order: 3
 Extracts the game's scripts and interface pictures, and reads their text into the project.
 
 ```
-vnt unpack [--from-folder <dir>] [--all]
+vnt unpack [--from-folder <dir>] [--all] [--decrypt]
 ```
 
 | Option | Meaning |
 |---|---|
-| `--from-folder <dir>` | Use files extracted by another tool instead of reading the game's archives. Needed for encrypted KiriKiri games |
+| `--from-folder <dir>` | Use files extracted by another tool instead of reading the game's archives. Needed for encrypted KiriKiri games whose keys vnt can't work out |
 | `--all` | Extract every file from the archives, not just scripts and interface pictures |
+| `--decrypt` | For archives encrypted with cxdec: work out their keys without asking first (for scripts, or input that isn't a terminal) |
 
 ## What it does
 
@@ -38,6 +39,22 @@ one when everything worked.
 **Shiina Rio games** encrypt their scripts with keys kept in the game's program. vnt finds them there and
 decrypts the scripts itself; if it can't, it says to use `--from-folder` (see
 [Encrypted games](../encrypted-games.md#shiina-rio-games)).
+
+**KiriKiri games encrypted with cxdec:** the first `unpack` says so and asks whether to work out the keys from the
+game's own files (or, for 63 games whose plugin hides them, take them from GARbro's database). It usually takes under
+a minute, and the keys are kept in the project, so it's asked only once:
+
+```
+The game's archives are encrypted with cxdec, by plugin\SINCLIENT.tpm. vnt can try to work out the keys from the game's own files. It usually takes under a minute, is done once for this project, and changes nothing in the game folder.
+Work out the keys now? [Y/n]: y
+Working out the keys...
+Found the keys in 9 s and checked them on 300 files. They're saved in the project (keys\xp3-cxdec.key).
+```
+
+- **No:** nothing is unpacked; use `--from-folder` with files another tool extracted instead.
+- **Without a terminal,** `unpack` stops unless you add `--decrypt`.
+- **The patch** is encrypted with the same keys, and word wrap is detected now if `init` couldn't read the game.
+  See [Encrypted games](../encrypted-games.md#games-encrypted-with-cxdec).
 
 ## Example
 

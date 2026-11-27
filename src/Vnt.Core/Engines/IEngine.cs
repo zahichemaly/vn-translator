@@ -92,6 +92,29 @@ public interface IEngine
     /// </summary>
     Task<InspectionReport> InspectAsync(string gameDirectory, string? ownPatchFileName, CancellationToken cancellationToken);
 
+    /// <summary>The report for a project's game, read with the keys the project keeps for encrypted archives.</summary>
+    Task<InspectionReport> InspectAsync(
+        string gameDirectory, string? ownPatchFileName, string projectDirectory, CancellationToken cancellationToken) =>
+        InspectAsync(gameDirectory, ownPatchFileName, cancellationToken);
+
+    /// <summary>
+    /// For games whose archives are encrypted with keys the engine can work out from the game's own files, such as
+    /// KiriKiri's cxdec: what to tell the user before <c>unpack</c> asks to work them out. Null when nothing is
+    /// needed: the archives aren't encrypted that way, or the project already has their keys.
+    /// </summary>
+    Task<string?> CheckArchiveKeysAsync(
+        string gameDirectory, string? ownPatchFileName, string projectDirectory, CancellationToken cancellationToken) =>
+        Task.FromResult<string?>(null);
+
+    /// <summary>
+    /// Works out the keys <see cref="CheckArchiveKeysAsync"/> reported and keeps them in the project folder, where
+    /// <see cref="IArchiveFormat.Open(string, string)"/> and <see cref="IArchiveFormat.BuildAsync"/> find them.
+    /// Returns what to tell the user. Throws a <see cref="VntException"/> when they can't be worked out.
+    /// </summary>
+    Task<string> FindArchiveKeysAsync(
+        string gameDirectory, string? ownPatchFileName, string projectDirectory, CancellationToken cancellationToken) =>
+        throw new VntException($"{DisplayName} archives have no keys vnt can work out.");
+
     /// <summary>
     /// Word-wrap settings detected from the game, or null when they can't be. May copy the game's font file into
     /// the project folder, which the settings then point to.
@@ -107,13 +130,14 @@ public interface IEngine
     IFontMetrics? LoadFont(string fileName, byte[] data);
 
     /// <summary>
-    /// For games whose archives are encrypted: compares files extracted by another tool with the archives and, if
-    /// it can, saves what <see cref="IArchiveFormat.BuildAsync"/> needs to encrypt our patch the same way, so the
-    /// game reads it correctly. Returns null when there's nothing to do, for example because the archives aren't
-    /// encrypted.
+    /// For games whose archives are encrypted, run after every <c>unpack</c>: saves what
+    /// <see cref="IArchiveFormat.BuildAsync"/> needs to encrypt our patch the same way, so the game reads it
+    /// correctly. The engine may know the game's keys, or learn them by comparing files extracted by another tool with
+    /// the archives. Returns null when there's nothing to do, for example because the archives aren't encrypted.
     /// </summary>
+    /// <param name="extractedFolder">The files another tool extracted, or null when <c>unpack</c> read the archives.</param>
     Task<PatchEncryptionResult?> LearnPatchEncryptionAsync(
-        string gameDirectory, string? ownPatchFileName, string extractedFolder, string projectDirectory, CancellationToken cancellationToken);
+        string gameDirectory, string? ownPatchFileName, string? extractedFolder, string projectDirectory, CancellationToken cancellationToken);
 }
 
 /// <summary>How an engine's patch reaches the game.</summary>

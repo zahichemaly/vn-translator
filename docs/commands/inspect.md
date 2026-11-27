@@ -25,6 +25,8 @@ The version (KiriKiri 2 or KiriKiri Z) comes from the game's executable. Without
 line names the engine only, as recognized from the game's archives. Then:
 
 - **Executables and plugins** in the game folder.
+- **Encryption plugin:** for a game encrypted with cxdec, the plugin that does it, and whether the project already
+  has the keys `vnt unpack` worked out. With them, `inspect` reads the archives decrypted.
 - **Archives,** in the order the game loads them, and how each one is laid out.
 - **Encryption:** vnt checks a sample of files against their checksums. Files that fail mean the archives are
   encrypted.
@@ -43,6 +45,22 @@ Findings:
   - system/Initialize.tjs loads patch.xp3 and numbered patches (patch2.xp3, patch3.xp3, ...), so the game should pick up our patch.
   - Our patch will be named patch.xp3.
 ```
+
+## Games encrypted with cxdec
+
+```
+Game folder:
+  Executable  SINCLIENT.exe (KiriKiri 2)
+  Plugin      plugin\SINCLIENT.tpm (240 KB)
+  Encryption  cxdec in plugin\SINCLIENT.tpm
+
+Findings:
+  - 52 of 52 sampled files failed their checksums: the archives are encrypted with cxdec, by plugin\SINCLIENT.tpm. 'vnt unpack' can try to work out the keys from the game's own files (it asks first); if that fails, extract the files with another tool and use 'vnt unpack --from-folder'.
+```
+
+After `vnt unpack` has worked out the keys, the line reads `cxdec in plugin\SINCLIENT.tpm; the project has its
+keys`, and the scripts and patch loading are reported from the decrypted files. See
+[Encrypted games](../encrypted-games.md#games-encrypted-with-cxdec).
 
 ## Shiina Rio games
 

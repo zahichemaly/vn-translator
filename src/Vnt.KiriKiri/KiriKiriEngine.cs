@@ -1,4 +1,5 @@
 using System.Globalization;
+using Vnt.Core;
 using Vnt.Core.Engines;
 using Vnt.Core.Images;
 using Vnt.Core.Text;
@@ -137,20 +138,107 @@ public sealed class KiriKiriEngine : IEngine
     }
 
     public Task<InspectionReport> InspectAsync(string gameDirectory, string? ownPatchFileName, CancellationToken cancellationToken) =>
-        KiriKiriInspector.InspectAsync(this, gameDirectory, ownPatchFileName, cancellationToken);
+        KiriKiriInspector.InspectAsync(this, gameDirectory, ownPatchFileName, null, cancellationToken);
+
+    /// <summary>The report, with the cxdec keys the project keeps, if any; it never works them out.</summary>
+    public Task<InspectionReport> InspectAsync(
+        string gameDirectory, string? ownPatchFileName, string projectDirectory, CancellationToken cancellationToken) =>
+        KiriKiriInspector.InspectAsync(this, gameDirectory, ownPatchFileName, projectDirectory, cancellationToken);
+
+    /// <summary>
+    /// A game whose files fail their checksums, with a plugin holding a cxdec control block or listed in GARbro's
+    /// database (<see cref="CxdecKnownBlocks"/>), when the project doesn't have its keys yet.
+    /// </summary>
+    public async Task<string?> CheckArchiveKeysAsync(
+        string gameDirectory, string? ownPatchFileName, string projectDirectory, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<string> archives = FindArchives(gameDirectory, ownPatchFileName);
+        if (CxdecCipher.ForGame(gameDirectory, projectDirectory) is not null
+            || !await Xp3PatchKey.ArchivesLookEncryptedAsync(archives, cancellationToken))
+        {
+            return null;
+        }
+
+        CxdecPlugin? plugin = CxdecPlugin.Find(gameDirectory);
+        if (plugin is null && (await CxdecKnownBlocks.FindAsync(gameDirectory, null, archives, cancellationToken)).Cipher is null)
+        {
+            return null;
+        }
+
+        return $"The game's archives are encrypted with cxdec{(plugin is null ? "" : $", by {plugin.Path}")}. vnt can try to work " +
+            "out the keys from the game's own files. It usually takes under a minute, is done once for this project, and " +
+            "changes nothing in the game folder.";
+    }
+
+    /// <summary>
+    /// Finds the game's cxdec keys and saves them in the project: from GARbro's database when the game is one whose
+    /// plugin hides its control block (<see cref="CxdecKnownBlocks"/>), otherwise worked out from the plugin's block
+    /// (<see cref="CxdecKeySearch"/>).
+    /// </summary>
+    public async Task<string> FindArchiveKeysAsync(
+        string gameDirectory, string? ownPatchFileName, string projectDirectory, CancellationToken cancellationToken)
+    {
+        CxdecPlugin? plugin = CxdecPlugin.Find(gameDirectory);
+        IReadOnlyList<string> archives = FindArchives(gameDirectory, ownPatchFileName);
+        CxdecSearchResult result = await CxdecKnownBlocks.FindAsync(gameDirectory, plugin, archives, cancellationToken);
+        if (result.Cipher is null && plugin is not null)
+        {
+            result = await CxdecKeySearch.FindAsync(plugin, archives, cancellationToken);
+        }
+
+        if (result.Cipher is not { } cipher)
+        {
+            throw new VntException(
+                $"vnt couldn't work out the keys of {plugin?.Path ?? "the game's archives"}: the game may use a changed version " +
+                "of cxdec. Extract the game's files with another tool (such as GARbro or KrkrExtract) and use 'vnt unpack --from-folder'.");
+        }
+
+        await cipher.SaveAsync(projectDirectory, cancellationToken);
+        string found = cipher.Source is { } title
+            ? $"Found the keys in GARbro's database ({title})"
+            : $"Found the keys in {result.Elapsed.TotalSeconds:N0} s";
+        return $"{found} and checked them on {result.CheckedFiles:N0} files. They're saved in the project " +
+            $"({Path.GetRelativePath(projectDirectory, CxdecCipher.PathFor(projectDirectory))}).";
+    }
 
     public Task<WrapSettings?> SuggestWrapAsync(
         string gameDirectory, string projectDirectory, string? extractedFolder, CancellationToken cancellationToken) =>
         KiriKiriWrapDefaults.SuggestAsync(this, gameDirectory, projectDirectory, extractedFolder, cancellationToken);
 
-    /// <summary>Learns the key for encrypting our patch from one extracted original (see <see cref="Xp3PatchKey"/>).</summary>
-    public Task<PatchEncryptionResult?> LearnPatchEncryptionAsync(
-        string gameDirectory, string? ownPatchFileName, string extractedFolder, string projectDirectory, CancellationToken cancellationToken) =>
-        Xp3PatchKey.LearnAsync(this, gameDirectory, ownPatchFileName, extractedFolder, projectDirectory, cancellationToken);
+    /// <summary>
+    /// Uses the game's cxdec keys when the project has them (<see cref="FindArchiveKeysAsync"/>); otherwise, for files
+    /// from a folder, learns the key for encrypting our patch from one extracted original (<see cref="Xp3PatchKey"/>).
+    /// </summary>
+    public async Task<PatchEncryptionResult?> LearnPatchEncryptionAsync(
+        string gameDirectory, string? ownPatchFileName, string? extractedFolder, string projectDirectory, CancellationToken cancellationToken)
+    {
+        if (CxdecCipher.ForGame(gameDirectory, projectDirectory) is not null)
+        {
+            DeleteIfPresent(Xp3PatchKey.PathFor(projectDirectory));
+            return new PatchEncryptionResult(
+                true,
+                "The game's archives are encrypted with cxdec, and the project has their keys, so 'vnt repack' will encrypt " +
+                "the patch to match. The game then needs no version.dll.");
+        }
+
+        // Keys of another game, or of a plugin that changed, are no use.
+        DeleteIfPresent(CxdecCipher.PathFor(projectDirectory));
+        return extractedFolder is null
+            ? null
+            : await Xp3PatchKey.LearnAsync(this, gameDirectory, ownPatchFileName, extractedFolder, projectDirectory, cancellationToken);
+    }
 
     /// <summary>KiriKiri pre-rendered fonts (.tft); other formats fall back to TrueType/OpenType.</summary>
     public IFontMetrics? LoadFont(string fileName, byte[] data) =>
         PrerenderedFont.IsPrerenderedFont(data) ? PrerenderedFont.Load(data) : null;
+
+    private static void DeleteIfPresent(string path)
+    {
+        if (File.Exists(path))
+        {
+            File.Delete(path);
+        }
+    }
 
     private static int LoadRank(string path)
     {

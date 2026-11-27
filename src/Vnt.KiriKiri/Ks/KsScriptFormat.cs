@@ -16,7 +16,9 @@ namespace Vnt.KiriKiri.Ks;
 /// <para>
 /// Translations are spliced back by position, so everything else in the script stays as it was, and messages
 /// left untranslated stay byte for byte. Speaker names are changed in the name tag's attribute (for example
-/// <c>[name fn="双葉"]</c>). The patched script is written as UTF-16 with a byte order mark, which KiriKiri reads.
+/// <c>[name fn="双葉"]</c>), or, in line mode, become the shown name of the name line (<c>【徹】</c> becomes
+/// <c>【徹/Toru】</c>, keeping the name the game finds the character and voice by). The patched script is written as
+/// UTF-16 with a byte order mark, which KiriKiri reads.
 /// </para>
 /// </summary>
 public sealed class KsScriptFormat : IScriptFormat
@@ -33,9 +35,12 @@ public sealed class KsScriptFormat : IScriptFormat
             {
                 Id = UnitId(path, m),
                 Kind = TextKind.Dialogue,
-                Speaker = m.Name?.Value,
+                // A line-mode name line with a blank shown name names who speaks without showing it.
+                Speaker = m.Speaker is { Hidden: false } speaker ? speaker.Name : null,
                 Source = m.Source,
-                Context = new TextContext(++order, m.Label is null ? null : "*" + m.Label),
+                Context = new TextContext(
+                    ++order, m.Label is null ? null : "*" + m.Label,
+                    Note: m.Speaker is { Hidden: true } hidden ? $"spoken by {hidden.Name}, whose name the game doesn't show" : null),
             })
             .ToList();
     }
@@ -49,13 +54,14 @@ public sealed class KsScriptFormat : IScriptFormat
         {
             if (content.Translations.TryGetValue(UnitId(path, message), out string? translation) && translation != message.Source)
             {
-                edits.Add((message.Start, message.End, FromTranslation(translation, message.StartsLine)));
+                edits.Add((message.Start, message.End, FromTranslation(translation, message.StartsLine, message.LineMode)));
             }
 
-            if (message.Name is { } name && content.Names.TryGetValue(name.Value, out string? english)
-                && english != name.Value && renamed.Add(name.ValueStart))
+            // A line-mode name line names every message of its page, so it's changed once.
+            if (message.Speaker is { Hidden: false } speaker && content.Names.TryGetValue(speaker.Name, out string? english)
+                && english != speaker.Name && renamed.Add(speaker.Start) && NameEdit(speaker, english) is { } edit)
             {
-                edits.Add(NameEdit(name, english));
+                edits.Add(edit);
             }
         }
 
@@ -96,9 +102,10 @@ public sealed class KsScriptFormat : IScriptFormat
     /// <summary>
     /// A translation in KAG form: line breaks become <c>[r]</c>, <c>{[tag]}</c> placeholders become the tag, a
     /// literal <c>[</c> becomes <c>[[</c>, and a <c>*</c>, <c>;</c> or <c>@</c> that would start the line (and turn it
-    /// into a label, comment or command) is written with <c>[ch]</c>.
+    /// into a label, comment or command) is written with <c>[ch]</c>. In line mode, a <c>【</c> that would start the
+    /// line (and a name) follows KAGEX's <c>[nul]</c>, a character that shows nothing.
     /// </summary>
-    internal static string FromTranslation(string translation, bool startsLine)
+    internal static string FromTranslation(string translation, bool startsLine, bool lineMode = false)
     {
         var result = new StringBuilder(translation.Length + 16);
         string text = translation.Replace("\r", "", StringComparison.Ordinal);
@@ -127,6 +134,10 @@ public sealed class KsScriptFormat : IScriptFormat
             {
                 result.Append("[ch text=\"").Append(c).Append("\"]");
             }
+            else if (i == 0 && startsLine && lineMode && c == '【')
+            {
+                result.Append("[nul]【");
+            }
             else
             {
                 result.Append(c);
@@ -136,16 +147,26 @@ public sealed class KsScriptFormat : IScriptFormat
         return result.ToString();
     }
 
-    /// <summary>Replaces a name attribute's value, quoting it when the new value needs quotes.</summary>
-    private static (int Start, int End, string Replacement) NameEdit(KagAttribute name, string english)
+    /// <summary>
+    /// Replaces a name attribute's value, quoting it when the new value needs quotes; or, on a line-mode name line,
+    /// writes the shown name, without what would end the name or start a tag. Null when nothing is left to write.
+    /// </summary>
+    private static (int Start, int End, string Replacement)? NameEdit(KagSpeaker name, string english)
     {
+        int end = name.Start + name.Length;
+        if (name.InText)
+        {
+            string shown = new([.. english.Where(c => c is not ('】' or '[' or ']' or '\r' or '\n'))]);
+            return shown.Trim().Length == 0 ? null : (name.Start, end, name.Prefix + shown);
+        }
+
         if (name.Quote is { } quote)
         {
-            return (name.ValueStart, name.ValueStart + name.ValueLength, english.Replace(quote.ToString(), "", StringComparison.Ordinal));
+            return (name.Start, end, english.Replace(quote.ToString(), "", StringComparison.Ordinal));
         }
 
         bool needsQuotes = english.Any(c => char.IsWhiteSpace(c) || c is ']' or '"' or '\'');
         string value = needsQuotes ? $"\"{english.Replace("\"", "", StringComparison.Ordinal)}\"" : english;
-        return (name.ValueStart, name.ValueStart + name.ValueLength, value);
+        return (name.Start, end, value);
     }
 }

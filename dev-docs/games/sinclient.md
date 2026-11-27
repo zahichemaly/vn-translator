@@ -1,0 +1,176 @@
+# SINCLIENT
+
+The fifth KiriKiri game, and the first whose archive encryption `vnt` decrypts itself. Findings come from the game's
+files on 2026-11-27; the game folder wasn't modified.
+
+| | |
+|---|---|
+| Title | SINCLIENT シンクライアント (Boost5, 2012) |
+| Location | The `path` of `sinclient` in `tests/games.json`, an install under Program Files (writing there needs admin rights) |
+| Engine | KiriKiri 2 (`SINCLIENT.exe`) with KAGEX (`KAGParserEx.dll`, `kagexopt.dll`) |
+| Script system | `.ks` scenarios in KAGEX line mode for the story, `.tjs` for the system and UI |
+| Rating | Adult title |
+| Main difference from the earlier games | **cxdec archives whose keys vnt works out**, and **line-mode scripts** (name lines, one message per line) |
+
+## Files in the game folder
+
+| File | Size | Notes |
+|---|---|---|
+| `SINCLIENT.exe` | 3.5 MB | Game executable, plus `SINCLIENT.exe.emb` (signature) |
+| `data.xp3` | 456 MB | Main archive: 2,437 entries (one is the decoy) |
+| `evimage.xp3` | 689 MB | Event CGs: 1,545 entries |
+| `video.xp3` | 832 MB | 5 entries: 4 movies and the decoy |
+| `voice.xp3` | 588 MB | 11,824 entries |
+| `*.sig` | 212 B each | Signatures next to the archives and the plugin DLLs |
+| `plugin/` | | `SINCLIENT.tpm` (240 KB, the encryption plugin), `KAGParserEx.dll`, `kagexopt.dll`, `psbfile.dll`, `PackinOne.dll`, `extNagano.dll` and others |
+| `SupportTools.exe`, `ファイル破損チェックツール.exe` | | Boost5's support tool and file checker (the checker verifies the `.sig` files with the public key in its `.ini`) |
+| `SINCLIENT.cf` | 139 B | `datapath` is `$(personalpath)/Boost5/SINCLIENT`: saves go to Documents |
+
+## XP3 archive format and encryption
+
+- **Index:** header version 2, a zlib-compressed index, `time` chunks, the `$$$` decoy entry. File names are plain.
+- **Contents:** cxdec, in `plugin/SINCLIENT.tpm` (the plugin calls itself `cxdec.tpm`). `vnt inspect` without keys:
+  52 of 52 sampled files fail their checksums.
+- **The scheme:** GARbro's CxEncryption, unchanged. The plugin also authenticates the executable, its DLLs and
+  `startup.tjs` ("Authentication failed : …"), which doesn't concern a patch.
+- **GARbro doesn't know the game:** neither the GARbro on this PC nor its newer database has a scheme for it, so GARbro
+  extracts the files still encrypted.
+- **Its settings, worked out from the game's own files:**
+
+  | Setting | Value |
+  |---|---|
+  | Control block | at 0xE5A0 in `SINCLIENT.tpm` (the 4 KB starting with " Encryption control block") |
+  | Mask, offset | 0x19F, 0x111: a file's second key starts at `(hash & 0x19F) + 0x111`, 273 to 688 bytes in |
+  | PrologOrder | 2, 1, 0 |
+  | OddBranchOrder | 1, 5, 0, 2, 4, 3 |
+  | EvenBranchOrder | 0, 6, 3, 1, 5, 4, 7, 2 |
+
+- **How they were found:** the index stores every file's Adler-32 of its decrypted contents, which judges any guess.
+  - **Orders:** 23 files of 96 bytes or less lie wholly before the switch point, so one XOR byte turns each into
+    its Adler-32: the low byte of its program's result. Searching the 3! × 6! × 8! orders, choosing each slot when a
+    program first needs it, leaves one answer (21 million programs checked, 52 s on one core in the first probe).
+  - **Mask and offset:** 718 medium files each have one switch point that gives their Adler-32; every one is
+    `(hash & 0x19F) + 0x111`.
+  - **Check:** all 15,807 files of the four archives decrypt to their checksums (2.6 GB, 22 s).
+- **In vnt:** `CxdecKeySearch` does the same on the first `vnt unpack`, after asking (or with `--decrypt`), in 9 s on
+  this PC's 28 cores, and checks the keys on 300 files. They're saved in the project's `keys/xp3-cxdec.key`. (Before
+  the search, vnt tries the 63 hidden blocks it carries from GARbro's database, as for Nikuniku; none fits
+  SINCLIENT.)
+- **The patch:** encrypted with the same keys, each file with its own Adler-32 as the hash, so the game reads it like
+  its own archives, and vnt's reader checks it like any archive.
+
+## Scripts
+
+| Kind | Where | Count | Format |
+|---|---|---|---|
+| Story scenarios | `data.xp3` → `scenario/<chapter>/*.ks` | 239 with text (263 `.ks` under `scenario/`) | Shift-JIS, KAGEX line mode |
+| Help and settings pages of the in-game browser | `sysscn/brows_help.ks`, `brows_conf.ks` | 2 | Plain KAG, with the browser's own macros (`_text`, `_link`, …) |
+| System / UI scripts | `data.xp3` | 133 `.tjs` | 270 interface lines in 26 of them |
+| Developer test scene | `scenario/test.ks` | 1 | Line mode plus engine tests; no script loads it |
+| UI data | `data.xp3` | 22 `.csv`, 15 `.func`, 60 `.txt` | Not checked yet |
+| Font | `data.xp3` | `font1_24.tft` | Pre-rendered font, 24 px |
+
+### Scenario text: KAGEX line mode
+
+From the game's own `system/MainWindow.tjs` (`setLineMode`, `parseCh`, `parseR`) and `scenario/macro.ks`:
+
+- **Line mode:** `[linemode mode=free]` (window) and `mode=vn` (novel), set by `[initscene]` and the game's macros
+  (`@メッセージ窓中央`, `@メッセージノベル中央`, …). In both, line ends do the work of click waits:
+  - **Window mode:** each text line is a row; a blank line ends the page (`[p]`).
+  - **Novel mode:** each text line ends with a click (`[l]`); a blank line ends the page.
+  - **`[nor]`:** cancels the next line end, so the next line follows on a new row without a click.
+- **Name lines:** `【name】` or `【name/shown name】` alone on a line names the speaker of the page, up to the next
+  blank line. `name` picks the character and voice; the name box shows `shown name`, or `name` when there's none. A
+  blank shown name (`【徹/ 】`, 56 lines) shows no name.
+- **Ruby:** KAGEX writes the text inside the tag: `[瞠'みは]` (reading over the whole text) and `[字|よ,み]` (one per
+  character; `RubySplitNormal` is set to `|`).
+- **Line continuation:** a `\` at the end of a line joins the next one (only in `test.ks`).
+- **Counts:** 16,966 name lines; 15,437 `【name】`, 1,473 with a shown name, 56 with a blank one. 659 lines are joined to
+  the one before by `[nor]`.
+
+How vnt reads it (`KagParser`, line mode):
+
+- **When:** a script with a name line or a `[nor]` is read in line mode; all 239 story scripts have one, and no
+  script of the other KiriKiri test games does.
+- **Messages:** one per text line; a line ending in `[nor]` joins the next, as a line break; a spacer row (`　[nor]`
+  alone) stays out of the messages.
+- **Speakers:** from the name line, for every message of its page. The shown name if there is one, else the name; a
+  blank shown name gives no speaker but a note ("spoken by 徹, whose name the game doesn't show").
+- **Names in the patch:** the shown name is replaced (`【ミーナ/？】` → `【ミーナ/???】`), or added
+  (`【徹】` → `【徹/Toru】`), so the character and voice lookups keep their Japanese names.
+- **Ruby:** shown as `[よみ]字`, as for other KAG and `.scn` games.
+
+## How the game loads patches
+
+- **`system/Initialize.tjs`** (readable once decrypted): loads `patch.xp3` and numbered patches, so our
+  `patch.xp3` loads.
+- **Root files:** `AppConfig.tjs` and `startup.tjs` at the root of `data.xp3` can't be replaced by a patch.
+- **Signatures:** the plugin checks the executable, its DLLs and the start-up script, not patch archives. Confirmed
+  in the game: our unsigned `patch.xp3` loads (see "In-game test").
+
+## Message font and word wrap
+
+- **From `main/Config.tjs`:** an 828 px message layer (860 − 32) with 8 px margins and 3 characters kept free at
+  the right, 24 px text: 740 px. 128 px high with 12 px line spacing: 3 rows.
+- **Font:** the pre-rendered `font1_24.tft`, so lines aren't shrunk (`minScale` 100).
+- **Detected:** at the first `vnt unpack`, once the keys are known (`init` can't read `Config.tjs` yet).
+- **Novel mode:** the novel window (`@メッセージノベル中央`) is wider and taller; its size isn't checked yet.
+
+## What vnt needed to change
+
+1. **cxdec decryption** (`Xp3/Cxdec.cs`): ported from GARbro's `KiriKiriCx.cs` (MIT). `Xp3Reader` decrypts after
+   decompression with the project's keys; `Xp3Writer` encrypts the patch with them.
+2. **Working out the keys** (`Xp3/CxdecKeySearch.cs`): from the plugin and the archives' checksums, with no list of
+   known games. `vnt unpack` asks first; `--decrypt` answers yes in advance.
+3. **Line mode** in `KagParser` and `KsScriptFormat`, as above. Before it, vnt read 14,680 lines: name lines as
+   text, a page's lines run together, and messages split at every ruby tag, losing its text.
+
+## Run with the debug vnt.exe
+
+| Step | Result |
+|---|---|
+| `vnt init` | Project created. Word wrap not detected (encrypted). |
+| `vnt inspect` | `Encryption  cxdec in plugin\SINCLIENT.tpm`; 52 of 52 sampled files fail; 286 `.ks`, 133 `.tjs` |
+| `vnt unpack` (no terminal) | Stops: "Run 'vnt unpack --decrypt' to work out the keys, …" |
+| `vnt unpack --decrypt` | Keys found in 9 s, checked on 300 files. 825 files, **33,855 lines in 267 scripts**, 406 interface images. Word wrap: 740 px with `font1_24.tft` at 24 px, 3 lines. |
+| `vnt export` | 267 translation files, 120 speaker names |
+| `import` → `validate` → `repack`, with 6 lines of `一章/01_02.ks` and 2 names translated | 0 errors. 175 scripts patched (徹's name line is in 175). `patch.xp3` encrypted with the game's keys. |
+| The patched `01_02.ks`, decrypted with the project's keys | Passes its Adler-32. 590 lines as before. Only the translated lines changed (two wrapped with `[r]`), the ruby line became English, `【徹】` became `【徹/Toru】` and `【ミーナ/？】` became `【ミーナ/???】`; the hidden `【徹/ 】` stayed. |
+
+## In-game test
+
+The game folder is under Program Files, so `vnt install` and `vnt uninstall` need a PowerShell run as administrator.
+
+**2026-11-27, the first three lines of a new game** (`01_02.ks`, where `00_00.ks` jumps to), built by the debug
+build and encrypted with the keys vnt worked out:
+
+- "Hah... hah... hahh..." (徹, whose name the game hides)
+- "Gulping down air, I keep the muzzle trained with my right hand alone."
+- "The hole of death trembles ever so slightly."
+
+**Passed.** Installed through a UAC prompt. The game loads the encrypted `patch.xp3` without `version.dll`, and
+without a `.sig` for it (the plugin's signature checks don't cover patches). The three lines show in English inside
+the window, and the first still shows no name.
+
+## Round-trip targets
+
+- **Decryption:** every file of the four archives decrypts to its checksum.
+- **Scripts:** putting every line's Japanese back changes no script, byte for byte.
+- **Counts:** 33,453 messages in the 239 line-mode scripts; `ks_survey.py` counts 33,447, and the 6 more are in
+  `test.ks`, whose line continuations and click tags at line starts the probe reads differently.
+
+## How tests use it
+
+- **`SinclientTests`:** the key search from scratch, every file's checksum, `inspect` with and without keys, the
+  line counts and speakers, the byte-for-byte round trip, and word wrap.
+- **`KiriKiriGameTests`:** the whole pipeline with `--decrypt`, and the patch read back with the project's keys.
+- **`CxdecTests`:** cxdec and the search on made-up games, with known answers from the first probe.
+
+## Not checked yet
+
+- **In the game:** the exact wrap width (a ruler with `vnt repack --wrap-test`), line-mode pages of several English
+  rows, novel mode, and translated names in the name box. The encrypted patch and the opening lines are checked.
+- **Window mode pages:** each row is translated on its own; a page whose English rows wrap may need more rows than
+  the window has, and `validate` checks rows per line, not per page.
+- **Novel mode's window size.**
+- **The `.csv`, `.func` and `.txt` files** in `data.xp3`.

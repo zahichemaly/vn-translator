@@ -192,4 +192,92 @@ public sealed class KsScriptFormatTests
 
         Assert.AreEqual("]", units.Single().Source);
     }
+
+    /// <summary>
+    /// A scenario in line mode, in the style of SINCLIENT (dev-docs/games/sinclient.md): name lines, tab-indented text
+    /// lines, [nor], spacer rows, KAGEX ruby and a line continuation.
+    /// </summary>
+    private static readonly string LineMode = """
+        *start|プロローグ
+        [initscene]
+        @メッセージ窓初期化
+        【徹/ 】
+        	「はあ、はあっ……」
+
+        @SE L06
+        	酸素を貪りながら、銃口を保持している。
+        ;	a commented-out line
+        	死の穴は微細に震えている。[nor]
+        	心臓が不規則な拍動を打っている。
+        　[nor]
+        	ただでさえ[瞠'みは]られていた少女の瞳が。
+
+        [ミーナ voice=1020001]
+        【ミーナ/？】
+        	「……あ、あ……」
+        @SE F03
+        	「とおる、さん」
+        【徹】
+        	「お前も\
+        	……」
+        """.ReplaceLineEndings("\n");
+
+    [TestMethod]
+    public void LineMode_EachTextLineIsAMessage_WithThePagesSpeaker()
+    {
+        IReadOnlyList<TextUnit> units = _format.Extract(Path, ShiftJis(LineMode), Profile);
+
+        CollectionAssert.AreEqual(
+            new[] { "「はあ、はあっ……」", "酸素を貪りながら、銃口を保持している。", "死の穴は微細に震えている。\n心臓が不規則な拍動を打っている。",
+                "ただでさえ[みは]瞠られていた少女の瞳が。", "「……あ、あ……」", "「とおる、さん」", "「お前も……」" },
+            units.Select(u => u.Source).ToArray(),
+            "[nor] joins the next line on a new row; a spacer row stays out; ruby stays in its line; \\ continues the line.");
+        CollectionAssert.AreEqual(
+            new[] { null, null, null, null, "？", "？", "徹" }, units.Select(u => u.Speaker).ToArray(),
+            "A name line names its page, up to the next blank line; the shown name wins over the character's.");
+        Assert.AreEqual("spoken by 徹, whose name the game doesn't show", units[0].Context.Note, "A blank shown name hides the speaker.");
+        Assert.IsTrue(KagParser.UsesLineMode(LineMode));
+        Assert.IsFalse(KagParser.UsesLineMode(Scenario), "Scripts without name lines or [nor] are read as before.");
+    }
+
+    [TestMethod]
+    public void LineMode_Inject_WritesShownNamesAndKeepsTheLayout()
+    {
+        byte[] original = ShiftJis(LineMode);
+        var translations = new Dictionary<string, string>
+        {
+            [Path + "#start.0"] = "\"Hah... hah...\"",
+            [Path + "#start.2"] = "The barrel trembles.\nMy heart beats wildly.",
+            [Path + "#start.3"] = "【Even】 the girl's eyes widened.",
+            [Path + "#start.4"] = "\"Ah...\"",
+            [Path + "#start.6"] = "\"You too...\"",
+        };
+        var names = new Dictionary<string, string> { ["徹"] = "Toru", ["？"] = "???" };
+
+        byte[] patched = _format.Inject(Path, original, new PatchContent(translations, names), Profile);
+
+        string expected = LineMode
+            .Replace("「はあ、はあっ……」", "\"Hah... hah...\"", StringComparison.Ordinal)
+            .Replace("死の穴は微細に震えている。[nor]\n\t心臓が不規則な拍動を打っている。", "The barrel trembles.[r]My heart beats wildly.", StringComparison.Ordinal)
+            .Replace("ただでさえ[瞠'みは]られていた少女の瞳が。", "[nul]【Even】 the girl's eyes widened.", StringComparison.Ordinal)
+            .Replace("【ミーナ/？】", "【ミーナ/???】", StringComparison.Ordinal)
+            .Replace("「……あ、あ……」", "\"Ah...\"", StringComparison.Ordinal)
+            .Replace("【徹】", "【徹/Toru】", StringComparison.Ordinal)
+            .Replace("「お前も\\\n\t……」", "\"You too...\"", StringComparison.Ordinal);
+        Assert.AreEqual(expected, Decode(patched), "The hidden name stays blank; a name with no shown name gets one; the voice name stays.");
+
+        IReadOnlyList<TextUnit> after = _format.Extract(Path, patched, Profile);
+        Assert.AreEqual(7, after.Count, "The layout is the same: no line was joined or split.");
+        Assert.AreEqual("Toru", after[6].Speaker);
+        Assert.AreEqual("【Even】 the girl's eyes widened.", after[3].Source.Replace("{[nul]}", "", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    public void LineMode_Inject_LeavesUntouchedScriptsByteForByte()
+    {
+        byte[] original = ShiftJis(LineMode);
+        IReadOnlyList<TextUnit> units = _format.Extract(Path, original, Profile);
+
+        Assert.AreSame(original, _format.Inject(Path, original, new PatchContent(units.ToDictionary(u => u.Id, u => u.Source), PatchContent.NoNames), Profile));
+    }
 }

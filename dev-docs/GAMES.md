@@ -10,15 +10,20 @@ outside it.
 | Game | Title | Engine | Notes |
 |---|---|---|---|
 | Beyond Clouds | ひこうき雲の向こう側 (FLAT, 2012) | KiriKiri 2, `.scn` scenarios | [beyond-clouds.md](games/beyond-clouds.md) |
-| Nikuniku | 死に逝く君、館に芽吹く憎悪 (Bug System, 2016) | KiriKiri 2, `.scn`, encrypted archives | [nikuniku.md](games/nikuniku.md) |
+| Nikuniku | 死に逝く君、館に芽吹く憎悪 (Bug System, 2016) | KiriKiri 2, `.scn`, cxdec archives (block hidden in the plugin) | [nikuniku.md](games/nikuniku.md) |
 | Meiki | 冥契のルペルカリア (2021) | KiriKiri 2, `.ks` scenarios | [meiki.md](games/meiki.md) |
 | Tsukikage | 月影のシミュラクル 解放の羽 | KiriKiri Z, `.scn` scenarios | [tsukikage.md](games/tsukikage.md) |
+| SINCLIENT | SINCLIENT シンクライアント (Boost5, 2012) | KiriKiri 2, `.ks` in KAGEX line mode, cxdec archives | [sinclient.md](games/sinclient.md) |
 | BLOODY RONDO | BLOODY†RONDO (3rdEye, 2011), 1.01b | Shiina Rio 2.48 | [bloody-rondo.md](games/bloody-rondo.md) |
 | Libra | Libra of the Vampire Princess (Steam, English, X-rated patch) | Shiina Rio 2.50 | [libra.md](games/libra.md) |
 | NUKITASHI | 抜きゲーみたいな島に住んでる貧乳はどうすりゃいいですか？ (Qruppo) | Shiina Rio 2.50 | [nukitashi.md](games/nukitashi.md) |
 
-- **Extracted files:** Nikuniku's archives are encrypted, so its tests and `vnt unpack --from-folder` read the
-  originals another tool extracted into its `data` folder (`fromFolder` in `tests/games.json`).
+- **Encrypted games:** SINCLIENT's and Nikuniku's archives are encrypted with cxdec. `vnt unpack` works out
+  SINCLIENT's keys from the game's own files, and takes Nikuniku's from GARbro's database, since its plugin hides
+  them; the pipeline tests unpack both that way.
+- **Extracted files:** no game folder holds any now. The tests of the `--from-folder` route decrypt the files they
+  need into a temporary folder, as another tool would extract them. A game whose archives vnt can't read would get a
+  `fromFolder` in `tests/games.json`; none needs one now.
 - **Registered installs:** a Shiina Rio game reads its archives from the folder its registry key names
   (`InstPath`), wherever it's started from. BLOODY RONDO's and NUKITASHI's paths are those installs, so in-game
   checks go there.

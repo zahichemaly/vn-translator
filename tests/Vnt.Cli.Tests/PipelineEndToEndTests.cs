@@ -271,6 +271,95 @@ public sealed class PipelineEndToEndTests
         AssertMentions(unpack.Err, "warning: No extracted file matches the archives.");
     }
 
+    private const string Encrypted = "The game's archives are encrypted with fake keys.";
+
+    [TestMethod]
+    public async Task Unpack_EncryptedArchives_AsksBeforeWorkingOutTheKeys()
+    {
+        var engine = new FakeEngine { ArchiveKeysQuestion = Encrypted };
+        using var cli = new TestCli(engine);
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp));
+        cli.Input.IsInteractive = true;
+        cli.Input.Type("");
+
+        CliResult unpack = await cli.RunOkAsync("unpack");
+
+        AssertMentions(unpack.Out, Encrypted);
+        AssertMentions(unpack.Out, "Work out the keys now? [Y/n]: ");
+        AssertMentions(unpack.Out, "Found the fake keys.");
+        AssertMentions(unpack.Out, "Found 5 lines in 2 scripts.");
+        Assert.AreEqual(1, engine.KeySearches, "Enter means yes.");
+        Assert.IsFalse((await cli.RunOkAsync("unpack")).Out.Contains("Work out", StringComparison.Ordinal), "Asked once: the project keeps the keys.");
+    }
+
+    [TestMethod]
+    public async Task Unpack_EncryptedArchives_No_StopsAndPointsToFromFolder()
+    {
+        var engine = new FakeEngine { ArchiveKeysQuestion = Encrypted };
+        using var cli = new TestCli(engine);
+        string project = cli.ProjectDirectory("Some Game");
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp));
+        cli.Input.IsInteractive = true;
+        cli.Input.Type("n");
+
+        CliResult unpack = await cli.RunOkAsync("unpack");
+
+        AssertMentions(unpack.Out, "Nothing was unpacked");
+        AssertMentions(unpack.Out, "--from-folder");
+        Assert.AreEqual(0, engine.KeySearches);
+        Assert.IsFalse(Directory.Exists(Path.Combine(project, "raw")), "Nothing was extracted.");
+    }
+
+    [TestMethod]
+    public async Task Unpack_EncryptedArchives_WithoutATerminal_NeedsDecrypt()
+    {
+        var engine = new FakeEngine { ArchiveKeysQuestion = Encrypted };
+        using var cli = new TestCli(engine);
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp));
+
+        CliResult refused = await cli.RunAsync("unpack");
+        Assert.AreEqual(ExitCodes.Error, refused.Code);
+        AssertMentions(refused.Err, "vnt unpack --decrypt");
+        Assert.AreEqual(0, engine.KeySearches);
+
+        CliResult unpack = await cli.RunOkAsync("unpack", "--decrypt");
+        Assert.IsFalse(unpack.Out.Contains("Work out", StringComparison.Ordinal), "--decrypt answers in advance.");
+        AssertMentions(unpack.Out, "Found the fake keys.");
+        Assert.AreEqual(1, engine.KeySearches);
+    }
+
+    [TestMethod]
+    public async Task UnpackFromFolder_DoesNotAskForKeys()
+    {
+        var engine = new FakeEngine { ArchiveKeysQuestion = Encrypted };
+        using var cli = new TestCli(engine);
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp));
+        cli.Temp.WriteFile("extracted/scenario/ch09.fakescript", "ハル: さようなら\n");
+
+        CliResult unpack = await cli.RunOkAsync("unpack", "--from-folder", cli.Temp.Combine("extracted"));
+
+        Assert.IsFalse(unpack.Out.Contains(Encrypted, StringComparison.Ordinal), "The archives aren't read.");
+        Assert.AreEqual(0, engine.KeySearches);
+    }
+
+    /// <summary>An engine that knows the game's keys (KiriKiri's cxdec games) encrypts the patch after a normal unpack too.</summary>
+    [TestMethod]
+    public async Task Unpack_EngineThatKnowsTheGamesKeys_RepackEncryptsThePatch()
+    {
+        var engine = new FakeEngine { PatchEncryption = new(true, "The archives are encrypted with keys vnt knows.") };
+        using var cli = new TestCli(engine);
+        string project = cli.ProjectDirectory("Some Game");
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp));
+
+        AssertMentions((await cli.RunOkAsync("unpack")).Out, "encrypted with keys vnt knows");
+        Assert.IsNull(engine.LastEncryptionFolder, "Read from the archives, not a folder.");
+        await cli.RunOkAsync("export");
+        FakeGame.Translate(TranslationFile(project, "scenario/ch01.fakescript"), new() { ["scenario/ch01.fakescript#0001"] = "Hello" });
+        await cli.RunOkAsync("import");
+
+        AssertMentions((await cli.RunOkAsync("repack")).Out, "(encrypted with the fake key)");
+    }
+
     [TestMethod]
     public async Task Inspect_PrintsTheEnginesReport()
     {

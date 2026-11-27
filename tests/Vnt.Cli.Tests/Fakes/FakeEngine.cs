@@ -131,9 +131,31 @@ internal sealed class FakeEngine : IEngine
     /// <summary>What LearnPatchEncryptionAsync returns; when ready, it also writes the fake key file.</summary>
     public PatchEncryptionResult? PatchEncryption { get; set; }
 
-    public async Task<PatchEncryptionResult?> LearnPatchEncryptionAsync(
-        string gameDirectory, string? ownPatchFileName, string extractedFolder, string projectDirectory, CancellationToken cancellationToken)
+    /// <summary>The extracted folder the last LearnPatchEncryptionAsync was given (null after a normal unpack).</summary>
+    public string? LastEncryptionFolder { get; private set; }
+
+    /// <summary>What CheckArchiveKeysAsync says about encrypted archives; null for none. Finding the keys clears it.</summary>
+    public string? ArchiveKeysQuestion { get; set; }
+
+    /// <summary>How many times FindArchiveKeysAsync ran.</summary>
+    public int KeySearches { get; private set; }
+
+    public Task<string?> CheckArchiveKeysAsync(
+        string gameDirectory, string? ownPatchFileName, string projectDirectory, CancellationToken cancellationToken) =>
+        Task.FromResult(ArchiveKeysQuestion);
+
+    public Task<string> FindArchiveKeysAsync(
+        string gameDirectory, string? ownPatchFileName, string projectDirectory, CancellationToken cancellationToken)
     {
+        KeySearches++;
+        ArchiveKeysQuestion = null;
+        return Task.FromResult("Found the fake keys.");
+    }
+
+    public async Task<PatchEncryptionResult?> LearnPatchEncryptionAsync(
+        string gameDirectory, string? ownPatchFileName, string? extractedFolder, string projectDirectory, CancellationToken cancellationToken)
+    {
+        LastEncryptionFolder = extractedFolder;
         if (PatchEncryption is { Ready: true })
         {
             await File.WriteAllTextAsync(Path.Combine(projectDirectory, FakeArchiveFormat.KeyFile), "key", cancellationToken);

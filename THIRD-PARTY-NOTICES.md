@@ -1,13 +1,19 @@
 # Third-party notices
 
-vnt is written from scratch and uses no third-party code. It does include data from the project below.
+vnt is written from scratch, apart from one piece of code ported from the project below, and it includes data from
+the same project.
 
 ## GARbro
 
-vnt's list of known Shiina Rio games (`src/Vnt.ShiinaRio/Warc/KnownSchemes.json`, built into `vnt.exe`) is
-imported from GARbro's game database, `Formats.dat`. It holds, for each game, the extra encryption steps of
-engine 2.49 and later and the decode tables. vnt's code for those steps is its own, written from GARbro's
-description.
+- **Code:** vnt's cxdec decryption for KiriKiri archives (`src/Vnt.KiriKiri/Xp3/Cxdec.cs`) is ported from GARbro's
+  `ArcFormats/KiriKiri/KiriKiriCx.cs`: the code generator, the programs it generates and how their results XOR a
+  file. How vnt works out a game's settings (`CxdecKeySearch.cs`) is its own.
+- **Data:** two lists built into `vnt.exe` are imported from GARbro's game database, `Formats.dat`:
+  - **Shiina Rio games** (`src/Vnt.ShiinaRio/Warc/KnownSchemes.json`): for each game, the extra encryption steps of
+    engine 2.49 and later and the decode tables. vnt's code for those steps is its own, written from GARbro's
+    description.
+  - **KiriKiri cxdec games whose plugin hides its control block** (`src/Vnt.KiriKiri/Xp3/KnownCxdecBlocks.json`):
+    for 63 games, the control block GARbro stores and the game's settings.
 
 - **Project:** <https://github.com/morkt/GARbro>
 - **License:** MIT

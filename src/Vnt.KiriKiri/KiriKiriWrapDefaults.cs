@@ -41,7 +41,7 @@ internal static partial class KiriKiriWrapDefaults
         var readers = new List<Xp3Reader>();
         try
         {
-            Dictionary<string, GameFile> files = CollectArchiveFiles(engine, gameDirectory, readers);
+            Dictionary<string, GameFile> files = CollectArchiveFiles(engine, gameDirectory, projectDirectory, readers);
             if (extractedFolder is not null && Directory.Exists(extractedFolder))
             {
                 foreach ((string key, GameFile file) in CollectFolderFiles(engine, extractedFolder))
@@ -105,8 +105,12 @@ internal static partial class KiriKiriWrapDefaults
         }
     }
 
-    /// <summary>The effective file set of the game's archives, keyed like the game finds files.</summary>
-    private static Dictionary<string, GameFile> CollectArchiveFiles(KiriKiriEngine engine, string gameDirectory, List<Xp3Reader> readers)
+    /// <summary>
+    /// The effective file set of the game's archives, keyed like the game finds files, decrypted with the cxdec keys
+    /// the project has, if any.
+    /// </summary>
+    private static Dictionary<string, GameFile> CollectArchiveFiles(
+        KiriKiriEngine engine, string gameDirectory, string projectDirectory, List<Xp3Reader> readers)
     {
         var files = new Dictionary<string, GameFile>(StringComparer.Ordinal);
         if (!Directory.Exists(gameDirectory))
@@ -115,12 +119,13 @@ internal static partial class KiriKiriWrapDefaults
         }
 
         var fixedKeys = new HashSet<string>(StringComparer.Ordinal);
+        CxdecCipher? cipher = CxdecCipher.ForGame(gameDirectory, projectDirectory);
         foreach (string archive in engine.FindArchives(gameDirectory, null))
         {
             Xp3Reader reader;
             try
             {
-                reader = Xp3Reader.Open(archive);
+                reader = Xp3Reader.Open(archive, cipher);
             }
             catch (VntException)
             {

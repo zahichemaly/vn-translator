@@ -29,8 +29,9 @@ in-game test patch described below is installed by `vnt install` and removed by 
 
 ### Files left by an earlier English patch project
 
-The folder also holds another project's working files, which aren't part of the game. `vnt` must not mistake
-them for the game's own files:
+The folder held another project's working files, which aren't part of the game. On 2026-11-27, once vnt could
+decrypt the archives itself, the four folders below were moved to the Recycle Bin; the readme and the image stay.
+What they were:
 
 - **`data/`:**
   - **Originals:** 433 files extracted from `data.xp3`. All of them match the archive index exactly (path, size
@@ -58,13 +59,36 @@ The readme gives that patch's line counts (17,394 lines, 23 choices), which matc
   - **Key:** comparing encrypted and plain bytes shows a XOR whose key bytes depend on each file's checksum,
     with two regions per file using different key bytes. That's the pattern of KiriKiri's per-game "cxdec"
     encryption, whose key tables live in the game's `.tpm` plugin.
-- **What this means for `vnt`:**
-  - **Reading:** the archives can't be read until the per-game decryption slot exists (see
-    [Unsupported encryption](../PLAN.md#unsupported-encryption-later)).
-  - **Getting the files:** the files have to come from another tool through `vnt unpack --from-folder`.
+- **What this meant for `vnt` at first** (2026-11-23):
+  - **Getting the files:** from another tool through `vnt unpack --from-folder`.
   - **Loading our patch:** the game also decrypts our patch, so an unencrypted one crashes it. `unpack
     --from-folder` learns the game's key stream from one extracted original, and `repack` encrypts the patch
     with it (see "In-game test").
+
+### vnt decrypts it (2026-11-27)
+
+- **The scheme:** GARbro's CxEncryption, unchanged, with mask 0x17B, offset 0x35A, PrologOrder 2, 1, 0,
+  OddBranchOrder 1, 2, 4, 5, 3, 0 and EvenBranchOrder 0, 7, 5, 2, 1, 6, 3, 4 (GARbro's database, "Shiniyuku Kimi,
+  Yakata ni Mebuku Zouo").
+- **The control block is hidden:** the plugin has the " Encryption control block" warning, but the 4 KB after it is
+  1,581 bytes of English and Shift-JIS text (a copyright notice and prose) and then data, not the block the game
+  uses. GARbro's database stores the real one, which starts with 312 zero bytes and is nowhere in the plugin file:
+  not as stored, inverted, in 16-byte pieces, or XORed with a repeating key. The plugin's `.decc` section is
+  encrypted (entropy 7.13, against 5.88 in SINCLIENT's), so the plugin decrypts part of itself and builds the block
+  while the game runs.
+- **The key search with the plugin's block** finds no order (14 small files to learn from), and gives up in 3 s
+  rather than return wrong keys. **With GARbro's block** it finds GARbro's settings exactly, in 7 s: a check of the
+  search that doesn't come from vnt.
+- **So vnt takes the keys from GARbro's database** (`Xp3/KnownCxdecBlocks.json`, the 63 games GARbro stores a block
+  for): `vnt unpack` finds them in 0.6 s, checks them on 291 files, and all 10,452 files of the five archives decrypt
+  to their checksums. The plugin's own block is kept with the keys, to tie them to the game.
+- **Unpacking from the archives:** 17,874 lines in 110 scripts, one fewer than from the extracted folder: the line
+  in `startup.tjs` ("起動に失敗しました: {$e.message}"), which the game reads before any patch, so a translation
+  could never be seen. 366 interface images (292 in `uipsd/`, 47 in `image/`, 12 in `sysscn/`, 7 in `main/`, 5 in
+  `system/`, 3 in `scenario/`); the extracted folder had none in an editable format. Word wrap is detected the same:
+  700 px, `SourceHanSansJP-Bold.otf` at 26 px, 4 lines.
+- **The patch** is encrypted with the same keys, each file with its own Adler-32, like SINCLIENT's. Checked in the
+  game (see "In-game test", test 4).
 
 ## Scripts
 
@@ -270,6 +294,18 @@ depends only on the hash and the position, given one extracted original larger t
 **Result: both lines stayed inside the window.** The shrunk line fit in 3 rows, so the game draws `%90;` text
 smaller and `%;` restores the size. The test patch was then removed with `vnt uninstall`.
 
+### Test 4: the patch encrypted with the cxdec keys (2026-11-27)
+
+Unpacked from the archives with `--decrypt` (keys from GARbro's database, no extracted folder), the first three
+lines of a new game (`scn/s101.txt.scn`) translated, and the patch built and installed by the debug build:
+
+- "There was no explanation of any kind. It simply happened."
+- "\"They\" appeared out of nowhere and began to trample the world underfoot."
+- "Theft."
+
+**Passed.** The game reads the patch, each file encrypted with the keys for its own Adler-32 (no donor), and shows
+the three lines in English, inside the window and broken between words. `vnt uninstall` removed it afterwards.
+
 ## Round-trip targets
 
 - **Extracted files are originals:** all 72 `.scn` files in `data.xp3` have a copy in `data/` matching the
@@ -294,11 +330,29 @@ smaller and `%;` restores the size. The test patch was then removed with `vnt un
 ## How tests use it
 
 Tests read its folder from the game map ([GAMES.md](../GAMES.md), `tests/games.json`) and are skipped when it
-isn't on the PC: `NikunikuTests`, and in `KiriKiriGameTests` the whole pipeline, as for every KiriKiri game, and the
-patch decrypted the way the game does. The map's `fromFolder` names the `data` folder.
+isn't on the PC:
 
-They read the extracted files in the game's `data/` folder, but only those that match `data.xp3`'s index. If
-that folder is removed, the tests need it again: extract `data.xp3` with another tool into `data/`.
+- **`KiriKiriGameTests`:** the whole pipeline from the archives, with `--decrypt` and the keys from GARbro's
+  database, as for every KiriKiri game; and `Nikuniku_FromExtractedFiles_PatchDecryptsTheWayTheGameDoes`, the
+  `--from-folder` route with the donor's key.
+- **`NikunikuTests`:** the keys from GARbro's database and every file's checksum, the search giving up with the
+  plugin's block, and the scenarios read from `data.xp3` decrypted. The patch-key test (the `--from-folder` route)
+  decrypts the files it needs into a temporary folder, as another tool would extract them; nothing in the game
+  folder is needed besides the game's own files.
+
+## Validation with the published vnt.exe (2026-11-27)
+
+Without any extracted folder, with `artifacts/publish/Vnt.Cli/release_win-x64/vnt.exe` (Release, trimmed):
+
+| Step | Result |
+|---|---|
+| `vnt init` | Project created. Word wrap not detected (encrypted). |
+| `vnt inspect` | `Encryption  cxdec in plugin\bug02_yakata.tpm`; 73 of 73 sampled files fail their checksums |
+| `vnt unpack` (no terminal) | Stops: "Run 'vnt unpack --decrypt' to work out the keys, …" |
+| `vnt unpack --decrypt` | Keys from GARbro's database, checked on 291 files; 652 files, **17,874 lines in 110 scripts**, 366 interface images; word wrap 700 px, `SourceHanSansJP-Bold.otf` at 26 px, 4 lines, down to 80%. 3.2 s. |
+| `vnt export` | 110 translation files, 24 speaker names |
+| `import` → `validate` → `repack`, with a long line, a choice, an interface line (`main/Config.tjs`), a name (美亜) and an image | 0 errors. 66 scripts patched (the name is in 65 scenarios) and 1 image added; `patch.xp3` encrypted with the keys from GARbro's database. |
+| The patch, read back decrypted with the project's keys | All 67 files pass their Adler-32. The long line wraps at a space, the choice and interface line are in, every 美亜 speaker is "Hero", and the image is the edited one byte for byte. |
 
 ## Not checked yet
 
@@ -307,5 +361,4 @@ that folder is removed, the tests need it again: extract `data.xp3` with another
 - How the name plate and choice buttons handle long English text.
 - Where the text-to-speech and scene-search features appear in the game.
 - UI text in `.ks` / `.tjs` / `.csv` files (phase 3).
-- The decryption itself: the cxdec parameters in `bug02_yakata.tpm` (later work). Extraction still needs
-  another tool; only encrypting our patch is solved.
+- **How the plugin builds its control block,** which would let vnt do without GARbro's copy.

@@ -15,7 +15,7 @@ public sealed record UnpackOptions(string? FromFolder = null, bool AllFiles = fa
 /// <param name="ScriptCount">Scripts whose text was read.</param>
 /// <param name="UnitCount">Translatable lines found.</param>
 /// <param name="KeptTranslations">Previously imported translations carried over to the new text.</param>
-/// <param name="PatchEncryption">For files from a folder: whether the patch will be encrypted to match the game.</param>
+/// <param name="PatchEncryption">For encrypted games: whether the patch will be encrypted to match the game.</param>
 /// <param name="ImageCount">Interface images found for editing (see <see cref="IEngine.IsUiImage"/>).</param>
 /// <param name="KeptImages">Previously imported edited images carried over, because the game's original didn't change.</param>
 /// <param name="KeyLines">Lines left out because the game also uses their text as a lookup key.</param>
@@ -78,11 +78,10 @@ public sealed class Unpacker
             FileSystem.ReplaceDirectory(rawStaging, project.RawDirectory);
             FileSystem.ReplaceDirectory(storeStaging, project.StoreDirectory);
 
-            // Games that decrypt every archive also decrypt our patch; extracted originals show how to encrypt it.
-            PatchEncryptionResult? encryption = options.FromFolder is { } extractedFolder
-                ? await engine.LearnPatchEncryptionAsync(
-                    project.Config.GameDirectory, project.Config.PatchFileName, extractedFolder, project.Root, cancellationToken)
-                : null;
+            // Games that decrypt every archive also decrypt our patch. The engine may know the game's keys, or extracted
+            // originals show how to encrypt it.
+            PatchEncryptionResult? encryption = await engine.LearnPatchEncryptionAsync(
+                project.Config.GameDirectory, project.Config.PatchFileName, options.FromFolder, project.Root, cancellationToken);
             return new UnpackResult(
                 extracted.SourceCount, extracted.Files.Count, read.Scripts, read.Units, read.Kept, warnings, encryption,
                 images, keptImages, read.KeyLines);
@@ -192,7 +191,7 @@ public sealed class Unpacker
             var first = new Dictionary<string, (string Archive, string Path)>(StringComparer.Ordinal);
             foreach (string archivePath in archives)
             {
-                IArchiveReader reader = format.Open(archivePath);
+                IArchiveReader reader = format.Open(archivePath, project.Root);
                 readers.Add(reader);
                 foreach (ArchiveEntry entry in reader.Entries)
                 {

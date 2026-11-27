@@ -23,7 +23,7 @@ internal static class PipelineCommands
                 $"The game folder wasn't found: {gameDirectory}. If the game moved, run 'vnt config game <path>'.");
         }
 
-        InspectionReport report = await engine.InspectAsync(gameDirectory, project.Config.PatchFileName, ct);
+        InspectionReport report = await engine.InspectAsync(gameDirectory, project.Config.PatchFileName, project.Root, ct);
         context.Out.WriteLine($"Game:   {gameDirectory}");
         context.Out.WriteLine($"Engine: {report.Engine ?? $"{engine.DisplayName} (recognized from the game's files; its version isn't shown in them)"}");
         foreach (InspectionSection section in report.Sections.Where(s => s.Rows.Count > 0))
@@ -55,6 +55,37 @@ internal static class PipelineCommands
     {
         Project project = await OpenProjectAsync(services, invocation, context, ct);
         string? fromFolder = invocation.Option("from-folder") is { } folder ? Path.GetFullPath(folder) : null;
+        IEngine engine = services.Engines.Get(project.Config.Engine);
+
+        // Archives encrypted with keys vnt can work out from the game's own files: ask before the search, which takes a while.
+        bool keysFound = false;
+        if (fromFolder is null
+            && await engine.CheckArchiveKeysAsync(project.Config.GameDirectory, project.Config.PatchFileName, project.Root, ct) is { } encrypted)
+        {
+            context.Out.WriteLine(encrypted);
+            if (!invocation.HasOption("decrypt"))
+            {
+                if (!services.Input.IsInteractive)
+                {
+                    throw new VntException(
+                        "Run 'vnt unpack --decrypt' to work out the keys, or extract the game's files with another tool and use " +
+                        "'vnt unpack --from-folder'.");
+                }
+
+                context.Out.Write("Work out the keys now? [Y/n]: ");
+                if (services.Input.ReadLine()?.Trim().ToLowerInvariant() is not ("" or "y" or "yes"))
+                {
+                    context.Out.WriteLine(
+                        "Nothing was unpacked. To unpack without vnt decrypting the archives, extract the game's files with another " +
+                        "tool and use 'vnt unpack --from-folder'.");
+                    return ExitCodes.Success;
+                }
+            }
+
+            context.Out.WriteLine("Working out the keys...");
+            context.Out.WriteLine(await engine.FindArchiveKeysAsync(project.Config.GameDirectory, project.Config.PatchFileName, project.Root, ct));
+            keysFound = true;
+        }
 
         UnpackResult result = await new Unpacker(services.Engines)
             .RunAsync(project, new UnpackOptions(fromFolder, invocation.HasOption("all")), ct);
@@ -97,10 +128,11 @@ internal static class PipelineCommands
             }
         }
 
-        // Games whose archives can't be read get no wrap settings at init; the extracted files may have them.
-        if (fromFolder is not null && project.Config.Wrap is null)
+        // Games whose archives can't be read get no wrap settings at init; the extracted files, or the archives read
+        // with the keys just found, may have them.
+        if ((fromFolder is not null || keysFound) && project.Config.Wrap is null)
         {
-            await ProjectCommands.SetUpWrapAsync(services.Engines.Get(project.Config.Engine), project, context, ct, fromFolder);
+            await ProjectCommands.SetUpWrapAsync(engine, project, context, ct, fromFolder);
         }
 
         context.Out.WriteLine("Next: vnt export");

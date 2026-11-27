@@ -30,6 +30,9 @@ Common messages and what to do about them. Errors start with `error:` and stop t
 | `… uses an extra encryption step of … that vnt doesn't support yet.` | The game uses its own code for these steps. Extract the scripts with GARbro and use `vnt unpack --from-folder` |
 | `warning: … of the extracted scripts don't match the game's archive index` | The files come from another version of the game, or are damaged. Extract them again from the game you're translating |
 | `The … scripts hold no text vnt recognizes.` | The scripts are a kind vnt doesn't handle yet. `vnt inspect` shows which |
+| `Run 'vnt unpack --decrypt' to work out the keys, …` | The archives are encrypted with cxdec and `unpack` can't ask without a terminal. Add `--decrypt` ([Encrypted games](encrypted-games.md#games-encrypted-with-cxdec)) |
+| `vnt couldn't work out the keys of …: the game may use a changed version of cxdec.` | Extract the game's files with another tool and use `vnt unpack --from-folder` ([Encrypted games](encrypted-games.md#other-encrypted-games)) |
+| `… failed its checksum after decryption with the cxdec keys of ….` | The game changed since the keys were worked out, or the archive is damaged. Delete `keys\xp3-cxdec.key` in the project and run `vnt unpack` again |
 | `… can't be decompressed. The archive may be encrypted.` | See [Encrypted games](encrypted-games.md) |
 | `… failed its checksum. The archive may be encrypted or damaged.` | See [Encrypted games](encrypted-games.md). If the game isn't encrypted, check its files (reinstall or verify them) |
 | `Skipped … files with the same name as a file already used …` | The `--from-folder` folder has extra copies made by other tools. Point it at a folder with only the game's own files |

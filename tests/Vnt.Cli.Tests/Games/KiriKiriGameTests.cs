@@ -30,22 +30,30 @@ public sealed class KiriKiriGameTests
     /// the rest are calls split over several lines and @"…" strings, which the probe can't see). 232 images in uipsd/,
     /// 74 in image/, 12 in main/ and main/ui/, 12 in sysscn/, 5 in system/, and 2 new pictures at the root of the
     /// official patch.xp3, which has no folders.</item>
-    /// <item><b>nikuniku:</b> 17,417 scenario lines in 69 .scn files, 167 lines in 6 .ks scripts (help, config and
-    /// test scenes), and 291 interface lines in 36 .tjs scripts (261 confirmed by an independent regex probe). The
-    /// extracted folder has no interface pictures in an editable format.</item>
+    /// <item><b>nikuniku:</b> decrypted with the keys in GARbro's database. 17,417 scenario lines in 69 .scn files, 167
+    /// lines in 6 .ks scripts (help, config and test scenes), and 290 interface lines in 35 .tjs scripts (261 confirmed
+    /// by an independent regex probe): the 291st, in startup.tjs, is left out because the game reads that file before
+    /// any patch (from its extracted folder, which doesn't show that, it's counted). 366 interface images: 292 in
+    /// uipsd/, 47 in image/, 12 in sysscn/, 7 in main/, 5 in system/ and 3 in scenario/.</item>
     /// <item><b>meiki:</b> 24,538 story lines in 97 .ks scripts, and 93 interface lines in 6 .tjs scripts (74 confirmed
     /// by an independent regex probe). 214 images in image/ and 5 in system/.</item>
     /// <item><b>tsukikage:</b> 13,806 scenario lines in 87 .scn files (13,780 dialogue lines and 26 choices, as the
     /// scn_survey.py probe counts them), 137 lines of help and config pages in 3 .ks scripts, and 11 interface lines in
     /// the 4 of its plain .tjs scripts that have any; 179 others are compiled.</item>
+    /// <item><b>sinclient:</b> decrypted with the keys vnt works out. 33,453 story lines in 239 line-mode .ks scripts
+    /// (the ks_survey.py probe counts 33,447: the 6 more are in test.ks, a developer test scene no script loads, with
+    /// line continuations and click tags at line starts), 132 lines of the help and settings pages of its in-game
+    /// browser (sysscn/brows_help.ks, brows_conf.ks), and 270 interface lines in 26 .tjs scripts. 406 interface images:
+    /// 298 in uipsd/, 62 in main/, 29 in image/, 12 in sysscn/ and 5 in system/.</item>
     /// </list>
     /// </summary>
     private static readonly Dictionary<string, string[]> Unpacked = new()
     {
         ["beyond-clouds"] = ["Found 50,850 lines in 154 scripts.", "Found 337 interface images to edit"],
-        ["nikuniku"] = ["Found 17,875 lines in 111 scripts."],
+        ["nikuniku"] = ["Found 17,874 lines in 110 scripts.", "Found 366 interface images to edit"],
         ["meiki"] = ["Found 24,631 lines in 103 scripts.", "Found 219 interface images to edit"],
         ["tsukikage"] = ["Found 13,954 lines in 94 scripts.", "Found 122 interface images to edit"],
+        ["sinclient"] = ["Found 33,855 lines in 267 scripts.", "Found 406 interface images to edit"],
     };
 
     /// <summary>
@@ -75,7 +83,10 @@ public sealed class KiriKiriGameTests
 
             CollectionAssert.AreEqual(Lines(units), Lines(format.Extract(path, same, profile)), path);
             Assert.AreEqual(units.Count, units.Select(u => u.Id).Distinct().Count(), $"{path}: IDs are unique.");
-            scripts += units.Count > 0 ? 1 : 0;
+
+            // A script the game reads before any patch is left out with a warning (SINCLIENT's startup.tjs).
+            bool leftOut = pipeline.Unpack.Err.Contains($" in {path}: the game reads it before any patch", StringComparison.Ordinal);
+            scripts += units.Count > 0 && !leftOut ? 1 : 0;
         }
 
         StringAssert.Contains(pipeline.Unpack.Out, $" lines in {scripts:N0} scripts.", "Every script with text was checked.");
@@ -102,7 +113,11 @@ public sealed class KiriKiriGameTests
         string[] built = Directory.GetFiles(Path.Combine(pipeline.Project, "build"), "*.xp3");
         Assert.AreEqual(1, built.Length);
         Assert.AreEqual(new KiriKiriEngine().ChoosePatchFileName(pipeline.Game.Folder), Path.GetFileName(built[0]));
-        using Xp3Reader patch = Xp3Reader.Open(built[0]);
+        // A game whose cxdec keys vnt worked out gets a patch encrypted with them, which the game decrypts like its own
+        // archives; the reader does the same with the project's keys.
+        CxdecCipher? cxdec = CxdecCipher.Load(pipeline.Project);
+        Assert.AreEqual(pipeline.Unpack.Out.Contains("Found the keys", StringComparison.Ordinal), cxdec is not null);
+        using Xp3Reader patch = Xp3Reader.Open(built[0], cxdec);
         Xp3PatchKey? key = Xp3PatchKey.Load(pipeline.Project);
         Assert.AreEqual(pipeline.Game.FromFolder is not null, key is not null, "An encrypted game's patch is encrypted to match.");
         async Task<byte[]> ReadAsync(string path)
@@ -189,9 +204,10 @@ public sealed class KiriKiriGameTests
     }
 
     /// <summary>
-    /// Nikuniku (dev-docs/games/nikuniku.md) has encrypted archives, so it's unpacked from the files another tool
-    /// extracted into its data folder. The patch, decrypted the way the game does, holds the wrapped line, its file's
-    /// own line-break escapes, and the speech and search copies.
+    /// The route for encrypted games vnt can't decrypt, on Nikuniku (dev-docs/games/nikuniku.md): it's unpacked from
+    /// extracted files, decrypted here as another tool would extract them, and the patch is encrypted with a key learned
+    /// from one of them. The patch, decrypted the way the game does, holds the wrapped line, its file's own line-break
+    /// escapes, and the speech and search copies.
     /// </summary>
     [TestMethod]
     public async Task Nikuniku_FromExtractedFiles_PatchDecryptsTheWayTheGameDoes()
@@ -201,11 +217,14 @@ public sealed class KiriKiriGameTests
         using var cli = new TestCli(new KiriKiriEngine());
         StringAssert.Contains((await cli.RunOkAsync("init", game, "--name", "Second Game")).Out, "Word wrap: not detected");
         string project = cli.ProjectDirectory("Second Game");
+        string extracted = cli.Temp.Combine("extracted");
+        await ExtractNikunikuAsync(game, extracted, ".scn", ".ks", ".tjs", ".otf", ".ttf");
 
-        CliResult unpack = await cli.RunOkAsync("unpack", "--from-folder", Path.Combine(game, "data"));
+        CliResult unpack = await cli.RunOkAsync("unpack", "--from-folder", extracted);
         // 17,417 scenario lines in 69 .scn files, 167 lines in 6 .ks scripts (help, config and test scenes), and 291
         // interface lines in 36 .tjs scripts (261 confirmed by an independent regex probe; the rest are calls split over
-        // several lines and @"…" strings).
+        // several lines and @"…" strings). A folder doesn't show that startup.tjs is read before any patch, so its line
+        // counts here.
         StringAssert.Contains(unpack.Out, "Found 17,875 lines in 111 scripts.");
         StringAssert.Contains(unpack.Out, "Word wrap: 700 px with fonts/SourceHanSansJP-Bold.otf at 26 px");
         StringAssert.Contains(unpack.Out, "'vnt repack' will encrypt the patch to match, using the key of sysscn/SourceHanSansJP-Heavy.otf");
@@ -233,7 +252,7 @@ public sealed class KiriKiriGameTests
                 data.Xp3Entries.Single(e => e.Path == "sysscn/SourceHanSansJP-Heavy.otf"), donorEncrypted, CancellationToken.None);
         }
 
-        byte[] donorPlain = File.ReadAllBytes(Path.Combine(game, "data", "sysscn", "SourceHanSansJP-Heavy.otf"));
+        byte[] donorPlain = File.ReadAllBytes(Path.Combine(extracted, "sysscn", "SourceHanSansJP-Heavy.otf"));
         using var stored = new MemoryStream();
         await patch.ExtractUncheckedAsync(entry, stored, CancellationToken.None);
         byte[] decrypted = stored.ToArray();
@@ -255,6 +274,24 @@ public sealed class KiriKiriGameTests
         Assert.AreEqual(english, ((PsbString)text[7]).Value, "Speech text.");
         Assert.AreEqual(english, ((PsbString)text[8]).Value, "Search text.");
         CollectionAssert.AreEquivalent(gameArchives, Directory.GetFiles(game, "*.xp3"), "Nothing is installed by this test.");
+    }
+
+    /// <summary>
+    /// Nikuniku's data.xp3 files with these extensions, decrypted with the keys in GARbro's database and laid out by
+    /// their archive paths, as another tool would extract them.
+    /// </summary>
+    private static async Task ExtractNikunikuAsync(string game, string folder, params string[] extensions)
+    {
+        CxdecKnownBlock known = CxdecKnownBlocks.All.Single(k => k.Games.Any(g => g.Title == "Shiniyuku Kimi, Yakata ni Mebuku Zouo"));
+        using Xp3Reader reader = Xp3Reader.Open(
+            Path.Combine(game, "data.xp3"), new CxdecCipher(known.Scheme, known.ControlBlock, CxdecPlugin.Find(game)));
+        foreach (Xp3Entry entry in reader.Xp3Entries.Where(e => extensions.Contains(Path.GetExtension(e.Path), StringComparer.OrdinalIgnoreCase)))
+        {
+            string file = Path.Combine(folder, entry.Path.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            await using FileStream output = File.Create(file);
+            await reader.ExtractAsync(entry, output, CancellationToken.None);
+        }
     }
 
     /// <summary>
