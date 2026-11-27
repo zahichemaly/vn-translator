@@ -34,11 +34,15 @@ dotnet test
 dotnet run --project src/Vnt.Cli -- --help
 ```
 
-Publish the single-file `vnt.exe` to `artifacts/publish/Vnt.Cli/release_win-x64/`:
+Publish `vnt.exe` to `artifacts/publish/Vnt.Cli/release_win-x64/`:
 
 ```powershell
 dotnet publish src/Vnt.Cli -c Release -r win-x64
 ```
+
+The result is one file of about 14 MB that runs on a PC without .NET installed. It carries its own trimmed and
+compressed copy of the .NET runtime (the settings are in `src/Vnt.Cli/Vnt.Cli.csproj`), so it can be shared on its
+own.
 
 The shipped program uses only the .NET standard library. MSTest is used for tests only. Data from GARbro's game
 database is built in; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The plan and its status are in

@@ -785,7 +785,11 @@ Phase 5 swaps with phase 3 if `inspect` shows the game only uses `.scn` files.
   `PublishTrimmed` and `EnableCompressionInSingleFile` set in the project file. They only apply when a
   runtime is given, so normal builds stay fast.
 - Output: `artifacts/publish/Vnt.Cli/release_win-x64/vnt.exe` and nothing else (debug symbols are embedded),
-  about 12 MB as of phase 1.
+  about 12 MB as of phase 1 and 13.5 MB as of version 0.6.0.
+- Checked for version 0.6.0 (2026-11-27): the published exe, copied alone into an empty folder and run with .NET
+  hidden (no `dotnet` on `PATH`, `DOTNET_ROOT` pointing nowhere), loaded no file from a .NET install. Trimming
+  broke nothing: it went from `init` to `repack` on four test games (`.scn`, `.ks`, cxdec with `--decrypt`, and
+  Shiina Rio), and each patch was built.
 - JSON code is generated at compile time (`JsonSerializerContext`), because reflection-based JSON is
   disabled in trimmed builds.
 - A native (AOT) build can come later for a smaller, faster exe. It needs the Visual Studio C++ build tools.
