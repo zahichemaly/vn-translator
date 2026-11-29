@@ -251,6 +251,13 @@ other engines can be added later without changing the core.
   script's name, as in `translation/` without `.json`, so a new game shows which script it opens with: the
   engine-agnostic answer to detecting the start script.
   - **Not done:** checking it in a game.
+- **Releases: built** (2026-11-30), in [Build and distribution](#build-and-distribution). Pushing a version tag
+  publishes `vnt.exe` and creates a GitHub release with a zip of it and its notices. The docs' Getting started now
+  begins with downloading it.
+  - **Checked locally:** each step's script, run in a clone with test tags: the version check, publishing, the zip
+    and its SHA-256, the notes for a first release, a stable release after a beta, and a pre-release, and the
+    arguments given to `gh`.
+  - **Not done:** the first real run, `v0.6.0`.
 
 ## Decisions
 
@@ -812,6 +819,17 @@ Phase 5 swaps with phase 3 if `inspect` shows the game only uses `.scn` files.
   Shiina Rio), and each patch was built.
 - JSON code is generated at compile time (`JsonSerializerContext`), because reflection-based JSON is
   disabled in trimmed builds.
+- Releases: pushing a tag such as `v0.6.0` runs `.github/workflows/release.yml` on a Windows runner.
+  - **Steps:** it checks the tag against `<Version>` in `Directory.Build.props` (and stops if they differ), publishes
+    `vnt.exe` with `ContinuousIntegrationBuild`, checks that `vnt --version` prints the version, and creates the
+    GitHub release with `gh`.
+  - **Contents:** `vnt-<version>-win-x64.zip`, holding `vnt.exe`, `LICENSE` and `THIRD-PARTY-NOTICES.md` (GARbro's
+    MIT license asks for its notice in every copy, so the exe doesn't ship alone), and the zip's SHA-256. About
+    8.6 MB for 0.6.0.
+  - **Notes:** a header on how to install, then the commit subjects since the previous release (GitHub's generated
+    notes list pull requests, and commits go straight to `main`). A stable release counts from the previous stable
+    one; a tag with a suffix (`v0.7.0-beta.1`) makes a pre-release and counts from any earlier tag.
+  - **No tests:** the workflow doesn't run them; run them before tagging.
 - A native (AOT) build can come later for a smaller, faster exe. It needs the Visual Studio C++ build tools.
 
 ## Development setup

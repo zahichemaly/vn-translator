@@ -8,6 +8,13 @@ nav_order: 5
 Common messages and what to do about them. Errors start with `error:` and stop the command; warnings start with
 `warning:` and let it finish.
 
+## Installing
+
+| What you see | What to do |
+|---|---|
+| Windows says it protected your PC when `vnt.exe` starts | `vnt.exe` isn't code-signed, so Windows warns about an unknown publisher. Choose **More info**, then **Run anyway**. To stop the warning for good, right-click the downloaded zip, choose **Properties**, tick **Unblock**, and unzip it again |
+| `vnt` isn't recognized as a command | Its folder isn't on your `PATH` yet: add it as in [Getting started](getting-started.md#install-vnt), then open a new PowerShell window. Or run it by its full path, such as `C:\Tools\vnt\vnt.exe` |
+
 ## Projects
 
 | Message | What to do |

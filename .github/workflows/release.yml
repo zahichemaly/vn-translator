@@ -1,0 +1,120 @@
+# Release: publishes vnt.exe as a GitHub release when a version tag is pushed.
+#
+#   git tag v0.6.0
+#   git push origin v0.6.0
+#
+# - The tag must match <Version> in Directory.Build.props: set the version there and commit it before tagging.
+# - A tag with a suffix, such as v0.7.0-beta.1, makes a pre-release.
+# - Tests aren't run here: run them locally before tagging.
+# - The release holds vnt-<version>-win-x64.zip and its SHA-256. The zip has vnt.exe, LICENSE and
+#   THIRD-PARTY-NOTICES.md, which ships with the exe because GARbro's license asks for its notice in every copy.
+# - The release notes list the commits since the previous release.
+
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+*'
+
+permissions:
+  contents: write
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  release:
+    name: Publish and release
+    # vnt.exe is a win-x64 build, published on Windows like the games it patches.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out the tagged commit
+        uses: actions/checkout@v7
+        with:
+          # The whole history and every tag, to find the previous release for the notes.
+          fetch-depth: 0
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Check the tag against the version
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ($env:GITHUB_REF_NAME -notmatch '^v(?<version>\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?)$') {
+            throw "The tag $env:GITHUB_REF_NAME isn't a version tag such as v0.6.0 or v0.7.0-beta.1."
+          }
+          $version = $Matches.version
+          $projectVersion = dotnet msbuild src/Vnt.Cli -getProperty:Version
+          if ($projectVersion -ne $version) {
+            throw "The tag is $env:GITHUB_REF_NAME but Directory.Build.props has <Version>$projectVersion</Version>. Set the version there, commit it and tag that commit."
+          }
+          Add-Content -Path $env:GITHUB_ENV -Value "VNT_VERSION=$version"
+
+      - name: Publish vnt.exe
+        # ContinuousIntegrationBuild: file paths in the embedded symbols start at the repository, not the runner's folder.
+        run: dotnet publish src/Vnt.Cli -c Release -r win-x64 -p:ContinuousIntegrationBuild=true
+
+      - name: Check that vnt.exe runs
+        run: |
+          $printed = & artifacts/publish/Vnt.Cli/release_win-x64/vnt.exe --version
+          if ($printed -ne $env:VNT_VERSION) {
+            throw "vnt.exe --version printed '$printed', not $env:VNT_VERSION."
+          }
+
+      - name: Package the zip
+        run: |
+          $name = "vnt-$env:VNT_VERSION-win-x64"
+          $staging = Join-Path $env:RUNNER_TEMP $name
+          New-Item -ItemType Directory -Path $staging, release | Out-Null
+          Copy-Item -Path artifacts/publish/Vnt.Cli/release_win-x64/vnt.exe, LICENSE, THIRD-PARTY-NOTICES.md -Destination $staging
+          Compress-Archive -Path "$staging/*" -DestinationPath "release/$name.zip"
+          $hash = (Get-FileHash "release/$name.zip" -Algorithm SHA256).Hash.ToLowerInvariant()
+          # One line in the format "sha256sum -c" reads.
+          [IO.File]::WriteAllText("$PWD/release/$name.zip.sha256", "$hash  $name.zip`n")
+          Get-ChildItem $staging, release | Format-Table Name, Length
+
+      - name: Write the release notes
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+          $tag = $env:GITHUB_REF_NAME
+          $prerelease = $env:VNT_VERSION.Contains('-')
+          # The previous release: the highest version tag before this commit, leaving out pre-releases unless this is one.
+          $previous = git tag --list 'v*' --merged "$tag^" --sort=-v:refname |
+            Where-Object { $prerelease -or -not $_.Contains('-') } |
+            Select-Object -First 1
+          $notes = @(
+            "Download **vnt-$env:VNT_VERSION-win-x64.zip**, unzip it into a folder of its own (such as ``C:\Tools\vnt``) and run ``vnt.exe`` from PowerShell in that folder. It needs no .NET install. Your projects are kept in a ``projects`` folder next to it."
+            ''
+            'New to vnt? Start with [Getting started](https://zahichemaly.github.io/vn-translator/getting-started.html).'
+            ''
+            '## Changes'
+            ''
+          )
+          if ($previous) {
+            $notes += git log --no-merges --format='- %s' "$previous..$tag"
+            $notes += ''
+            $notes += "All changes: [$previous...$tag]($env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/compare/$previous...$tag)"
+          } else {
+            $notes += 'The first release of vnt.'
+          }
+          Set-Content -Path "$env:RUNNER_TEMP/notes.md" -Value $notes -Encoding utf8
+          Get-Content "$env:RUNNER_TEMP/notes.md"
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $assets = @((Get-ChildItem release).FullName)
+          $flags = @()
+          if ($env:VNT_VERSION.Contains('-')) { $flags += '--prerelease' }
+          gh release create $env:GITHUB_REF_NAME @assets --title "vnt $env:VNT_VERSION" --notes-file "$env:RUNNER_TEMP/notes.md" --verify-tag @flags

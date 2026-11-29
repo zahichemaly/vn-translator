@@ -7,6 +7,28 @@ nav_order: 2
 
 A first translation from start to finish. Each step links to the command's own page for the details.
 
+## Install vnt
+
+Download `vnt-<version>-win-x64.zip` from the
+[latest release](https://github.com/zahichemaly/vn-translator/releases/latest) and unzip it into a folder of its
+own, such as `C:\Tools\vnt`. Then add that folder to your `PATH`, so `vnt` runs from any folder:
+
+```powershell
+[Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path", "User") + ";C:\Tools\vnt", "User")
+```
+
+Open a new PowerShell window and check that it runs:
+
+```powershell
+vnt --version
+```
+
+- **Nothing else to install:** `vnt.exe` carries its own copy of .NET. The zip also holds its license and the
+  third-party notices.
+- **Your projects** are kept in a `projects` folder next to `vnt.exe`, so choose a folder you can write to (not
+  `Program Files`).
+- **If Windows warns** that it protected your PC, see [Troubleshooting](troubleshooting.md#installing).
+
 ## <span class="vnt-step-number">1</span> Create a project
 
 Point vnt at the game's folder:

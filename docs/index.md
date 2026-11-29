@@ -16,6 +16,7 @@ description: "User documentation for VNT, a command-line tool that translates Ja
 into JSON files for translation, then builds the translated text into a patch that the game loads.
 
 [Get started](getting-started.md){: .btn .btn-primary }
+[Download](https://github.com/zahichemaly/vn-translator/releases/latest){: .btn }
 [Commands](commands.md){: .btn }
 
 </div>
@@ -89,7 +90,9 @@ The game's own files are never lost: `vnt install` adds the patch, keeping any g
 
 ## What you need
 
-- **Windows** and `vnt.exe`. It's a single file: put it in any folder; nothing needs to be installed.
+- **Windows** and `vnt.exe`, from the zip in the
+  [latest release](https://github.com/zahichemaly/vn-translator/releases/latest). It's a single file: unzip it into
+  any folder; nothing else needs to be installed.
 - **The game,** installed in a folder you can point vnt at.
 
 ## Where to go next

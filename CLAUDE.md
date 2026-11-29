@@ -80,6 +80,11 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
 ```
 
 - **Published exe:** `artifacts/publish/Vnt.Cli/release_win-x64/vnt.exe`.
+- **Releases:** pushing a tag such as `v0.6.0` runs `.github/workflows/release.yml`, which publishes `vnt.exe` and
+  creates the GitHub release: a zip of the exe, `LICENSE` and `THIRD-PARTY-NOTICES.md`, and its SHA-256.
+  - **The tag must match `<Version>`** in `Directory.Build.props`, or the workflow stops: bump it and commit first.
+  - **No tests run there:** run them before tagging.
+  - **Don't tag or push tags unless asked:** a tag publishes a release.
 - **Manual runs:** use the debug build where it is, `artifacts/bin/Vnt.Cli/debug/vnt.exe`, after `dotnet build`;
   don't copy it into a scratch folder. Its projects go to `projects/` next to it (one per game, named after its
   map ID), and `vnt.settings.json` remembers the active project. Pass `--project <name>` to be sure which one runs.

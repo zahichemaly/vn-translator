@@ -1,53 +1,104 @@
-# VN Translator
+<p align="center">
+  <img src="icon.ico" alt="VNT icon" width="128" height="128">
+</p>
 
-`vnt` is a command-line tool for translating Japanese visual novels into English. It unpacks a game's
-dialogue, exports it to JSON files for translation, and repacks the translated text into a patch that
-is installed into the game. It supports KiriKiri and Shiina Rio games.
+<h1 align="center">VN Translator</h1>
 
-<p align="center"><img src="icon.ico" alt="VNT icon" width="128" height="128"></p>
+<p align="center">
+  Translate Japanese visual novels into English, from the command line.
+</p>
 
-## Documentation
+<p align="center">
+  <a href="https://github.com/zahichemaly/vn-translator/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/zahichemaly/vn-translator?sort=semver"></a>
+  <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-0078D6">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green"></a>
+</p>
 
-The official documentation can be found **[here](https://zahichemaly.github.io/vn-translator/)**:
-getting started, every command, encrypted games and troubleshooting. It's built from the [docs/](docs/index.md)
-folder.
+<p align="center">
+  <a href="https://github.com/zahichemaly/vn-translator/releases/latest"><b>Download</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://zahichemaly.github.io/vn-translator/getting-started.html"><b>Getting started</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://zahichemaly.github.io/vn-translator/"><b>Documentation</b></a>
+</p>
 
-## Development
+---
 
-Requires the .NET 10 SDK:
+`vnt` extracts a game's text into JSON files, lets you translate them by hand or with an AI model, and builds the
+translation into a patch the game loads.
+
+## Features
+
+- **Two engines:** KiriKiri (KiriKiri 2 and KiriKiri Z, `.xp3` archives) and Shiina Rio (`.WAR` archives).
+- **All the text a player sees:** the story and speaker names, choices, menus and message boxes, and interface
+  pictures as PNG files to edit.
+- **Translate your way:** fill in the JSON files in any text editor, or let `vnt translate` fill them with Claude,
+  GPT or a model on your own machine, guided by the game's story and characters from VNDB.
+- **Fits the window:** English is word-wrapped to the game's message window, from the game's own settings.
+- **Encrypted games:** vnt works out the keys of cxdec KiriKiri games and reads Shiina Rio's from the game's program.
+- **Nothing lost:** `vnt install` keeps every game file it replaces, and `vnt uninstall` puts them back.
+- **One file:** `vnt.exe` carries its own copy of .NET, so there's nothing else to install.
+
+## Quick start
+
+Download the zip from the [latest release](https://github.com/zahichemaly/vn-translator/releases/latest), unzip it
+into a folder such as `C:\Tools\vnt`, and run:
 
 ```powershell
-winget install Microsoft.DotNet.SDK.10
+vnt init "D:\Games\SomeVN"   # create a project for the game
+vnt unpack                   # extract the game's text
+vnt export                   # write the files to translate
+vnt translate                # optional: fill them with an AI model, or edit the JSON files yourself
+vnt import                   # read the translations back
+vnt repack                   # build the patch
+vnt install                  # put the patch into the game
 ```
 
-Build, test and run from the repository root:
+[Getting started](https://zahichemaly.github.io/vn-translator/getting-started.html) walks through each step, and the
+[documentation](https://zahichemaly.github.io/vn-translator/) covers every command, encrypted games and
+troubleshooting. It's built from the [docs/](docs/index.md) folder.
+
+## Building from source
+
+Requires the .NET 10 SDK (`winget install Microsoft.DotNet.SDK.10`). From the repository root:
 
 ```powershell
-dotnet build
+dotnet build                                       # build everything
+dotnet test                                        # run the tests
+dotnet run --project src/Vnt.Cli -- --help         # run vnt from source
+dotnet publish src/Vnt.Cli -c Release -r win-x64   # publish vnt.exe
 ```
+
+- **Published exe:** one self-contained file of about 14 MB in `artifacts/publish/Vnt.Cli/release_win-x64/`. It
+  carries a trimmed, compressed copy of the .NET runtime, so it runs on a PC without .NET.
+- **Real-game tests** run on the games listed in `tests/games.json` and skip any that aren't on the PC.
+- **Standard library only:** the shipped program uses no NuGet packages. MSTest is used in tests only.
+
+| Folder | What's in it |
+|---|---|
+| `src/Vnt.Core` | The engine-agnostic pipeline: unpack, export, import, repack and install, word wrap, images |
+| `src/Vnt.KiriKiri` | KiriKiri: XP3 archives, `.scn` and `.ks` scripts, cxdec decryption |
+| `src/Vnt.ShiinaRio` | Shiina Rio: WARC archives, `.TXT` and `.SCN` scripts, `.S25` pictures |
+| `src/Vnt.Translation` | AI translation: Anthropic, OpenAI and local servers, VNDB |
+| `src/Vnt.Cli` | The `vnt` commands |
+| `tests/` | MSTest projects |
+| `docs/` | The documentation site |
+| `dev-docs/` | The [plan](dev-docs/PLAN.md) and its status, and notes on each test game |
+
+## Releasing
+
+Set `<Version>` in `Directory.Build.props`, commit it, then push a tag of the same version:
 
 ```powershell
-dotnet test
+git tag v0.6.0
+git push origin v0.6.0
 ```
 
-```powershell
-dotnet run --project src/Vnt.Cli -- --help
-```
-
-Publish `vnt.exe` to `artifacts/publish/Vnt.Cli/release_win-x64/`:
-
-```powershell
-dotnet publish src/Vnt.Cli -c Release -r win-x64
-```
-
-The result is one file of about 14 MB that runs on a PC without .NET installed. It carries its own trimmed and
-compressed copy of the .NET runtime (the settings are in `src/Vnt.Cli/Vnt.Cli.csproj`), so it can be shared on its
-own.
-
-The shipped program uses only the .NET standard library. MSTest is used for tests only. Data from GARbro's game
-database is built in; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The plan and its status are in
-[dev-docs/PLAN.md](dev-docs/PLAN.md).
+The [release workflow](.github/workflows/release.yml) publishes `vnt.exe` and creates the GitHub release, with a zip
+of the exe, the license and the third-party notices. It doesn't run the tests, so run them first. A tag with a
+suffix, such as `v0.7.0-beta.1`, makes a pre-release.
 
 ## License
 
-MIT; see [LICENSE](LICENSE).
+MIT; see [LICENSE](LICENSE). The cxdec decryption is ported from [GARbro](https://github.com/morkt/GARbro), and data
+from GARbro's game database is built in; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
