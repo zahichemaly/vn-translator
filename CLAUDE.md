@@ -34,8 +34,14 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
   service or VNDB: provider tests answer with recorded responses in the shapes the APIs document.
 - **`docs/`:** the user documentation, published as a public GitHub Pages site (Just the Docs theme,
   `docs/_config.yml`). Everything in it is published, so nothing internal goes here.
-  - **Pages:** `index.md`, `getting-started.md`, `commands.md` with one page per command in `commands/`, and the
-    guides. Each page needs front matter (`title`, `nav_order`, and `parent: Commands` for command pages).
+  - **Pages:** `index.md`, `getting-started.md`, `guides.md` with the guide pages under it, `commands.md` with one
+    page per command in `commands/`, and `troubleshooting.md`. Each page needs front matter (`title`, `nav_order`,
+    and `parent: Guides` or `parent: Commands` for the pages under those).
+  - **Look:** our colors replace the theme's color schemes (`_sass/color_schemes/`), and the other styles are in
+    `_sass/custom/custom.scss`. A list followed by `{: .vnt-cards }` (or `.vnt-cards .vnt-links` for link cards)
+    is drawn as cards, and `{: .vnt-steps }` after a numbered list as numbered stages.
+  - **Local preview:** GitHub Pages builds with the `github-pages` gem (Jekyll 3.10). Locally, run `jekyll build`
+    from the folder of a Gemfile that names that gem, or Jekyll skips GitHub's settings and pages lose their layout.
   - **Liquid:** a page containing `{{` or `{%` must wrap its body in `<!-- {% raw %} -->` …
     `<!-- {% endraw %} -->`, or the Pages build fails.
   - **When a command changes,** update its page in `docs/commands/`.

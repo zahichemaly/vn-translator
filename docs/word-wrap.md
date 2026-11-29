@@ -1,6 +1,7 @@
 ---
 title: Word wrap
-nav_order: 6
+parent: Guides
+nav_order: 3
 ---
 
 # Word wrap

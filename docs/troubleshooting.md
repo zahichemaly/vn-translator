@@ -1,6 +1,6 @@
 ---
 title: Troubleshooting
-nav_order: 9
+nav_order: 5
 ---
 
 # Troubleshooting

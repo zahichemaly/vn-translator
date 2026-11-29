@@ -1,6 +1,7 @@
 ---
 title: Translation files
-nav_order: 4
+parent: Guides
+nav_order: 1
 ---
 
 <!-- {% raw %} -->

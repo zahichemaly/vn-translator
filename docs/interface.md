@@ -1,6 +1,7 @@
 ---
 title: Menus and interface
-nav_order: 5
+parent: Guides
+nav_order: 2
 ---
 
 <!-- {% raw %} -->

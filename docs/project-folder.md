@@ -1,6 +1,7 @@
 ---
 title: Project folder
-nav_order: 8
+parent: Guides
+nav_order: 5
 ---
 
 # Project folder

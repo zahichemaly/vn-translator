@@ -1,6 +1,7 @@
 ---
 title: Encrypted games
-nav_order: 7
+parent: Guides
+nav_order: 4
 ---
 
 # Encrypted games

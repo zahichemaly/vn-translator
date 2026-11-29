@@ -1,39 +1,76 @@
 ---
 title: Commands
-nav_order: 3
+nav_order: 4
 has_children: true
 has_toc: false
 ---
 
 # Commands
 
+Every command, grouped by the stage you use it in. Each one has its own page with its options and an example.
+
 ```
 vnt [--project <name>] <command> [arguments] [options]
 ```
 
-## In the order you use them
+## Set up
 
-| Command | What it does |
-|---|---|
-| [init](commands/init.md) | Creates a project for a game and makes it the active project |
-| [inspect](commands/inspect.md) | Checks the game's archives, encryption and script types |
-| [unpack](commands/unpack.md) | Extracts the game's scripts and interface pictures, and reads their text |
-| [export](commands/export.md) | Writes the files to translate |
-| [context](commands/context.md) | Gets the game's story and characters from VNDB, for the AI model |
-| [translate](commands/translate.md) | Fills empty lines with an AI model: Claude, GPT or a local model |
-| [import](commands/import.md) | Reads the translations back into the project |
-| [status](commands/status.md) | Shows translation progress per script |
-| [validate](commands/validate.md) | Checks the translations for problems |
-| [repack](commands/repack.md) | Builds the patch from the translations and edited pictures |
-| [install, uninstall](commands/install.md) | Puts the patch into the game folder, or takes it out |
+- **[init](commands/init.md)**
 
-## Managing projects and settings
+  Creates a project for a game and makes it the active project.
+- **[inspect](commands/inspect.md)**
 
-| Command | What it does |
-|---|---|
-| [projects, use, open](commands/projects.md) | Lists projects, switches the active one, opens its folder |
-| [config](commands/config.md) | Changes a setting: game folder, projects folder, word wrap |
+  Checks the game's archives, encryption and script types.
+{: .vnt-cards .vnt-links .vnt-commands }
 
+## Get the text
+
+- **[unpack](commands/unpack.md)**
+
+  Extracts the game's scripts and interface pictures, and reads their text.
+- **[export](commands/export.md)**
+
+  Writes the files to translate.
+{: .vnt-cards .vnt-links .vnt-commands }
+
+## Translate
+
+- **[context](commands/context.md)**
+
+  Gets the game's story and characters from VNDB, for the AI model.
+- **[translate](commands/translate.md)**
+
+  Fills empty lines with an AI model: Claude, GPT or a local model.
+- **[import](commands/import.md)**
+
+  Reads the translations back into the project.
+- **[status](commands/status.md)**
+
+  Shows translation progress per script.
+- **[validate](commands/validate.md)**
+
+  Checks the translations for problems.
+{: .vnt-cards .vnt-links .vnt-commands }
+
+## Build and install
+
+- **[repack](commands/repack.md)**
+
+  Builds the patch from the translations and edited pictures.
+- **[install, uninstall](commands/install.md)**
+
+  Puts the patch into the game folder, or takes it out.
+{: .vnt-cards .vnt-links .vnt-commands }
+
+## Projects and settings
+
+- **[projects, use, open](commands/projects.md)**
+
+  Lists projects, switches the active one, opens its folder.
+- **[config](commands/config.md)**
+
+  Changes a setting: game folder, projects folder, word wrap.
+{: .vnt-cards .vnt-links .vnt-commands }
 
 ## Options for every command
 

@@ -7,7 +7,7 @@ nav_order: 2
 
 A first translation from start to finish. Each step links to the command's own page for the details.
 
-## 1. Create a project
+## <span class="vnt-step-number">1</span> Create a project
 
 Point vnt at the game's folder:
 
@@ -32,7 +32,7 @@ It's now the active project. Next: vnt unpack
 
 More: [init](commands/init.md).
 
-## 2. Check the game (optional)
+## <span class="vnt-step-number">2</span> Check the game (optional)
 
 ```powershell
 vnt inspect
@@ -44,7 +44,7 @@ patch will get. Nothing is changed. If it says the archives are encrypted, read
 
 More: [inspect](commands/inspect.md).
 
-## 3. Extract the text
+## <span class="vnt-step-number">3</span> Extract the text
 
 ```powershell
 vnt unpack
@@ -57,21 +57,24 @@ Found 50,504 lines in 110 scripts.
 Next: vnt export
 ```
 
+{: .note }
 **Shiina Rio games** encrypt their story scripts with the game's own keys, which `unpack` finds in the game's
 program. If it can't, it says so: see [Encrypted games](encrypted-games.md#shiina-rio-games).
 
 More: [unpack](commands/unpack.md).
 
+{: .tip }
 **Optional: see vnt's English in the game first.** `vnt repack --test` builds a test patch with a few lines of
 fixed English (narration, a speaker, a long line, choices, a ruler for the window's width), without changing your
 files. `vnt install` it, start a new game and look; then `vnt uninstall`. More:
 [repack --test](commands/repack.md#test).
 
+{: .tip }
 **Optional: find where a new game starts.** `vnt repack --flag-scripts` replaces the first line of every script
 with the script's name. `vnt install` it and start a new game: the first line names the script it opens with, often
 not the first one by name. More: [repack --flag-scripts](commands/repack.md#flag-scripts).
 
-## 4. Write the files to translate
+## <span class="vnt-step-number">4</span> Write the files to translate
 
 ```powershell
 vnt export
@@ -90,7 +93,7 @@ has an `images` folder with the interface pictures, such as the title buttons, t
 
 More: [export](commands/export.md).
 
-## 5. Translate
+## <span class="vnt-step-number">5</span> Translate
 
 Open the JSON files in any text editor and fill in each `"translation"`:
 
@@ -112,7 +115,7 @@ Open the JSON files in any text editor and fill in each `"translation"`:
 More: [Translation files](translation-files.md). To have an AI model fill the lines first, see
 [translate](commands/translate.md).
 
-## 6. Read the translations back
+## <span class="vnt-step-number">6</span> Read the translations back
 
 ```powershell
 vnt import
@@ -125,7 +128,7 @@ along you are.
 
 More: [import](commands/import.md), [validate](commands/validate.md), [status](commands/status.md).
 
-## 7. Build and install the patch
+## <span class="vnt-step-number">7</span> Build and install the patch
 
 ```powershell
 vnt repack
@@ -143,7 +146,7 @@ Start the game: your translations show where the Japanese was.
 
 More: [repack](commands/repack.md), [install](commands/install.md).
 
-## 8. Check the word wrap once
+## <span class="vnt-step-number">8</span> Check the word wrap once
 
 The message window's width is a starting guess. Check it once per game:
 
@@ -162,12 +165,13 @@ vnt repack
 vnt install
 ```
 
+{: .note }
 **Shiina Rio games** draw text in a fixed-width font, 48 half-width characters to a row, and vnt sets that up
 at `init`. Here the test is only a check.
 
 More: [Word wrap](word-wrap.md).
 
-## 9. Keep going
+## <span class="vnt-step-number">9</span> Keep going
 
 Translate more lines, then run `vnt import`, `vnt repack` and `vnt install` again. To remove the patch from the
 game, close the game and run `vnt uninstall`.

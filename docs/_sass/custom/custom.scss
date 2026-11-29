@@ -1,0 +1,584 @@
+// VNT's styles on top of the theme (Just the Docs v0.10.1). They're compiled into the light and the dark stylesheet
+// alike, and take every color from the color schemes (color_schemes/light.scss and dark.scss), so each rule works in
+// both. The page classes (vnt-hero, vnt-cards, vnt-steps, vnt-step-number) are set in the pages' Markdown.
+
+// stylelint-disable selector-max-type, selector-max-compound-selectors, selector-no-qualifying-type
+
+// ---------------------------------------------------------------------------------------------------------------
+// Sidebar
+
+.site-title {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+
+  img {
+    border-radius: 50%;
+    background-color: #fff;
+    box-shadow: 0 0 0 2px $vnt-gold-soft, 0 1px 3px rgba(0, 0, 0, 0.12);
+  }
+
+  &:hover {
+    background-image: none;
+    background-color: $feedback-color;
+  }
+}
+
+// "VNT" with "Visual Novel Translator" under it (_includes/title.html).
+.site-title-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.site-title-subtitle {
+  margin-top: 0.15rem;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  color: $vnt-muted;
+}
+
+.site-button:hover {
+  background-image: none;
+  background-color: $feedback-color;
+}
+
+.nav-list .nav-list-item {
+  .nav-list-link {
+    color: $body-heading-color;
+    transition: background-color 0.15s ease, color 0.15s ease;
+
+    &:hover {
+      background-image: none;
+      background-color: $feedback-color;
+    }
+
+    &.active {
+      color: $link-color;
+      background-image: none;
+      background-color: $vnt-link-soft;
+      box-shadow: inset 3px 0 0 $vnt-gold;
+    }
+  }
+
+  .nav-list-expander {
+    color: $vnt-muted;
+
+    &:hover {
+      background-image: none;
+      background-color: $feedback-color;
+    }
+  }
+
+  > .nav-list .nav-list-item .nav-list-link {
+    color: $nav-child-link-color;
+
+    &.active {
+      color: $link-color;
+    }
+  }
+}
+
+.site-footer {
+  color: $vnt-muted;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Header: the search box, the light and dark button, the GitHub link
+
+.search-input-wrap {
+  @include mq(md) {
+    top: 50%;
+    left: $gutter-spacing;
+    width: calc(100% - #{$gutter-spacing});
+    max-width: 24rem;
+    height: 2.375rem !important;
+    background-color: $search-background-color;
+    border: $border $border-color;
+    border-radius: 999px;
+    transform: translateY(-50%);
+  }
+}
+
+.search-input {
+  @include mq(md) {
+    padding-left: 2.5rem;
+    background-color: transparent;
+  }
+}
+
+.search-label {
+  @include mq(md) {
+    padding-left: 0.875rem;
+  }
+}
+
+.search-active {
+  .search .search-input-wrap {
+    @include mq(md) {
+      height: 2.375rem !important;
+      border-color: rgba($link-color, 0.5);
+      border-radius: 999px;
+      box-shadow: 0 0 0 3px $vnt-link-soft;
+    }
+  }
+
+  .search .search-input {
+    @include mq(md) {
+      padding-left: 2.5rem;
+      background-color: transparent;
+    }
+  }
+
+  .search .search-label {
+    @include mq(md) {
+      padding-left: 0.875rem;
+    }
+  }
+}
+
+.search-results {
+  @include mq(md) {
+    left: $gutter-spacing;
+    border: $border $border-color;
+    border-radius: $border-radius;
+    box-shadow: $vnt-shadow-hover;
+  }
+}
+
+.theme-toggle {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  align-self: center;
+  justify-content: center;
+  width: 2.375rem;
+  height: 2.375rem;
+  padding: 0;
+  margin: 0.5rem 1rem;
+  color: $body-text-color;
+  cursor: pointer;
+  background-color: transparent;
+  border: $border $border-color;
+  border-radius: 50%;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+
+  @include mq(md) {
+    margin: 0 0 0 1rem;
+  }
+
+  &:hover {
+    color: $vnt-gold;
+    background-color: $feedback-color;
+    border-color: $vnt-gold;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $link-color;
+    outline-offset: 2px;
+  }
+
+  svg {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+}
+
+[data-theme="dark"] .theme-toggle-moon,
+[data-theme="light"] .theme-toggle-sun {
+  display: none;
+}
+
+.aux-nav {
+  .aux-nav-list-item {
+    @include mq(md) {
+      display: flex;
+      align-items: center;
+    }
+  }
+
+  .site-button {
+    @include mq(md) {
+      height: auto;
+      padding: 0.4rem 0.95rem;
+      margin-left: 0.75rem;
+      font-weight: 500;
+      border: $border $border-color;
+      border-radius: 999px;
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Page text
+
+.main-content {
+  h1,
+  h2,
+  h3,
+  h4 {
+    color: $body-heading-color;
+  }
+
+  h1 {
+    font-size: 2rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+
+    @include mq(md) {
+      font-size: 2.375rem;
+    }
+  }
+
+  h2 {
+    padding-top: 1.5rem;
+    margin-top: 2.5rem;
+    font-size: 1.375rem;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    border-top: $border $border-color;
+
+    @include mq(md) {
+      font-size: 1.5rem;
+    }
+  }
+
+  // The first section follows the page's opening lines, or the home page's banner, without a rule.
+  h1 + h2,
+  h1 + p + h2,
+  .vnt-hero + h2 {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  h3 {
+    margin-top: 2rem;
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+
+  h4 {
+    font-size: 1rem;
+    font-weight: 600;
+    text-transform: none;
+  }
+
+  // A page's opening line, under its title.
+  main > h1:first-of-type + p {
+    margin-top: 0.75rem;
+    font-size: 1.125rem;
+    color: $vnt-muted;
+  }
+
+  a:not(.btn) {
+    text-decoration-color: rgba($link-color, 0.3);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+
+    &:hover {
+      text-decoration-color: $link-color;
+    }
+  }
+
+  ul > li::before {
+    color: $vnt-gold;
+  }
+
+  ol > li::before {
+    font-weight: 600;
+    color: $vnt-muted;
+  }
+
+  hr {
+    background-color: $border-color;
+  }
+
+  // The usage line of a command page: the first block under its title and opening line.
+  main > h1:first-of-type + p + div.highlighter-rouge {
+    border-left: 3px solid $vnt-gold;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Code
+
+:not(pre) > code {
+  padding: 0.12em 0.4em;
+  font-size: 0.875em;
+  border-radius: 5px;
+}
+
+div.highlighter-rouge,
+figure.highlight {
+  background-color: $vnt-code-block-background;
+  border: $border $border-color;
+  border-radius: $border-radius;
+}
+
+div.highlighter-rouge div.highlight,
+figure.highlight pre,
+pre.highlight,
+.highlight {
+  background-color: transparent;
+}
+
+pre.highlight code {
+  font-size: 0.8125rem;
+  line-height: 1.65;
+}
+
+.copy-code-button {
+  border-radius: 0 $border-radius 0 $border-radius;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Tables
+
+.table-wrapper {
+  border: $border $border-color;
+  border-radius: $border-radius;
+  box-shadow: none;
+}
+
+th,
+td {
+  padding: 0.625rem 0.875rem;
+  font-size: 0.875rem;
+  vertical-align: top;
+  border-left: 0;
+}
+
+thead th {
+  font-weight: 600;
+  text-align: left;
+  color: $body-heading-color;
+  background-color: $vnt-table-header-background;
+}
+
+tbody tr:nth-child(even) td {
+  background-color: $vnt-table-stripe;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Buttons and callouts
+
+.btn {
+  padding: 0.55em 1.2em;
+  font-weight: 600;
+  border-radius: 999px;
+  box-shadow: none;
+  border: $border $border-color;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+
+  &:hover {
+    box-shadow: $vnt-shadow;
+    transform: translateY(-1px);
+  }
+}
+
+.btn-primary {
+  border-color: transparent;
+}
+
+p.note,
+p.tip,
+p.warning,
+p.important,
+blockquote.note,
+blockquote.tip,
+blockquote.warning,
+blockquote.important {
+  padding: 0.9rem 1.1rem;
+  box-shadow: none;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The home page's banner
+
+.vnt-hero {
+  display: flex;
+  gap: 1.75rem;
+  align-items: center;
+  padding: 1.75rem;
+  margin-bottom: 2.5rem;
+  background: $vnt-hero-background;
+  border: $border $border-color;
+  border-radius: 16px;
+
+  @include mq(md) {
+    padding: 2.25rem 2.5rem;
+  }
+
+  @media (max-width: 31.24rem) {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  > img {
+    flex-shrink: 0;
+    width: 6.5rem;
+    height: 6.5rem;
+    background-color: #fff;
+    border-radius: 50%;
+    box-shadow: 0 0 0 4px $vnt-gold-soft, $vnt-shadow;
+  }
+
+  h1 {
+    margin: 0 0 0.5rem;
+    font-size: 2.75rem;
+    line-height: 1.1;
+  }
+
+  p {
+    margin: 0 0 1.25rem;
+    font-size: 1.0625rem;
+  }
+
+  p:last-child {
+    margin-bottom: 0;
+  }
+
+  .btn {
+    margin: 0 0.5rem 0.25rem 0;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Cards: a list whose items are boxes. "vnt-links" makes each whole box the link in its title.
+
+.main-content ul.vnt-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 1rem;
+  padding: 0;
+  margin: 1.25rem 0 2rem;
+
+  // Link cards go two to a row, so lists of two or four fill their rows.
+  &.vnt-links {
+    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  }
+
+  > li {
+    position: relative;
+    padding: 1.1rem 1.25rem;
+    margin: 0;
+    background-color: $vnt-surface;
+    border: $border $border-color;
+    border-radius: 12px;
+    box-shadow: $vnt-shadow;
+
+    &::before {
+      content: none;
+    }
+
+    > p {
+      margin: 0;
+      font-size: 0.9375rem;
+    }
+
+    > p:first-child {
+      margin-bottom: 0.35rem;
+      font-size: 1rem;
+      color: $body-heading-color;
+    }
+
+    > ul {
+      margin: 0.35rem 0 0;
+      font-size: 0.9375rem;
+    }
+  }
+
+  &.vnt-links > li {
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+
+    &:hover {
+      background-color: $vnt-surface-hover;
+      border-color: rgba($link-color, 0.45);
+      box-shadow: $vnt-shadow-hover;
+      transform: translateY(-2px);
+    }
+
+    > p:first-child a {
+      text-decoration: none;
+
+      &::after {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        content: "";
+        border-radius: 12px;
+      }
+    }
+  }
+
+  // Command names in the command list.
+  &.vnt-commands > li > p:first-child {
+    font-family: $mono-font-family;
+    font-size: 0.9375rem;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Steps: the home page's numbered stages, and the numbered sections of Getting started.
+
+.main-content ol.vnt-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 0.875rem;
+  padding: 0;
+  margin: 1.25rem 0 1.5rem;
+  counter-reset: vnt-step;
+
+  > li {
+    position: relative;
+    padding: 1rem 1.1rem;
+    margin: 0;
+    background-color: $vnt-surface;
+    border: $border $border-color;
+    border-radius: 12px;
+    counter-increment: vnt-step;
+
+    &::before {
+      position: static;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.75rem;
+      height: 1.75rem;
+      margin-bottom: 0.6rem;
+      font-size: 0.875rem;
+      font-weight: 700;
+      color: $vnt-gold;
+      content: counter(vnt-step);
+      background-color: $vnt-gold-soft;
+      border-radius: 50%;
+    }
+
+    > p {
+      margin: 0;
+      font-size: 0.9375rem;
+    }
+
+    > p:first-child {
+      margin-bottom: 0.3rem;
+      color: $body-heading-color;
+    }
+  }
+}
+
+.vnt-step-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  margin-right: 0.6rem;
+  font-size: 1rem;
+  font-weight: 700;
+  color: $vnt-gold;
+  vertical-align: 0.1em;
+  background-color: $vnt-gold-soft;
+  border-radius: 50%;
+}

@@ -5,6 +5,11 @@
 # title in the top-left corner (_includes/title.html).
 # Light and dark mode: a button in the header (_includes/header_custom.html) switches between the theme's light and
 # dark stylesheets; _includes/head_custom.html opens each page in the reader's last choice or their system's setting.
+# Look: our colors replace the theme's two color schemes (_sass/color_schemes/light.scss and dark.scss), and
+# _sass/custom/custom.scss holds the rest, including the cards and steps that pages ask for with {: .vnt-cards } and
+# {: .vnt-steps } after a list.
+# Sidebar: Home, Getting started, Guides (guides.md, with the guide pages as its children), Commands (commands.md,
+# with commands/), Troubleshooting.
 # Every page needs front matter with a title and nav_order (and parent for child pages) to show in the sidebar.
 # Pages whose text contains {{ or {% are wrapped in <!-- {% raw %} --> … <!-- {% endraw %} --> so Liquid leaves them alone.
 
@@ -33,6 +38,16 @@ search_enabled: true
 heading_anchors: true
 back_to_top: true
 back_to_top_text: "Back to top"
+
+# A paragraph after {: .note } or {: .tip } is drawn as a box with that title.
+callouts_opacity: 0.12
+callouts:
+  note:
+    title: Note
+    color: blue
+  tip:
+    title: Tip
+    color: green
 
 aux_links:
   "VNT on GitHub":

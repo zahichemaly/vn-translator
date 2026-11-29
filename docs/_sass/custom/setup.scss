@@ -1,0 +1,10 @@
+// Imported before the color schemes, so these replace the theme's defaults (Just the Docs v0.10.1).
+// Japanese fonts come after the Latin ones, for the script lines in examples.
+
+$body-font-family: system-ui, -apple-system, blinkmacsystemfont, "Segoe UI", roboto, "Helvetica Neue", arial,
+  "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", meiryo, sans-serif, "Segoe UI Emoji";
+$mono-font-family: "Cascadia Code", "Cascadia Mono", "SFMono-Regular", menlo, consolas, "Liberation Mono",
+  "BIZ UDGothic", "MS Gothic", monospace;
+$body-line-height: 1.5;
+$content-line-height: 1.7;
+$border-radius: 8px;

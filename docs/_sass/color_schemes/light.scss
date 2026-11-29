@@ -1,0 +1,36 @@
+// VNT's light colors. This replaces the theme's own light.scss (Just the Docs v0.10.1), which every stylesheet
+// imports first: the light one, the default one, and the dark one before dark.scss. The palette comes from the icon:
+// ink navy for text, indigo for links and gold for highlights.
+// The $vnt- variables are ours, for the styles in custom/custom.scss; dark.scss sets each of them again.
+
+$color-scheme: light !default;
+$body-background-color: #ffffff !default;
+$body-heading-color: #1b1e33 !default;
+$body-text-color: #3a3e52 !default;
+$link-color: #4651c4 !default;
+$nav-child-link-color: #4f5368 !default;
+$sidebar-color: #f8f7f3 !default;
+$base-button-color: #f4f3ee !default;
+$btn-primary-color: #4651c4 !default;
+$code-background-color: #f6f6f2 !default;
+$feedback-color: #efede6 !default;
+$table-background-color: #ffffff !default;
+$search-background-color: #ffffff !default;
+$search-result-preview-color: #5f6376 !default;
+// Already set by the theme's variables, so not !default.
+$border-color: #e6e3da;
+
+$vnt-muted: #62667a !default;
+$vnt-gold: #b07a10 !default;
+$vnt-gold-soft: rgba(214, 160, 46, 0.14) !default;
+$vnt-link-soft: rgba(70, 81, 196, 0.08) !default;
+$vnt-surface: #ffffff !default;
+$vnt-surface-hover: #fbfaf6 !default;
+$vnt-shadow: 0 1px 2px rgba(27, 30, 51, 0.05), 0 6px 20px rgba(27, 30, 51, 0.06) !default;
+$vnt-shadow-hover: 0 2px 4px rgba(27, 30, 51, 0.06), 0 12px 28px rgba(27, 30, 51, 0.1) !default;
+$vnt-hero-background: linear-gradient(135deg, #fdf5e1 0%, #f6f1ff 55%, #eaf0ff 100%) !default;
+$vnt-code-block-background: #f7f7f3 !default;
+$vnt-table-header-background: #f6f5f0 !default;
+$vnt-table-stripe: #fbfbf8 !default;
+
+@import "./vendor/OneLightJekyll/syntax";
