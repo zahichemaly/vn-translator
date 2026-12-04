@@ -118,6 +118,35 @@ public sealed class TsukikageTests
         Assert.AreEqual(179, scripts.Values.Count(s => s.AsSpan().StartsWith("TJS2"u8)));
     }
 
+    /// <summary>
+    /// The text a player saw left in Japanese by the first patch (dev-docs/games/tsukikage.md): the flowchart in
+    /// main/scnchartdata.tjs, as a line-by-line probe counts it, and the question dialogs' messages, the edit modes'
+    /// help lines and the flowchart's note for an unread scene in main/custom.tjs and default.tjs.
+    /// </summary>
+    [TestMethod]
+    public async Task TheFlowchartAndDialogMessages_AreOffered()
+    {
+        Dictionary<string, byte[]> scripts = await ReadFilesAsync(GameOrSkip(), ".tjs");
+        var format = new Vnt.KiriKiri.Tjs.TjsScriptFormat();
+        IReadOnlyList<TextUnit> Units(string path) => format.Extract(path, scripts[path], Profile);
+
+        IReadOnlyList<TextUnit> chart = Units("main/scnchartdata.tjs");
+        string[] kinds = [.. chart.GroupBy(u => u.Context.Note!.Split(' ')[1].TrimEnd(':')).Select(g => $"{g.Key} {g.Count()}")];
+        CollectionAssert.AreEquivalent(
+            new[] { "date 27", "heading 85", "scene 88", "chapter 9", "box 81", "choice 23" }, kinds,
+            "Dates, headings, scene summaries (227 literals), chapters, box labels and choices, less one of only \"…\": "
+            + string.Join(", ", kinds));
+        StringAssert.StartsWith(
+            chart.Single(u => u.Id == "main/scnchartdata.tjs#10.0").Source,
+            "子供の頃を過ごした街に帰ってきた。久しぶりに再会した零は身体が成長していても零のままだった",
+            "A summary is one line, its literals joined where each filled up.");
+
+        IReadOnlyList<TextUnit> custom = Units("main/custom.tjs");
+        Assert.AreEqual(16, custom.Count(u => u.Context.Line is >= 182 and <= 197 && u.Context.Note == "yes/no question"), "AskTitle … AskMove.");
+        Assert.AreEqual(4, custom.Count(u => u.Context.Line is >= 1080 and <= 1083 && u.Context.Note == "help text"), "_editHelpText.");
+        Assert.AreEqual("※未読シナリオです", Units("main/default.tjs").Single(u => u.Context.Note == "message").Source);
+    }
+
     [TestMethod]
     public async Task WrapDefaults_ComeFromConfigTjs()
     {

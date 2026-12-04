@@ -32,17 +32,23 @@ public sealed class KiriKiriGameTests
     /// 74 in image/, 12 in main/ and main/ui/, 12 in sysscn/, 5 in system/, and 2 new pictures at the root of the
     /// official patch.xp3, which has no folders.</item>
     /// <item><b>nikuniku:</b> decrypted with the keys in GARbro's database. 17,417 scenario lines in 69 .scn files, 167
-    /// lines in 6 .ks scripts (help, config and test scenes), and 290 interface lines in 35 .tjs scripts (261 confirmed
-    /// by an independent regex probe): the 291st, in startup.tjs, is left out because the game reads that file before
-    /// any patch (from its extracted folder, which doesn't show that, it's counted). 366 interface images: 292 in
-    /// uipsd/, 47 in image/, 12 in sysscn/, 7 in main/, 5 in system/ and 3 in scenario/.</item>
+    /// lines in 6 .ks scripts (help, config and test scenes), and 307 interface lines in 37 .tjs scripts (261 confirmed
+    /// by an independent regex probe; the rest are calls split over several lines and @"…" strings). They include the
+    /// 16 dialog messages of main/nocfchkdialog.tjs that aren't also lookup keys (19, less 3 that MyYesNoDialog.tjs
+    /// and backlog.tjs look up) and the help line of main/ezsave.tjs, which a second probe counts. The 308th, in
+    /// startup.tjs, is left out because the game reads that file before any patch (from its extracted folder, which
+    /// doesn't show that, it's counted). 366 interface images: 292 in uipsd/, 47 in image/, 12 in sysscn/, 7 in main/,
+    /// 5 in system/ and 3 in scenario/.</item>
     /// <item><b>meiki:</b> 24,538 story lines in 97 .ks scripts, and 93 interface lines in 6 .tjs scripts (74 confirmed
     /// by an independent regex probe). 214 images in image/ and 5 in system/.</item>
     /// <item><b>tsukikage:</b> 13,806 scenario lines in 87 .scn files (13,780 dialogue lines and 26 choices, as the
-    /// scn_survey.py probe counts them), 137 lines of help and config pages in 3 .ks scripts, and 11 interface lines in
-    /// the 4 of its plain .tjs scripts that have any; 179 others are compiled. 421 interface images: 122 PNG files (88
-    /// in image/) and the 299 layers with a picture of the 12 menus in uipsd/*.pimg, as the pimg_survey.py probe
-    /// counts them.</item>
+    /// scn_survey.py probe counts them), 137 lines of help and config pages in 3 .ks scripts, and 345 interface lines in
+    /// the 6 of its plain .tjs scripts that have any (179 others are compiled): 11 menu lines; 16 question messages, 4
+    /// help lines and the flowchart's note for an unread scene in main/custom.tjs and default.tjs; and 313 lines of the
+    /// flowchart in main/scnchartdata.tjs, as a line-by-line probe counts them (27 dates, 85 headings, 88 summaries
+    /// of 227 literals, 9 chapters, 81 box labels and 23 choices; the 24th is only "…"). 421 interface images: 122
+    /// PNG files (88 in image/) and the 299 layers with a picture of the 12 menus in uipsd/*.pimg, as the
+    /// pimg_survey.py probe counts them.</item>
     /// <item><b>sinclient:</b> decrypted with the keys vnt works out. 33,453 story lines in 239 line-mode .ks scripts
     /// (the ks_survey.py probe counts 33,447: the 6 more are in test.ks, a developer test scene no script loads, with
     /// line continuations and click tags at line starts), 132 lines of the help and settings pages of its in-game
@@ -53,9 +59,9 @@ public sealed class KiriKiriGameTests
     private static readonly Dictionary<string, string[]> Unpacked = new()
     {
         ["beyond-clouds"] = ["Found 50,850 lines in 154 scripts.", "Found 337 interface images to edit"],
-        ["nikuniku"] = ["Found 17,874 lines in 110 scripts.", "Found 366 interface images to edit"],
+        ["nikuniku"] = ["Found 17,891 lines in 112 scripts.", "Found 366 interface images to edit"],
         ["meiki"] = ["Found 24,631 lines in 103 scripts.", "Found 219 interface images to edit"],
-        ["tsukikage"] = ["Found 13,954 lines in 94 scripts.", "Found 421 interface images to edit"],
+        ["tsukikage"] = ["Found 14,288 lines in 96 scripts.", "Found 421 interface images to edit"],
         ["sinclient"] = ["Found 33,855 lines in 267 scripts.", "Found 406 interface images to edit"],
     };
 
@@ -305,11 +311,10 @@ public sealed class KiriKiriGameTests
         await ExtractNikunikuAsync(game, extracted, ".scn", ".ks", ".tjs", ".otf", ".ttf");
 
         CliResult unpack = await cli.RunOkAsync("unpack", "--from-folder", extracted);
-        // 17,417 scenario lines in 69 .scn files, 167 lines in 6 .ks scripts (help, config and test scenes), and 291
-        // interface lines in 36 .tjs scripts (261 confirmed by an independent regex probe; the rest are calls split over
-        // several lines and @"…" strings). A folder doesn't show that startup.tjs is read before any patch, so its line
-        // counts here.
-        StringAssert.Contains(unpack.Out, "Found 17,875 lines in 111 scripts.");
+        // 17,417 scenario lines in 69 .scn files, 167 lines in 6 .ks scripts (help, config and test scenes), and 308
+        // interface lines in 38 .tjs scripts (see Unpacked). A folder doesn't show that startup.tjs is read before any
+        // patch, so its line counts here.
+        StringAssert.Contains(unpack.Out, "Found 17,892 lines in 113 scripts.");
         StringAssert.Contains(unpack.Out, "Word wrap: 700 px with fonts/SourceHanSansJP-Bold.otf at 26 px");
         StringAssert.Contains(unpack.Out, "'vnt repack' will encrypt the patch to match, using the key of sysscn/SourceHanSansJP-Heavy.otf");
 
@@ -317,7 +322,7 @@ public sealed class KiriKiriGameTests
         const string id = "scn/s101.txt.scn#s0.t6";
         const string english = "By the laws of the human side, nearly every crime there is had been committed by their hands.";
         FakeGame.Translate(Path.Combine(project, "translation", "scn", "s101.txt.scn.json"), new() { [id] = english });
-        StringAssert.Contains((await cli.RunOkAsync("import")).Out, "1 of 17,875 lines translated");
+        StringAssert.Contains((await cli.RunOkAsync("import")).Out, "1 of 17,892 lines translated");
         CliResult repack = await cli.RunOkAsync("repack");
         StringAssert.Contains(repack.Out, "Patched 1 script with 1 translated line.");
         StringAssert.Contains(repack.Out, "(encrypted to match the game's archives, with the key of sysscn/SourceHanSansJP-Heavy.otf)");

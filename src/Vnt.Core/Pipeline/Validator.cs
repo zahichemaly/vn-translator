@@ -111,10 +111,12 @@ public sealed class Validator
                     }
                 }
 
+                // A line break between a term's words (a pre-broken summary, say) still counts as using it.
+                string flat = terms.Count == 0 ? unit.Translation : unit.Translation.ReplaceLineEndings(" ");
                 foreach (GlossaryTerm term in terms)
                 {
                     if (unit.Source.Contains(term.Source, StringComparison.Ordinal)
-                        && !unit.Translation.Contains(term.Translation, StringComparison.OrdinalIgnoreCase))
+                        && !flat.Contains(term.Translation, StringComparison.OrdinalIgnoreCase))
                     {
                         Add(IssueSeverity.Warning, $"the Japanese has '{term.Source}', but the translation doesn't use '{term.Translation}'");
                     }

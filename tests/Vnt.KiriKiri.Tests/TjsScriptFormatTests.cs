@@ -191,6 +191,157 @@ public sealed class TjsScriptFormatTests
         CollectionAssert.AreEqual(utf16.Select(u => u.Source).ToArray(), shiftJis.Select(u => u.Source).ToArray());
     }
 
+    /// <summary>
+    /// Question dialogs' messages, keyed Ask… or Done… (main/custom.tjs of the fourth test game, main/nocfchkdialog.tjs
+    /// of the second), help lines and the flowchart's note for a scene not read yet. Not other names ending in "Text":
+    /// the debug console's status line and the clipboard.
+    /// </summary>
+    [TestMethod]
+    public void Extract_FindsQuestionMessagesAndHelpTexts()
+    {
+        const string text = """
+            var replace = %[
+            AskExit:      "終了します",
+            DoneQSave:    "セーブしました",
+            AskTitle:     "title",
+            Asking:       "見えない",
+            ];
+            var messages = %[ "AskLoad" => "ロードしますか？" ];
+            var _editHelpText = %[
+                "edit"   => "編集するデータを指定してください",
+            ];
+            var helpText = "←ドロップしてロード";
+            with (SystemConfig) { .scnChartUnseenText = "※未読シナリオです"; }
+            statusText = "上が最新ログ";
+            Clipboard.asText = "失敗しました";
+            yesnoMap["セーブしますか？"] = "AskSave";
+            """;
+
+        IReadOnlyList<TextUnit> units = Extract(text.ReplaceLineEndings("\n"));
+
+        CollectionAssert.AreEqual(
+            new[] { "終了します", "セーブしました", "ロードしますか？", "編集するデータを指定してください", "←ドロップしてロード", "※未読シナリオです" },
+            units.Select(u => u.Source).ToArray());
+        CollectionAssert.AreEqual(
+            new[] { "yes/no question", "message box", "yes/no question", "help text", "help text", "message" },
+            units.Select(u => u.Context.Note).ToArray());
+    }
+
+    private const string ChartPath = "main/scnchartdata.tjs";
+
+    /// <summary>
+    /// A scenario chart's data file, in the form of the fourth test game's main/scnchartdata.tjs: each scene's date,
+    /// heading and summary, and the flowchart's chapters, box labels and choices. Line numbers matter for the IDs.
+    /// </summary>
+    private static readonly string Chart = """
+        (const) %[
+            "captions" => (const) %[
+                "00_01" => (const) [
+                    "８月３日",
+                    "８月３日　昼"
+                ],
+                "00_01*start" => (const) [
+                    "子供の頃を過ごした街に帰ってき",
+                    "た。零は零のままだった。"
+                ],
+                "00_a" => (const) [
+                    "After That",
+                    "８月５日夜"
+                ],
+                "00_19*start" => (const) [
+                    "他人の空似、だ。"
+                ]
+            ],
+            "chain" => (const) %[
+                "00_01*select" => (const) [
+                    "rei_03*start1"
+                ]
+            ],
+            "items" => (const) [
+                (const) [
+                    (const) %[
+                        "name" => "８月３日",
+                        "type" => "chapter"
+                    ],
+                    (const) %[
+                        "comment" => "一つの\n終わり",
+                        "id" => "00_01*start"
+                    ],
+                    (const) %[
+                        "id" => "00_01*select",
+                        "selects" => (const) [
+                            "屋敷を歩く",
+                            1,
+                            "ベッドで休む",
+                            2
+                        ]
+                    ]
+                ]
+            ],
+            "routes" => (const) [
+                "月影のシミュラクル"
+            ]
+        ]
+        """.ReplaceLineEndings("\n");
+
+    [TestMethod]
+    public void Extract_FindsTheFlowchartsText()
+    {
+        IReadOnlyList<TextUnit> units = _format.Extract(ChartPath, Utf16(Chart), Profile);
+
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                ("#4.0", "８月３日", "flowchart date"),
+                ("#5.0", "８月３日　昼", "flowchart heading (date and time of day), also a box label"),
+                ("#8.0", "子供の頃を過ごした街に帰ってきた。零は零のままだった。", "flowchart scene summary, in a small box: break it into short lines"),
+                ("#13.0", "８月５日夜", "flowchart heading (date and time of day), also a box label"),
+                ("#16.0", "他人の空似、だ。", "flowchart scene summary, in a small box: break it into short lines"),
+                ("#27.1", "８月３日", "flowchart chapter"),
+                ("#31.1", "一つの\n終わり", "flowchart box label: a word or two"),
+                ("#37.0", "屋敷を歩く", "flowchart choice"),
+                ("#39.0", "ベッドで休む", "flowchart choice"),
+            },
+            units.Select(u => (u.Id[ChartPath.Length..], u.Source, u.Context.Note)).ToArray(),
+            "A summary's lines are one, joined where the Japanese filled a line. Routes are looked up by their text.");
+        Assert.AreEqual(0, _format.FindLookupKeys(ChartPath, Utf16(Chart)).Intersect(units.Select(u => u.Source)).Count(),
+            "A summary of one line, (const) [\"…\"], isn't an index.");
+    }
+
+    [TestMethod]
+    public void Extract_ReadsFlowchartDataOnlyInAChartsFile()
+    {
+        string notAChart = Chart.Replace("\"chain\"", "\"links\"", StringComparison.Ordinal);
+
+        Assert.AreEqual(0, _format.Extract(ChartPath, Utf16(notAChart), Profile).Count);
+    }
+
+    [TestMethod]
+    public void Inject_PutsASummaryInOneLiteral()
+    {
+        IReadOnlyList<TextUnit> units = _format.Extract(ChartPath, Utf16(Chart), Profile);
+        var translations = new Dictionary<string, string>
+        {
+            [ChartPath + "#8.0"] = "I came back to the town\nof my childhood.",
+            [ChartPath + "#31.1"] = "An\nEnding",
+            [ChartPath + "#37.0"] = "Walk the mansion",
+        };
+
+        byte[] patched = _format.Inject(ChartPath, Utf16(Chart), new PatchContent(translations, PatchContent.NoNames), Profile);
+
+        string text = KiriKiriText.Decode(patched).Text;
+        StringAssert.Contains(text, "\"00_01*start\" => (const) [\n            \"I came back to the town\\nof my childhood.\"\n        ],\n",
+            "The game joins a summary's lines with \"\\n\": one literal shows the same.");
+        StringAssert.Contains(text, "\"comment\" => \"An\\nEnding\",");
+        StringAssert.Contains(text, "\"Walk the mansion\",\n                    1,");
+        CollectionAssert.AreEqual(
+            units.Where(u => !translations.ContainsKey(u.Id)).Select(u => u.Source).ToArray(),
+            _format.Extract(ChartPath, patched, Profile).Select(u => u.Source).ToArray());
+
+        byte[] same = _format.Inject(ChartPath, Utf16(Chart), new PatchContent(units.ToDictionary(u => u.Id, u => u.Source), PatchContent.NoNames), Profile);
+        Assert.AreEqual(Chart, KiriKiriText.Decode(same).Text, "The Japanese put back changes nothing.");
+    }
+
     [TestMethod]
     public void TranslationRules_ExplainInterfaceLinesAndShortcutKeys()
     {

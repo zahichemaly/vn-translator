@@ -198,6 +198,22 @@ public sealed class TranslationWorkflowTests
     }
 
     [TestMethod]
+    public async Task Validate_AcceptsAGlossaryTermBrokenAcrossLines()
+    {
+        (TestCli cli, _, string project) = await ExportedAsync();
+        using (cli)
+        {
+            File.WriteAllText(Path.Combine(project, "glossary.json"),
+                """{ "terms": [ { "source": "天気", "translation": "fine weather" } ] }""");
+            FakeGame.Translate(TranslationFile(project, Ch01), new() { [$"{Ch01}#0002"] = "Such fine\nweather today." });
+
+            CliResult validate = await cli.RunOkAsync("validate");
+
+            AssertMentions(validate.Out, "Checked 1 translated line: 0 errors, 0 warnings.");
+        }
+    }
+
+    [TestMethod]
     public async Task Validate_WithoutProblems_Succeeds()
     {
         (TestCli cli, _, string project) = await ExportedAsync();

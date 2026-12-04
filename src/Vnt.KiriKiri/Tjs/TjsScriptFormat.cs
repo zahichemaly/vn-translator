@@ -15,7 +15,12 @@ namespace Vnt.KiriKiri.Tjs;
 /// <list type="bullet">
 /// <item>arguments of <c>KAGMenuItem</c>, <c>MenuItem</c>, <c>askYesNo</c>, <c>inform</c> and <c>confirm</c>;</item>
 /// <item>values of <c>caption</c>, <c>hint</c>, <c>title</c> and <c>message</c>, assigned (<c>.caption = "…"</c>) or in a
-/// dictionary (<c>caption:"…"</c>, <c>"caption" =&gt; "…"</c>).</item>
+/// dictionary (<c>caption:"…"</c>, <c>"caption" =&gt; "…"</c>);</item>
+/// <item>in the same forms, the messages of question dialogs, keyed <c>Ask…</c> or <c>Done…</c>
+/// (<c>AskExit: "終了します"</c>), and values of names ending in <c>HelpText</c> or <c>UnseenText</c>, or of the
+/// dictionary assigned to one (<c>var _editHelpText = %[ "edit" =&gt; "…" ]</c>);</item>
+/// <item>in a scenario chart's data file (<see cref="IsChartData"/>), the flowchart's dates, headings, scene summaries,
+/// chapter names, box labels and choices.</item>
 /// </list>
 /// A literal counts only when it's the whole value: pieces of <c>"a" + b</c> or <c>"…".sprintf()</c> are left alone.
 /// Text that a script also uses as a key (<see cref="FindLookupKeys"/>) is left out by <c>unpack</c>: the first test
@@ -23,9 +28,10 @@ namespace Vnt.KiriKiri.Tjs;
 /// </para>
 /// <para>
 /// Line IDs are <c>path#line.n</c>: the n-th string literal (from 0) that starts on that line, counting every literal,
-/// so IDs don't move when the rules above change. In the text translators see, <c>\n</c> is a line break, and tabs,
-/// <c>${…}</c> expressions in <c>@"…"</c> strings and <c>%s</c>-style codes are placeholders. Translations are written
-/// back with TJS escapes, in a script saved as UTF-16 with a byte order mark.
+/// so IDs don't move when the rules above change. A flowchart scene summary, split over several literals, is one line
+/// with the ID of its first. In the text translators see, <c>\n</c> is a line break, and tabs, <c>${…}</c> expressions
+/// in <c>@"…"</c> strings and <c>%s</c>-style codes are placeholders. Translations are written back with TJS escapes, in
+/// a script saved as UTF-16 with a byte order mark.
 /// </para>
 /// </summary>
 public sealed partial class TjsScriptFormat : IScriptFormat
@@ -49,6 +55,16 @@ public sealed partial class TjsScriptFormat : IScriptFormat
         ["message"] = "message",
     };
 
+    /// <summary>
+    /// Endings of names whose string value the player sees, or the values of the dictionary assigned to them: help
+    /// lines, and what the flowchart shows for a scene not read yet (the fourth test game's <c>scnChartUnseenText</c>).
+    /// </summary>
+    private static readonly Dictionary<string, string> DisplayNameEndings = new(StringComparer.Ordinal)
+    {
+        ["HelpText"] = "help text",
+        ["UnseenText"] = "message",
+    };
+
     public string Id => "tjs";
 
     public bool CanHandle(string path) => path.EndsWith(".tjs", StringComparison.OrdinalIgnoreCase);
@@ -66,14 +82,14 @@ public sealed partial class TjsScriptFormat : IScriptFormat
     public IReadOnlyList<TextUnit> Extract(string path, byte[] data, GameProfile profile)
     {
         int order = 0;
-        return Read(path, data)
+        return Lines(Read(path, data))
             .Where(l => l.Note is not null && HasJapanese(l.Source))
             .Select(l => new TextUnit
             {
                 Id = l.Id,
                 Kind = TextKind.System,
                 Source = l.Source,
-                Context = new TextContext(++order, Line: l.Line, Note: l.Note),
+                Context = new TextContext(++order, Line: l.LineNumber, Note: l.Note),
             })
             .ToList();
     }
@@ -90,11 +106,13 @@ public sealed partial class TjsScriptFormat : IScriptFormat
 
         string text = KiriKiriText.Decode(data).Text;
         var edits = new List<(int Start, int End, string Replacement)>();
-        foreach (Literal literal in Read(path, text))
+        foreach (Line line in Lines(Read(path, text)))
         {
-            if (content.Translations.TryGetValue(literal.Id, out string? translation) && translation != literal.Source)
+            if (content.Translations.TryGetValue(line.Id, out string? translation) && translation != line.Source)
             {
-                edits.Add((literal.Start, literal.End, literal.Write(translation)));
+                // A summary's literals become one holding the whole translation, line breaks and all: the game joins
+                // them with "\n", so a single one shows as it is.
+                edits.Add((line.Literals[0].Start, line.Literals[^1].End, line.Literals[0].Write(translation)));
             }
         }
 
@@ -125,10 +143,20 @@ public sealed partial class TjsScriptFormat : IScriptFormat
     private static List<Literal> Read(string path, byte[] data) =>
         IsCompiled(data) ? [] : Read(path, KiriKiriText.Decode(data).Text);
 
+    /// <summary>
+    /// The script's lines for translators, in order: each literal on its own, except a flowchart scene summary, whose
+    /// literals make one line. Their texts are joined without a break: the Japanese is split wherever a line filled up.
+    /// </summary>
+    private static IEnumerable<Line> Lines(List<Literal> literals) =>
+        literals
+            .GroupBy(l => l.Group ?? l.Id, StringComparer.Ordinal)
+            .Select(g => new Line(g.First().Id, string.Concat(g.Select(l => l.Source)), g.First().Line, g.First().Note, [.. g]));
+
     /// <summary>Every string literal in the script, with its ID, its text for translators and where it's shown.</summary>
     private static List<Literal> Read(string path, string text)
     {
         List<TjsToken> tokens = TjsLexer.Tokenize(text);
+        bool chart = IsChartData(tokens);
         var literals = new List<Literal>();
         int line = 0, onLine = 0;
         for (int i = 0; i < tokens.Count; i++)
@@ -146,9 +174,10 @@ public sealed partial class TjsScriptFormat : IScriptFormat
                 continue; // Not closed on its line, or an expression vnt can't show as a placeholder.
             }
 
+            (string? note, string? group) = chart && ChartPlace(tokens, i) is { } place ? place : (NoteFor(tokens, i), null);
             literals.Add(new Literal(
                 $"{path}#{line.ToString(CultureInfo.InvariantCulture)}.{onLine.ToString(CultureInfo.InvariantCulture)}",
-                source, token.Start, token.End, token.Line, embeddable, quote, NoteFor(tokens, i), IsKey(tokens, i)));
+                source, token.Start, token.End, token.Line, embeddable, quote, note, IsKey(tokens, i), group));
         }
 
         return literals;
@@ -170,21 +199,32 @@ public sealed partial class TjsScriptFormat : IScriptFormat
 
         string? note;
         TjsToken? name = i >= 2 ? tokens[i - 2] : null;
-        if (previous.Text == "=" && name is { Kind: TjsTokenKind.Identifier } && DisplayProperties.TryGetValue(name.Text, out note))
+        if (previous.Text == "=" && name is { Kind: TjsTokenKind.Identifier } && NoteForName(name.Text) is { } assigned)
         {
-            return note;
+            return assigned;
         }
 
-        if (previous.Text == ":" && name is { Kind: TjsTokenKind.Identifier } && DisplayProperties.TryGetValue(name.Text, out note)
-            && i >= 3 && tokens[i - 3] is { Kind: TjsTokenKind.Punctuation, Text: "%[" or "," })
+        bool entry = previous.Text == ":" && i >= 3 && tokens[i - 3] is { Kind: TjsTokenKind.Punctuation, Text: "%[" or "," };
+        if (entry && name is { Kind: TjsTokenKind.Identifier } && NoteForName(name.Text) is { } named)
         {
-            return note;
+            return named;
         }
 
         if (previous.Text == "=>" && name is { Kind: TjsTokenKind.String } && Literal.Parse(name) is (string key, _, _)
-            && DisplayProperties.TryGetValue(key, out note))
+            && NoteForName(key) is { } keyed)
         {
-            return note;
+            return keyed;
+        }
+
+        // A value in a dictionary of help lines: var _editHelpText = %[ "edit" => "…" ].
+        if ((entry || previous.Text == "=>")
+            && FindOpener(tokens, i) is int table and >= 2
+            && tokens[table].IsPunctuation("%[")
+            && tokens[table - 1] is { Kind: TjsTokenKind.Punctuation, Text: "=" or ":" }
+            && tokens[table - 2] is { Kind: TjsTokenKind.Identifier } tableName
+            && NoteForEnding(tableName.Text) is { } tabled)
+        {
+            return tabled;
         }
 
         if (previous.Text is "(" or "," or "?" or ":"
@@ -198,6 +238,129 @@ public sealed partial class TjsScriptFormat : IScriptFormat
 
         return null;
     }
+
+    /// <summary>
+    /// What translators are told about the value of a property or dictionary entry called <paramref name="name"/>, or
+    /// null when vnt doesn't know it's shown. <c>Ask…</c> and <c>Done…</c> are the keys of question dialogs' messages,
+    /// as <c>AskExit</c> and <c>DoneQSave</c> (the second and fourth test games).
+    /// </summary>
+    private static string? NoteForName(string name)
+    {
+        if (DisplayProperties.TryGetValue(name, out string? note))
+        {
+            return note;
+        }
+
+        if (IsMessageKey(name, "Ask"))
+        {
+            return "yes/no question";
+        }
+
+        return IsMessageKey(name, "Done") ? "message box" : NoteForEnding(name);
+
+        static bool IsMessageKey(string name, string start) =>
+            name.Length > start.Length && name.StartsWith(start, StringComparison.Ordinal) && char.IsAsciiLetterUpper(name[start.Length]);
+    }
+
+    /// <summary>The note for a name ending as one of <see cref="DisplayNameEndings"/>, whatever the case of its first letter.</summary>
+    private static string? NoteForEnding(string name) =>
+        DisplayNameEndings.FirstOrDefault(e => name.EndsWith(e.Key, StringComparison.OrdinalIgnoreCase)).Value;
+
+    /// <summary>
+    /// A scenario chart's data file, generated by the chart's editor (the fourth test game's main/scnchartdata.tjs): one
+    /// dictionary, whose <c>"captions"</c> give each scene its date and heading (<c>"00_01" =&gt; ["８月３日", "８月３日　昼"]</c>)
+    /// and its summary, split into lines (<c>"00_01*start" =&gt; ["…", "…"]</c>); whose <c>"items"</c> are the flowchart's
+    /// chapters (<c>"name"</c>), scene boxes (<c>"comment"</c>, the label) and choices (<c>"selects"</c>: text, number, …);
+    /// and whose <c>"chain"</c> links them. The rest, as <c>"routes"</c>, is looked up by its text.
+    /// </summary>
+    private static bool IsChartData(List<TjsToken> tokens)
+    {
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i + 1 < tokens.Count; i++)
+        {
+            if (tokens[i].Kind == TjsTokenKind.String && tokens[i + 1].IsPunctuation("=>"))
+            {
+                keys.Add(tokens[i].Text);
+            }
+        }
+
+        return keys.Contains("\"captions\"") && keys.Contains("\"items\"") && keys.Contains("\"chain\"");
+    }
+
+    /// <summary>
+    /// Where the player sees a literal of a scenario chart's data file (<see cref="IsChartData"/>), with the group of
+    /// literals it's part of, or null when it isn't shown.
+    /// </summary>
+    private static (string Note, string? Group)? ChartPlace(List<TjsToken> tokens, int i)
+    {
+        if (i == 0 || i + 1 >= tokens.Count || tokens[i + 1] is not { Kind: TjsTokenKind.Punctuation, Text: "," or "]" })
+        {
+            return null;
+        }
+
+        List<(int Open, string? Key)> containers = Containers(tokens, i);
+        if (containers.Count < 3 || containers[^1].Key is not null || !tokens[containers[^1].Open].IsPunctuation("%["))
+        {
+            return null;
+        }
+
+        (int open, string? key) = containers[0];
+        bool element = tokens[i - 1] is { Kind: TjsTokenKind.Punctuation, Text: "[" or "," } && tokens[open].IsPunctuation("[");
+        switch (containers[^2].Key)
+        {
+            case "captions" when containers.Count == 3 && element && key is not null:
+                if (key.Contains('*', StringComparison.Ordinal))
+                {
+                    return ("flowchart scene summary, in a small box: break it into short lines", "captions/" + key);
+                }
+
+                int index = tokens.Skip(open + 1).Take(i - open - 1).Count(t => t.Kind == TjsTokenKind.String);
+                return (index == 0 ? "flowchart date" : "flowchart heading (date and time of day), also a box label", null);
+
+            case "items" when KeyBefore(tokens, i) is { } own && tokens[open].IsPunctuation("%["):
+                return own switch
+                {
+                    "name" => ("flowchart chapter", null),
+                    "comment" => ("flowchart box label: a word or two", null),
+                    _ => null,
+                };
+
+            case "items" when element && key == "selects":
+                return ("flowchart choice", null);
+
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>
+    /// The brackets a token is inside, innermost first, each with the dictionary key it's the value of
+    /// (<c>"key" =&gt; [ … ]</c>, with or without <c>(const)</c>), or null.
+    /// </summary>
+    private static List<(int Open, string? Key)> Containers(List<TjsToken> tokens, int i)
+    {
+        var containers = new List<(int, string?)>();
+        for (int open = FindOpener(tokens, i); open >= 0; open = FindOpener(tokens, open))
+        {
+            int value = open;
+            if (value >= 3 && tokens[value - 1].IsPunctuation(")") && tokens[value - 2] is { Kind: TjsTokenKind.Identifier, Text: "const" }
+                && tokens[value - 3].IsPunctuation("("))
+            {
+                value -= 3;
+            }
+
+            containers.Add((open, KeyBefore(tokens, value)));
+        }
+
+        return containers;
+    }
+
+    /// <summary>The dictionary key of the value starting at token <paramref name="i"/> (<c>"key" =&gt;</c>), or null.</summary>
+    private static string? KeyBefore(List<TjsToken> tokens, int i) =>
+        i >= 2 && tokens[i - 1].IsPunctuation("=>") && tokens[i - 2] is { Kind: TjsTokenKind.String } key
+            && Literal.Parse(key) is (string text, _, _)
+            ? text
+            : null;
 
     /// <summary>The bracket that the literal is directly inside, or -1 when it's at the top of a statement.</summary>
     private static int FindOpener(List<TjsToken> tokens, int i)
@@ -233,8 +396,8 @@ public sealed partial class TjsScriptFormat : IScriptFormat
     }
 
     /// <summary>
-    /// Whether the literal is used as a key: a dictionary key (<c>"…" =&gt;</c>), an index (<c>["…"]</c>), a
-    /// <c>case</c>, or compared with <c>==</c>, <c>!=</c>, <c>===</c> or <c>!==</c>.
+    /// Whether the literal is used as a key: a dictionary key (<c>"…" =&gt;</c>), an index (<c>["…"]</c>, but not
+    /// <c>(const) ["…"]</c>), a <c>case</c>, or compared with <c>==</c>, <c>!=</c>, <c>===</c> or <c>!==</c>.
     /// </summary>
     private static bool IsKey(List<TjsToken> tokens, int i)
     {
@@ -243,8 +406,10 @@ public sealed partial class TjsScriptFormat : IScriptFormat
         static bool Compares(TjsToken? token) =>
             token is { Kind: TjsTokenKind.Punctuation, Text: "==" or "!=" or "===" or "!==" };
 
+        // (const) [ "…" ] is an array of one, not an index.
+        bool array = i >= 4 && tokens[i - 2].IsPunctuation(")") && tokens[i - 3] is { Kind: TjsTokenKind.Identifier, Text: "const" };
         return next is { Kind: TjsTokenKind.Punctuation, Text: "=>" }
-            || (previous is { Kind: TjsTokenKind.Punctuation, Text: "[" } && next is { Kind: TjsTokenKind.Punctuation, Text: "]" })
+            || (previous is { Kind: TjsTokenKind.Punctuation, Text: "[" } && next is { Kind: TjsTokenKind.Punctuation, Text: "]" } && !array)
             || previous is { Kind: TjsTokenKind.Identifier, Text: "case" }
             || Compares(previous)
             || Compares(next);
@@ -347,13 +512,18 @@ public sealed partial class TjsScriptFormat : IScriptFormat
     [GeneratedRegex(@"%[-+ #0]*(?:\d+|\*)?(?:\.(?:\d+|\*))?[sdiouxXfeEgGc%]")]
     private static partial Regex PrintfCode();
 
+    /// <summary>A line for translators: one literal, or the literals of a flowchart scene summary.</summary>
+    private sealed record Line(string Id, string Source, int LineNumber, string? Note, List<Literal> Literals);
+
     /// <summary>A string literal in a script.</summary>
     /// <param name="Start">Its first character (the <c>@</c> of an embeddable string).</param>
     /// <param name="End">Just after its closing quote.</param>
     /// <param name="Note">Where the player sees it, or null when vnt doesn't know it's shown.</param>
     /// <param name="IsKey">Whether it's used to look something up (see <see cref="IsKey(List{TjsToken}, int)"/>).</param>
+    /// <param name="Group">For the lines of a flowchart scene summary, the summary they belong to; otherwise null.</param>
     private sealed record Literal(
-        string Id, string Source, int Start, int End, int Line, bool Embeddable, char Quote, string? Note, bool IsKey)
+        string Id, string Source, int Start, int End, int Line, bool Embeddable, char Quote, string? Note, bool IsKey,
+        string? Group)
     {
         /// <summary>The literal's raw contents, whether it's embeddable, and its quote; null when it isn't closed.</summary>
         public static (string Body, bool Embeddable, char Quote)? Parse(TjsToken token)

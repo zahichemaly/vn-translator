@@ -141,8 +141,18 @@ From `scn_survey.py`, matching what vnt finds:
   - **Voice panels:** white names on a vertical gradient, painted over row by row from a clean column. The portraits'
     white glow reaches x 180, so the names keep to x 21–177 (Segoe UI Semibold, 19.25 px). The grid uses given
     names only, the panels full names in Western order.
-  - **Still Japanese in `uipsd`:** the sprite viewer's name list (`extra_stand`, `名前/B/オフ` and `オン`) and the
-    title logo on the Replay mode banner (`extra`, `Replayモード/選択中のシーン/10`).
+  - **Found afterwards, done the same day:** the sprite viewer's name list (`extra_stand`, `名前/B/オフ` and `オン`)
+    and the logo on the Replay mode banner (`extra`, `Replayモード/選択中のシーン/10`). No Japanese is left in
+    `uipsd`.
+  - **The name list:** given names, as the dialogue shows them (Seiichi, Rei, Kazuha, Miyu, Shinobu, Kanesada, Sae,
+    Kurenai). Each bar fades out to the right but is even from top to bottom, so the rows under a name are copied
+    from the bar's second row.
+  - **The Replay banner:** the title layer `解放の羽` at 1.19 times its size, top left at (226, 58), over dark red
+    clouds. The old logo's area (its alpha, grown 3 px) was filled from around it by averaging coarse to fine, then
+    the English `解放の羽` layer was placed the same way.
+  - **The banner fades the logo's glow:** the dark letters show fully, but the white glow shows at about
+    (alpha/255)^4 of its alpha, so the red comes through and the white edge stays thin. The English logo gets the
+    same fade (alpha x (alpha/255)^3 on its light pixels).
 
 ### Menu pictures (`.pimg`)
 
