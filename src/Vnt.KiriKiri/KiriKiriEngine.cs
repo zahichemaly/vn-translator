@@ -6,6 +6,7 @@ using Vnt.Core.Text;
 using Vnt.KiriKiri.Ks;
 using Vnt.KiriKiri.Pimg;
 using Vnt.KiriKiri.Scn;
+using Vnt.KiriKiri.Stand;
 using Vnt.KiriKiri.Text;
 using Vnt.KiriKiri.Tjs;
 using Vnt.KiriKiri.Xp3;
@@ -14,7 +15,8 @@ namespace Vnt.KiriKiri;
 
 /// <summary>
 /// KiriKiri 2 / KiriKiri Z: detection, XP3 archives, patch naming, the inspect report, compiled .scn scenarios,
-/// .ks scripts, the interface text in .tjs scripts, and the interface images.
+/// .ks scripts, the interface text in .tjs scripts, the sprite viewer's outfit and expression names, and the interface
+/// images.
 /// </summary>
 public sealed class KiriKiriEngine : IEngine
 {
@@ -26,7 +28,8 @@ public sealed class KiriKiriEngine : IEngine
 
     public IArchiveFormat? Archive { get; } = new Xp3ArchiveFormat();
 
-    public IReadOnlyList<IScriptFormat> ScriptFormats { get; } = [new ScnScriptFormat(), new KsScriptFormat(), new TjsScriptFormat()];
+    public IReadOnlyList<IScriptFormat> ScriptFormats { get; } =
+        [new ScnScriptFormat(), new KsScriptFormat(), new TjsScriptFormat(), new StandInfoFormat()];
 
     /// <summary>KAGEX's <c>.pimg</c> menus: each layer with a picture is offered as a PNG.</summary>
     public IReadOnlyList<IImageContainerFormat> ImageContainers { get; } = [PimgImages];

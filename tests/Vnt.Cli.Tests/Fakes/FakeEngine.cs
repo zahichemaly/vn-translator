@@ -29,7 +29,10 @@ internal sealed class FakeEngine : IEngine
     /// <summary>Tables the game looks speakers up in by name (see <see cref="FakeNameTableFormat"/>).</summary>
     public FakeNameTableFormat NameTables { get; } = new();
 
-    public IReadOnlyList<IScriptFormat> ScriptFormats => [Format, NameTables];
+    /// <summary>Names the game looks sprites up by and a viewer shows (see <see cref="FakeKeyListFormat"/>).</summary>
+    public FakeKeyListFormat KeyLists { get; } = new();
+
+    public IReadOnlyList<IScriptFormat> ScriptFormats => [Format, NameTables, KeyLists];
 
     public double Detect(string gameDirectory) => File.Exists(Path.Combine(gameDirectory, MarkerFile)) ? 1 : 0;
 
@@ -357,15 +360,52 @@ internal sealed class FakeNameTableFormat : IScriptFormat
 }
 
 /// <summary>
+/// Names the game looks sprites up by and a sprite viewer shows, standing in for KAGEX's sprite information files:
+/// <c>*.fakekeys</c>, a name on each line. A script with a <c># shows keys</c> line draws them.
+/// </summary>
+internal sealed class FakeKeyListFormat : IScriptFormat
+{
+    public string Id => "fakekeys";
+
+    public bool HasShownKeys => true;
+
+    public bool CanHandle(string path) => path.EndsWith(".fakekeys", StringComparison.OrdinalIgnoreCase);
+
+    public IReadOnlyList<TextUnit> Extract(string path, byte[] data, GameProfile profile) =>
+        [.. Encoding.UTF8.GetString(data).Split('\n')
+            .Select((name, i) => (Name: name.TrimEnd('\r'), Line: i + 1))
+            .Where(l => l.Name.Length > 0)
+            .Select(l => new TextUnit
+            {
+                Id = $"{path}#{l.Line}",
+                Kind = TextKind.System,
+                Source = l.Name,
+                Context = new TextContext(l.Line, Line: l.Line, Note: "sprite viewer button"),
+            })];
+
+    public byte[] Inject(string path, byte[] data, PatchContent content, GameProfile profile) => data;
+
+    public IReadOnlyList<string> CheckTranslation(string translation) => [];
+}
+
+/// <summary>
 /// UTF-8 text scripts: <c>*label</c> lines, <c># comments</c>, <c>Speaker: text</c> dialogue and plain narration,
-/// <c>&gt; text</c> choices, and <c>@key text</c> lines that use the text as a lookup key.
+/// <c>&gt; text</c> choices, and <c>@key text</c> lines that use the text as a lookup key. A script with a
+/// <c># shows keys</c> line draws the names of <see cref="FakeKeyListFormat"/>: it's given their translations as a
+/// <c># keys: name=English, …</c> line at its end.
 /// </summary>
 internal sealed class FakeScriptFormat : IScriptFormat
 {
     private const string KeyLine = "@key ";
     private const string ChoiceLine = "> ";
+    private const string ShowsKeysLine = "# shows keys";
 
     public string Id => "fakescript";
+
+    public bool CanShowKeys => true;
+
+    public bool ShowsKeys(string path, byte[] data) =>
+        Encoding.UTF8.GetString(data).Split('\n').Any(line => line.TrimEnd('\r') == ShowsKeysLine);
 
     public bool UsesLookupKeys => true;
 
@@ -416,7 +456,13 @@ internal sealed class FakeScriptFormat : IScriptFormat
             }
         }
 
-        return Encoding.UTF8.GetBytes(string.Join('\n', lines));
+        string script = string.Join('\n', lines);
+        if (content.ShownKeys is { Count: > 0 } keys && ShowsKeys(path, data))
+        {
+            script += "# keys: " + string.Join(", ", keys.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => $"{k.Key}={k.Value}")) + "\n";
+        }
+
+        return Encoding.UTF8.GetBytes(script);
     }
 
     /// <summary>A translation starting with '#' would become a comment line.</summary>

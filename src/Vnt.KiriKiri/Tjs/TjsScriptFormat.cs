@@ -1,8 +1,10 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using Vnt.Core;
 using Vnt.Core.Engines;
 using Vnt.Core.Models;
+using Vnt.KiriKiri.Stand;
 using Vnt.KiriKiri.Text;
 
 namespace Vnt.KiriKiri.Tjs;
@@ -32,6 +34,11 @@ namespace Vnt.KiriKiri.Tjs;
 /// with the ID of its first. In the text translators see, <c>\n</c> is a line break, and tabs, <c>${…}</c> expressions
 /// in <c>@"…"</c> strings and <c>%s</c>-style codes are placeholders. Translations are written back with TJS escapes, in
 /// a script saved as UTF-16 with a byte order mark.
+/// </para>
+/// <para>
+/// A script whose sprite viewer draws outfit and expression names as text (<see cref="ShowsKeys"/>) is given the
+/// translations of those names (<see cref="StandInfoFormat"/>): a table of them at its end, which its drawing functions
+/// look each name up in.
 /// </para>
 /// </summary>
 public sealed partial class TjsScriptFormat : IScriptFormat
@@ -65,11 +72,32 @@ public sealed partial class TjsScriptFormat : IScriptFormat
         ["UnseenText"] = "message",
     };
 
+    /// <summary>KAGEX's sprite viewer, which games extend to draw its buttons (see <see cref="FindKeyDrawers"/>).</summary>
+    private const string ViewerClass = "ExtraCharaViewBase";
+
+    /// <summary>The table of translated sprite names a script is given, and the function that looks a name up in it.</summary>
+    private const string ShownKeysTable = "vntShownKeys", ShownKeyFunction = "vntShownKey";
+
     public string Id => "tjs";
 
     public bool CanHandle(string path) => path.EndsWith(".tjs", StringComparison.OrdinalIgnoreCase);
 
     public bool UsesLookupKeys => true;
+
+    public bool CanShowKeys => true;
+
+    /// <summary>Whether the script's sprite viewer draws outfit and expression names as text (see <see cref="FindKeyDrawers"/>).</summary>
+    public bool ShowsKeys(string path, byte[] data)
+    {
+        try
+        {
+            return !IsCompiled(data) && FindKeyDrawers(TjsLexer.Tokenize(KiriKiriText.Decode(data).Text)).Count > 0;
+        }
+        catch (VntException)
+        {
+            return false; // Not text vnt can read.
+        }
+    }
 
     public IReadOnlyList<string> TranslationRules { get; } =
     [
@@ -116,6 +144,17 @@ public sealed partial class TjsScriptFormat : IScriptFormat
             }
         }
 
+        // The sprite viewer draws each name through its table of translations.
+        if (content.ShownKeys is { Count: > 0 } shown && FindKeyDrawers(TjsLexer.Tokenize(text)) is { Count: > 0 } bodies)
+        {
+            foreach (int body in bodies)
+            {
+                edits.Add((body, body, $" text = global.{ShownKeyFunction}(text);"));
+            }
+
+            edits.Add((text.Length, text.Length, ShownKeysScript(shown, text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n")));
+        }
+
         if (edits.Count == 0)
         {
             return data;
@@ -139,6 +178,145 @@ public sealed partial class TjsScriptFormat : IScriptFormat
 
     /// <summary>Compiled TJS (bytecode starting with <c>TJS2</c>), which has no text to read.</summary>
     private static bool IsCompiled(byte[] data) => data.AsSpan().StartsWith("TJS2"u8);
+
+    /// <summary>
+    /// Where a sprite viewer draws its buttons' outfit and expression names (<see cref="StandInfoFormat"/>): the
+    /// functions named <c>draw…Text</c> with a parameter <c>text</c>, in a class that extends KAGEX's viewer
+    /// (<see cref="ViewerClass"/>). The fourth test game's draws every button's name with <c>drawFaceText(lay, text)</c>,
+    /// and its outfits through <c>drawDressText(lay, text)</c>. Each is given by where its body starts, just after its
+    /// <c>{</c>.
+    /// </summary>
+    private static List<int> FindKeyDrawers(List<TjsToken> tokens)
+    {
+        var bodies = new List<int>();
+        for (int i = 0; i + 3 < tokens.Count; i++)
+        {
+            if (tokens[i] is not { Kind: TjsTokenKind.Identifier, Text: "class" }
+                || tokens[i + 2] is not { Kind: TjsTokenKind.Identifier, Text: "extends" }
+                || tokens[i + 3] is not { Kind: TjsTokenKind.Identifier, Text: ViewerClass })
+            {
+                continue;
+            }
+
+            int open = tokens.FindIndex(i + 4, t => t.IsPunctuation("{"));
+            int close = open < 0 ? -1 : MatchingBrace(tokens, open);
+            if (close < 0)
+            {
+                break;
+            }
+
+            for (int j = open + 1; j + 2 < close; j++)
+            {
+                if (tokens[j] is { Kind: TjsTokenKind.Identifier, Text: "function" }
+                    && tokens[j + 1] is { Kind: TjsTokenKind.Identifier } name
+                    && name.Text.Length > "drawText".Length
+                    && name.Text.StartsWith("draw", StringComparison.Ordinal)
+                    && name.Text.EndsWith("Text", StringComparison.Ordinal)
+                    && tokens[j + 2].IsPunctuation("(")
+                    && Parameters(tokens, j + 2) is ({ } parameters, int end)
+                    && parameters.Contains("text")
+                    && end + 1 < close
+                    && tokens[end + 1].IsPunctuation("{"))
+                {
+                    bodies.Add(tokens[end + 1].End);
+                }
+            }
+
+            i = close;
+        }
+
+        return bodies;
+    }
+
+    /// <summary>The names of a function's parameters, from its <c>(</c>, and where its <c>)</c> is; null when it isn't closed.</summary>
+    private static (List<string> Names, int End)? Parameters(List<TjsToken> tokens, int open)
+    {
+        var names = new List<string>();
+        int depth = 0;
+        bool first = true;
+        for (int k = open + 1; k < tokens.Count; k++)
+        {
+            TjsToken token = tokens[k];
+            if (token.Kind == TjsTokenKind.Punctuation)
+            {
+                switch (token.Text)
+                {
+                    case "(" or "[" or "%[" or "{":
+                        depth++;
+                        break;
+                    case ")" when depth == 0:
+                        return (names, k);
+                    case ")" or "]" or "}":
+                        depth--;
+                        break;
+                    case "," when depth == 0:
+                        first = true;
+                        continue;
+                }
+            }
+            else if (first && depth == 0 && token.Kind == TjsTokenKind.Identifier)
+            {
+                names.Add(token.Text);
+            }
+
+            first = false;
+        }
+
+        return null;
+    }
+
+    /// <summary>The <c>}</c> that closes the <c>{</c> at <paramref name="open"/>, or -1.</summary>
+    private static int MatchingBrace(List<TjsToken> tokens, int open)
+    {
+        int depth = 0;
+        for (int k = open; k < tokens.Count; k++)
+        {
+            if (tokens[k].IsPunctuation("{"))
+            {
+                depth++;
+            }
+            else if (tokens[k].IsPunctuation("}") && --depth == 0)
+            {
+                return k;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>
+    /// The table of translated sprite names and the function the drawing functions look a name up with, added at the
+    /// script's end. A name the viewer shows with "１" after it, as the fourth test game shows 笑顔 when there's also a
+    /// 笑顔２, gets its translation with " 1" after it.
+    /// </summary>
+    private static string ShownKeysScript(IReadOnlyDictionary<string, string> shown, string newline)
+    {
+        var table = new Dictionary<string, string>(shown, StringComparer.Ordinal);
+        foreach ((string name, string english) in shown)
+        {
+            if (name[^1] is not (>= '０' and <= '９'))
+            {
+                table.TryAdd(name + "１", english + " 1");
+            }
+        }
+
+        var script = new StringBuilder();
+        script.Append(newline).Append(newline)
+            .Append("// vnt: the sprite viewer draws these English names on its buttons, in place of the names the scripts pick sprites by.")
+            .Append(newline).Append("var ").Append(ShownKeysTable).Append(" = %[").Append(newline);
+        foreach ((string name, string english) in table.OrderBy(e => e.Key, StringComparer.Ordinal))
+        {
+            script.Append('\t').Append(PlainString.Write(name)).Append(" => ").Append(PlainString.Write(english)).Append(',').Append(newline);
+        }
+
+        return script.Append("];").Append(newline)
+            .Append("function ").Append(ShownKeyFunction).Append("(text) { var shown = global.").Append(ShownKeysTable)
+            .Append("[text]; return shown !== void ? shown : text; }").Append(newline)
+            .ToString();
+    }
+
+    /// <summary>Writes text as a plain <c>"…"</c> literal.</summary>
+    private static readonly Literal PlainString = new("", "", 0, 0, 0, false, '"', null, false, null);
 
     private static List<Literal> Read(string path, byte[] data) =>
         IsCompiled(data) ? [] : Read(path, KiriKiriText.Decode(data).Text);

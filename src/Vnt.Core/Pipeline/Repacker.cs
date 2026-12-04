@@ -58,7 +58,8 @@ public sealed record WrapTestInfo(string Script, WrapSettings Settings, double D
 /// <summary>
 /// <c>vnt repack</c>: puts the imported translations and speaker names into copies of the original scripts, wraps
 /// lines to fit the message window, and builds the patch archive. Only scripts that change go into the patch, with
-/// the edited interface images imported into <c>store/images</c>. A test patch (<c>--test</c>, <c>--wrap-test</c>)
+/// the edited interface images imported into <c>store/images</c>. Translated names that the game also looks things up
+/// by (<see cref="IScriptFormat.HasShownKeys"/>) go to the scripts that draw them. A test patch (<c>--test</c>, <c>--wrap-test</c>)
 /// takes its lines from <see cref="TestPatch"/> instead. With <c>--flag-scripts</c>, every script with dialogue goes
 /// in, its first dialogue line showing its name (<see cref="ScriptFlags"/>).
 /// </summary>
@@ -129,6 +130,9 @@ public sealed class Repacker
         Dictionary<string, string> names = isTest
             ? new Dictionary<string, string>(StringComparer.Ordinal)
             : await LoadNamesAsync(project, cancellationToken);
+        (Dictionary<string, string> shownKeys, int shownLines) = isTest
+            ? (new Dictionary<string, string>(StringComparer.Ordinal), 0)
+            : CollectShownKeys(stores, engine);
         WrapTestInfo? testInfo = null;
         TestPatchReport? testReport = null;
         IReadOnlyDictionary<string, string>? speakers = null;
@@ -158,8 +162,10 @@ public sealed class Repacker
                 };
             }
 
+            // A test line in a file of shown names would never be seen: other scripts draw those.
+            List<(StoreFile Store, string Script)> testable = [.. stores.Where(s => !HasShownKeys(engine, s.Store))];
             TestPatchContent content = TestPatch.Build(
-                stores, engine.ScriptFormats, wrap, fitter, options.Test ?? TestPatch.WrapTestCases, options.TestScript,
+                testable, engine.ScriptFormats, wrap, fitter, options.Test ?? TestPatch.WrapTestCases, options.TestScript,
                 options.WrapTest ? "the word-wrap test" : "the test patch", canSetSpeakers);
             speakers = content.Speakers;
 
@@ -194,6 +200,11 @@ public sealed class Repacker
             foreach ((StoreFile store, string script) in stores)
             {
                 IScriptFormat? format = engine.ScriptFormats.FirstOrDefault(f => f.Id == store.Format);
+                if (format is { HasShownKeys: true })
+                {
+                    continue; // Its names go to the scripts that draw them (shownKeys); the file stays as it is.
+                }
+
                 Dictionary<string, string> translations = store.Units
                     .Where(u => u.IsTranslated)
                     .ToDictionary(u => u.Id, u => Fit(u, format), StringComparer.Ordinal);
@@ -213,7 +224,7 @@ public sealed class Repacker
         }
 
         List<(ImageEntry Image, string Stored)> images = isTest ? [] : await FindEditedImagesAsync(project, cancellationToken);
-        if (work.Count == 0 && images.Count == 0)
+        if (work.Count == 0 && images.Count == 0 && shownKeys.Count == 0)
         {
             throw new VntException("Nothing to repack: no translations have been imported yet. Run 'vnt import' first.");
         }
@@ -257,7 +268,7 @@ public sealed class Repacker
             }
 
             byte[] patched = format.Inject(
-                script, await File.ReadAllBytesAsync(rawPath, cancellationToken), new PatchContent(translations, names, speakers), profile);
+                script, await File.ReadAllBytesAsync(rawPath, cancellationToken), new PatchContent(translations, names, speakers, shownKeys), profile);
             string target = SafePaths.Combine(filesDirectory, script);
             FileSystem.EnsureParentDirectory(target);
             await File.WriteAllBytesAsync(target, patched, cancellationToken);
@@ -279,6 +290,37 @@ public sealed class Repacker
 
             packFiles.Add(new PackFile(entryPath, file));
         }
+
+        // The scripts that draw shown names take their translations, even those with no translated lines of their own.
+        if (shownKeys.Count > 0)
+        {
+            HashSet<string> patchedScripts = [.. work.Select(w => w.Script)];
+            foreach ((string path, IScriptFormat format) in FindRawScripts(project, engine, f => f.CanShowKeys))
+            {
+                if (patchedScripts.Contains(path))
+                {
+                    continue;
+                }
+
+                byte[] original = await File.ReadAllBytesAsync(SafePaths.Combine(project.RawDirectory, path), cancellationToken);
+                if (!format.ShowsKeys(path, original))
+                {
+                    continue;
+                }
+
+                byte[] patched = format.Inject(path, original, new PatchContent(new Dictionary<string, string>(), names, null, shownKeys), profile);
+                if (!patched.AsSpan().SequenceEqual(original))
+                {
+                    string target = SafePaths.Combine(filesDirectory, path);
+                    FileSystem.EnsureParentDirectory(target);
+                    await File.WriteAllBytesAsync(target, patched, cancellationToken);
+                    AddFile(path, target);
+                    scriptCount++;
+                }
+            }
+        }
+
+        lineCount += shownLines;
 
         // Tables the game looks speakers up in by name take the translated names too, or it wouldn't find them.
         var tables = new List<string>();
@@ -358,24 +400,54 @@ public sealed class Repacker
     /// The tables in <c>raw/</c> that the game looks speakers up in by name (see <see cref="IScriptFormat.IsNameTable"/>),
     /// by path, with their format.
     /// </summary>
-    internal static List<(string Path, IScriptFormat Format)> FindNameTables(Project project, IEngine engine)
+    internal static List<(string Path, IScriptFormat Format)> FindNameTables(Project project, IEngine engine) =>
+        FindRawScripts(project, engine, f => f.IsNameTable);
+
+    /// <summary>The scripts in <c>raw/</c> whose format matches, by path, with their format.</summary>
+    private static List<(string Path, IScriptFormat Format)> FindRawScripts(Project project, IEngine engine, Func<IScriptFormat, bool> wanted)
     {
-        var tables = new List<(string, IScriptFormat)>();
-        if (!engine.ScriptFormats.Any(f => f.IsNameTable) || !Directory.Exists(project.RawDirectory))
+        var scripts = new List<(string, IScriptFormat)>();
+        if (!engine.ScriptFormats.Any(wanted) || !Directory.Exists(project.RawDirectory))
         {
-            return tables;
+            return scripts;
         }
 
         foreach (string file in Directory.EnumerateFiles(project.RawDirectory, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
         {
             if (SafePaths.Normalize(SafePaths.ToRelative(project.RawDirectory, file)) is { } path
-                && engine.ScriptFormats.FirstOrDefault(f => f.CanHandle(path)) is { IsNameTable: true } format)
+                && engine.ScriptFormats.FirstOrDefault(f => f.CanHandle(path)) is { } format
+                && wanted(format))
             {
-                tables.Add((path, format));
+                scripts.Add((path, format));
             }
         }
 
-        return tables;
+        return scripts;
+    }
+
+    private static bool HasShownKeys(IEngine engine, StoreFile store) =>
+        engine.ScriptFormats.FirstOrDefault(f => f.Id == store.Format) is { HasShownKeys: true };
+
+    /// <summary>
+    /// The translations of the names the game looks things up by and shows (<see cref="IScriptFormat.HasShownKeys"/>),
+    /// Japanese → English, and how many translated lines they come from. A name in several files takes the translation
+    /// of the first, by path; <c>validate</c> warns when the files disagree.
+    /// </summary>
+    internal static (Dictionary<string, string> Keys, int Lines) CollectShownKeys(
+        IEnumerable<(StoreFile Store, string Script)> stores, IEngine engine)
+    {
+        var keys = new Dictionary<string, string>(StringComparer.Ordinal);
+        int lines = 0;
+        foreach ((StoreFile store, _) in stores.Where(s => HasShownKeys(engine, s.Store)).OrderBy(s => s.Script, StringComparer.Ordinal))
+        {
+            foreach (TextUnit unit in store.Units.Where(u => u.IsTranslated))
+            {
+                keys.TryAdd(unit.Source, unit.Translation);
+                lines++;
+            }
+        }
+
+        return (keys, lines);
     }
 
     /// <summary>The interface images with an imported edit in <c>store/images</c>, with the edited file.</summary>

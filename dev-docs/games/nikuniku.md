@@ -84,7 +84,8 @@ The readme gives that patch's line counts (17,394 lines, 23 choices), which matc
   to their checksums. The plugin's own block is kept with the keys, to tie them to the game.
 - **Unpacking from the archives:** 17,874 lines in 110 scripts, one fewer than from the extracted folder: the line
   in `startup.tjs` ("起動に失敗しました: {$e.message}"), which the game reads before any patch, so a translation
-  could never be seen. 366 interface images (292 in `uipsd/`, 47 in `image/`, 12 in `sysscn/`, 7 in `main/`, 5 in
+  could never be seen. Since 2026-12-04, when vnt began offering more interface text (dialog messages), it's 17,891
+  lines in 112 scripts. 366 interface images (292 in `uipsd/`, 47 in `image/`, 12 in `sysscn/`, 7 in `main/`, 5 in
   `system/`, 3 in `scenario/`); the extracted folder had none in an editable format. Word wrap is detected the same:
   700 px, `SourceHanSansJP-Bold.otf` at 26 px, 4 lines.
 - **The patch** is encrypted with the same keys, each file with its own Adler-32, like SINCLIENT's. Checked in the
@@ -96,7 +97,7 @@ The readme gives that patch's line counts (17,394 lines, 23 choices), which matc
 |---|---|---|---|
 | Story scenarios | `data.xp3` → `scn/*.txt.scn` | 69 | PSB version 2, not encrypted inside, not MDF-compressed |
 | Data tables | `scn/charvoice.scn`, `classlist.scn`, `scenelist.scn` | 3 | PSB without scenes, so no text |
-| System / UI scripts | `data.xp3` | 31 `.ks`, 183 `.tjs` | 291 interface lines in 36 `.tjs` scripts, 8 more left out as lookup keys (2026-11-24, [UI-TEXT-AND-IMAGES.md](../UI-TEXT-AND-IMAGES.md)) |
+| System / UI scripts | `data.xp3` | 31 `.ks`, 183 `.tjs` | 307 interface lines in 37 `.tjs` scripts (2026-12-04; 291 in 36 on 2026-11-24, [UI-TEXT-AND-IMAGES.md](../UI-TEXT-AND-IMAGES.md)), 11 more left out as lookup keys |
 | UI data | `data.xp3` | 26 `.csv`, 35 `.func`, 114 `.txt` | Not checked yet |
 | Fonts | `data.xp3` → `sysscn/` | 8 | Six Source Han Sans JP weights (`.otf`), plus `MTLc3m.ttf` and `MTLmr3m.ttf` |
 

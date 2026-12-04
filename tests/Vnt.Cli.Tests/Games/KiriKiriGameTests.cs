@@ -46,7 +46,10 @@ public sealed class KiriKiriGameTests
     /// the 6 of its plain .tjs scripts that have any (179 others are compiled): 11 menu lines; 16 question messages, 4
     /// help lines and the flowchart's note for an unread scene in main/custom.tjs and default.tjs; and 313 lines of the
     /// flowchart in main/scnchartdata.tjs, as a line-by-line probe counts them (27 dates, 85 headings, 88 summaries
-    /// of 227 literals, 9 chapters, 81 box labels and 23 choices; the 24th is only "…"). 421 interface images: 122
+    /// of 227 literals, 9 chapters, 81 box labels and 23 choices; the 24th is only "…"). And the sprite viewer's 173
+    /// outfit and expression names in fgimage.xp3's 13 info/*_info.txt files (info_count.py), which main/custom.tjs
+    /// draws as text. Beyond Clouds has such files too, but draws their names in a way vnt doesn't recognize, so they
+    /// aren't offered. 421 interface images: 122
     /// PNG files (88 in image/) and the 299 layers with a picture of the 12 menus in uipsd/*.pimg, as the
     /// pimg_survey.py probe counts them.</item>
     /// <item><b>sinclient:</b> decrypted with the keys vnt works out. 33,453 story lines in 239 line-mode .ks scripts
@@ -61,7 +64,7 @@ public sealed class KiriKiriGameTests
         ["beyond-clouds"] = ["Found 50,850 lines in 154 scripts.", "Found 337 interface images to edit"],
         ["nikuniku"] = ["Found 17,891 lines in 112 scripts.", "Found 366 interface images to edit"],
         ["meiki"] = ["Found 24,631 lines in 103 scripts.", "Found 219 interface images to edit"],
-        ["tsukikage"] = ["Found 14,288 lines in 96 scripts.", "Found 421 interface images to edit"],
+        ["tsukikage"] = ["Found 14,461 lines in 109 scripts.", "Found 421 interface images to edit"],
         ["sinclient"] = ["Found 33,855 lines in 267 scripts.", "Found 406 interface images to edit"],
     };
 
@@ -77,16 +80,20 @@ public sealed class KiriKiriGameTests
         var profile = new GameProfile(new System.Text.Json.Nodes.JsonObject());
         string raw = Path.Combine(pipeline.Project, "raw");
         int scripts = 0;
-
+        List<(string Path, IScriptFormat Format, byte[] Data)> files = [];
         foreach (string file in Directory.EnumerateFiles(raw, "*", SearchOption.AllDirectories))
         {
             string path = Path.GetRelativePath(raw, file).Replace('\\', '/');
-            if (pipeline.Engine.ScriptFormats.FirstOrDefault(f => f.CanHandle(path)) is not { } format)
+            if (pipeline.Engine.ScriptFormats.FirstOrDefault(f => f.CanHandle(path)) is { } format)
             {
-                continue;
+                files.Add((path, format, File.ReadAllBytes(file)));
             }
+        }
 
-            byte[] data = File.ReadAllBytes(file);
+        // Names the game looks sprites up by count only when a script draws them (Tsukikage's sprite viewer).
+        bool keysShown = files.Any(f => f.Format.CanShowKeys && f.Format.ShowsKeys(f.Path, f.Data));
+        foreach ((string path, IScriptFormat format, byte[] data) in files)
+        {
             IReadOnlyList<TextUnit> units = format.Extract(path, data, profile);
             byte[] same = format.Inject(path, data, new PatchContent(units.ToDictionary(u => u.Id, u => u.Source), PatchContent.NoNames), profile);
 
@@ -94,7 +101,8 @@ public sealed class KiriKiriGameTests
             Assert.AreEqual(units.Count, units.Select(u => u.Id).Distinct().Count(), $"{path}: IDs are unique.");
 
             // A script the game reads before any patch is left out with a warning (SINCLIENT's startup.tjs).
-            bool leftOut = pipeline.Unpack.Err.Contains($" in {path}: the game reads it before any patch", StringComparison.Ordinal);
+            bool leftOut = pipeline.Unpack.Err.Contains($" in {path}: the game reads it before any patch", StringComparison.Ordinal)
+                || (format.HasShownKeys && !keysShown);
             scripts += units.Count > 0 && !leftOut ? 1 : 0;
         }
 

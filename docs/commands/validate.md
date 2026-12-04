@@ -59,6 +59,8 @@ Warnings are worth a look but don't stop anything:
   allowed size. Shorten it, or see [Word wrap](../word-wrap.md#lines-too-long-for-the-window).
 - **Glossary terms not used:** the Japanese has a term from the project's `glossary.json`, but the translation
   doesn't use the agreed English. See [Translation files](../translation-files.md#glossaryjson).
+- **A sprite viewer name translated two ways:** the viewer shows one English for each name, the first one, so
+  pick one (see [Menus and interface](../interface.md#kirikiri-the-sprite-viewers-names)).
 - **Interface pictures of another size** than the original: the game may cut them off or place them wrong.
 - **Pictures that aren't the game's,** in `translation\images`: a copy renamed or moved, which `import` ignores.
 

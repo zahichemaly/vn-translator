@@ -65,6 +65,7 @@ public sealed class Validator
         IReadOnlyList<GlossaryTerm> terms = glossary?.Terms.Where(t => t.Source.Length > 0 && t.Translation.Length > 0).ToList() ?? new List<GlossaryTerm>();
 
         var issues = new List<ValidationIssue>();
+        var shownKeys = new List<(string Script, TextUnit Unit)>();
         int checkedLines = 0, untranslated = 0;
         foreach (string path in paths)
         {
@@ -81,6 +82,10 @@ public sealed class Validator
 
                 checkedLines++;
                 void Add(IssueSeverity severity, string message) => issues.Add(new ValidationIssue(severity, file.Script, unit.Id, message));
+                if (format is { HasShownKeys: true })
+                {
+                    shownKeys.Add((file.Script, unit));
+                }
 
                 if (!Placeholders.Match(unit.Source, unit.Translation))
                 {
@@ -121,6 +126,18 @@ public sealed class Validator
                         Add(IssueSeverity.Warning, $"the Japanese has '{term.Source}', but the translation doesn't use '{term.Translation}'");
                     }
                 }
+            }
+        }
+
+        // A shown name in several files is drawn with one translation, the first file's (Repacker.CollectShownKeys).
+        var firstShown = new Dictionary<string, (string Script, string Translation)>(StringComparer.Ordinal);
+        foreach ((string script, TextUnit unit) in shownKeys.OrderBy(s => s.Script, StringComparer.Ordinal))
+        {
+            if (!firstShown.TryAdd(unit.Source, (script, unit.Translation))
+                && firstShown[unit.Source] is var first && first.Translation != unit.Translation)
+            {
+                issues.Add(new ValidationIssue(IssueSeverity.Warning, script, unit.Id,
+                    $"'{unit.Source}' is translated as '{first.Translation}' in {first.Script}, and the game shows that one everywhere"));
             }
         }
 

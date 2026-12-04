@@ -119,9 +119,11 @@ internal sealed class GamePipeline : IDisposable
         DialogueId = line["id"]!.GetValue<string>();
 
         // Interface lines the format takes this translation for. With a patch that's a new archive, only in a subfolder:
-        // a file at the archive's root may be one the patch can't replace.
+        // a file at the archive's root may be one the patch can't replace. Not names the game looks things up by, whose
+        // files never go into the patch (Tsukikage's sprite viewer names).
         if (files.SelectMany(f => Units(f.Root).Select(u => (f.File, Script: f.Root["script"]!.GetValue<string>(), Unit: u)))
                 .FirstOrDefault(x => Kind(x.Unit) == "system" && Usable(x.Unit) && Takes(x.Script, x.Unit, Interface)
+                    && !Engine.ScriptFormats.First(f => f.CanHandle(x.Script)).HasShownKeys
                     && (Engine.Patch == PatchKind.ReplacesArchive || x.Script.Contains('/', StringComparison.Ordinal))) is { Unit: not null } ui)
         {
             Translate(ui.File, ui.Script, ui.Unit, Interface);

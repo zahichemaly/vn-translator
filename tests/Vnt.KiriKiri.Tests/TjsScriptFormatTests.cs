@@ -348,4 +348,77 @@ public sealed class TjsScriptFormatTests
         Assert.IsTrue(_format.TranslationRules.Any(r => r.Contains("\"kind\": \"system\"", StringComparison.Ordinal)));
         Assert.IsTrue(_format.TranslationRules.Any(r => r.Contains("(&S)", StringComparison.Ordinal)));
     }
+
+    private const string ViewerPath = "main/custom.tjs";
+
+    /// <summary>
+    /// A sprite viewer in the style of the fourth test game's (main/custom.tjs, dev-docs/games/tsukikage.md): it extends
+    /// KAGEX's viewer and draws every button's name as text, outfits through drawDressText.
+    /// </summary>
+    private static readonly string Viewer = """
+        class        CustomExtraCharaView extends ExtraCharaViewBase {
+        	function CustomExtraCharaView { super.ExtraCharaViewBase(...); }
+        	function drawDressText(lay, text) {
+        		if (lay) drawFaceText(lay, text);
+        	}
+        	function drawFaceText(lay, text) {
+        		with (lay) { var elm = %[ x:0, w:.width ]; drawTextKinsokuRect(lay, text, elm); }
+        	}
+        	function drawHelp(lay, text) { lay.drawText(0, 0, text); }
+        	function drawPageText(lay, page) { lay.drawText(0, 0, page); }
+        }
+        function drawFaceText(lay, text) { lay.drawText(0, 0, text); }
+        var help = %[ caption:"立ち絵鑑賞" ];
+        """.ReplaceLineEndings("\n");
+
+    [TestMethod]
+    public void ShowsKeys_WhenTheSpriteViewerDrawsItsNamesAsText()
+    {
+        Assert.IsTrue(_format.CanShowKeys);
+        Assert.IsTrue(_format.ShowsKeys(ViewerPath, Utf16(Viewer)));
+        Assert.IsFalse(_format.ShowsKeys(ViewerPath, Utf16(Viewer.Replace("ExtraCharaViewBase", "ExCVUtil", StringComparison.Ordinal))),
+            "Not the viewer.");
+        Assert.IsFalse(_format.ShowsKeys(ViewerPath, Utf16(Viewer.Replace("lay, text)", "lay, name)", StringComparison.Ordinal))),
+            "Its draw…Text functions don't take a text.");
+        Assert.IsFalse(_format.ShowsKeys(Path, Utf16(Script)));
+        Assert.IsFalse(_format.ShowsKeys(ViewerPath, "TJS2100\0"u8.ToArray()), "Compiled.");
+    }
+
+    [TestMethod]
+    public void Inject_GivesTheSpriteViewerTheTranslatedNames()
+    {
+        var shown = new Dictionary<string, string> { ["私服"] = "Casual", ["笑顔"] = "Smile", ["笑顔２"] = "Smile 2", ["ジト\"目"] = "Half-\"lidded\"" };
+        var translations = new Dictionary<string, string> { [ViewerPath + "#13.0"] = "Sprite Viewer" };
+
+        string text = KiriKiriText.Decode(_format.Inject(ViewerPath, Utf16(Viewer), new PatchContent(translations, PatchContent.NoNames, null, shown), Profile)).Text;
+
+        StringAssert.Contains(text, "function drawDressText(lay, text) { text = global.vntShownKey(text);\n");
+        StringAssert.Contains(text, "function drawFaceText(lay, text) { text = global.vntShownKey(text);\n");
+        Assert.IsFalse(text.Contains("drawHelp(lay, text) { text", StringComparison.Ordinal), "Not a draw…Text function.");
+        Assert.IsTrue(text.EndsWith("""
+            var help = %[ caption:"Sprite Viewer" ];
+
+            // vnt: the sprite viewer draws these English names on its buttons, in place of the names the scripts pick sprites by.
+            var vntShownKeys = %[
+            	"ジト\"目" => "Half-\"lidded\"",
+            	"ジト\"目１" => "Half-\"lidded\" 1",
+            	"私服" => "Casual",
+            	"私服１" => "Casual 1",
+            	"笑顔" => "Smile",
+            	"笑顔１" => "Smile 1",
+            	"笑顔２" => "Smile 2",
+            ];
+            function vntShownKey(text) { var shown = global.vntShownKeys[text]; return shown !== void ? shown : text; }
+
+            """.ReplaceLineEndings("\n"), StringComparison.Ordinal), text);
+        Assert.AreEqual(1, text.Split("function drawFaceText(lay, text) { text =").Length - 1, "The function outside the viewer is left alone.");
+
+        string crlf = KiriKiriText.Decode(_format.Inject(ViewerPath, Utf16(Viewer.ReplaceLineEndings("\r\n")), new PatchContent(new Dictionary<string, string>(), PatchContent.NoNames, null, shown), Profile)).Text;
+        StringAssert.Contains(crlf, "\r\nvar vntShownKeys = %[\r\n\t\"ジト\\\"目\" => ");
+
+        CollectionAssert.AreEqual(Utf16(Viewer), _format.Inject(ViewerPath, Utf16(Viewer), new PatchContent(new Dictionary<string, string>(), PatchContent.NoNames, null, new Dictionary<string, string>()), Profile),
+            "No translated names: nothing changes.");
+        CollectionAssert.AreEqual(Utf16(Script), _format.Inject(Path, Utf16(Script), new PatchContent(new Dictionary<string, string>(), PatchContent.NoNames, null, shown), Profile),
+            "A script without the viewer takes no table.");
+    }
 }

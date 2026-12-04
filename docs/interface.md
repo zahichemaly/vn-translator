@@ -28,7 +28,9 @@ per script, with `"kind": "system"` and a `note` saying where the text appears:
 }
 ```
 
-- **KiriKiri:** the window's menu bar, captions, tooltips and message boxes in the game's `.tjs` scripts.
+- **KiriKiri:** the window's menu bar, captions, tooltips and message boxes in the game's `.tjs` scripts, a
+  flowchart's headings, summaries and labels, and the outfit and expression names of a sprite viewer
+  ([below](#kirikiri-the-sprite-viewers-names)).
 - **Shiina Rio:** the window's menu bar, message boxes for players (such as the request to insert the game disc),
   and `《選択肢》`, the label of the choices you made in the text history. They're in the compiled `.SCN` system
   scripts.
@@ -46,6 +48,32 @@ per script, with `"kind": "system"` and a `note` saying where the text appears:
     `unpack` warns about them.
   - **Text built from pieces** while the game runs, and messages only developers see, such as errors about the
     scripts' own commands, aren't all found.
+
+### KiriKiri: the sprite viewer's names
+
+Some KiriKiri games have a sprite viewer in their extras, with a button for each outfit and expression of a
+character. The names on those buttons come from the game's sprite information files (`…_info.txt`), one per
+character, and are offered from there:
+
+```json
+{
+  "id": "info/02：如月紅a_info.txt#11",
+  "kind": "system",
+  "source": "ジト目",
+  "translation": "Half-lidded",
+  "context": { "order": 4, "line": 11, "note": "sprite viewer: an expression, on a small button" }
+}
+```
+
+- **The game picks sprites by these names,** so vnt never changes those files. `repack` teaches the viewer to
+  show your English instead, and the story keeps working.
+- **One translation per name:** a name such as `通常` comes up in several characters' files, and the viewer shows
+  the same English for it everywhere. `validate` warns when two files translate it differently.
+- **Numbered names:** when a character has `笑顔` and `笑顔２`, the viewer shows the first as `笑顔１`; it gets your
+  translation of `笑顔` with " 1" after it.
+- **Short and on one line:** the buttons are small, and a line break is an error.
+- **Only when vnt can hook the viewer:** in games whose viewer draws these names some other way, they aren't
+  offered.
 
 ### Shiina Rio: a limit for each line
 

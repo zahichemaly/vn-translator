@@ -86,6 +86,25 @@ public interface IScriptFormat
     IReadOnlyList<(string Name, string Problem)> CheckNames(string path, byte[] data, IReadOnlyDictionary<string, string> names) => [];
 
     /// <summary>
+    /// Whether the format's lines are names the game both looks things up by and shows, such as the outfit and
+    /// expression names its scripts pick sprites by, which a sprite viewer draws on its buttons. Translating them where
+    /// they're defined would break the lookups, so <c>repack</c> leaves these files as they are and gives the
+    /// translations to the scripts that draw the names instead (<see cref="ShowsKeys"/>). <c>unpack</c> offers these
+    /// lines only when such a script exists.
+    /// </summary>
+    bool HasShownKeys => false;
+
+    /// <summary>Whether the format's scripts can draw the names of a <see cref="HasShownKeys"/> format (see <see cref="ShowsKeys"/>).</summary>
+    bool CanShowKeys => false;
+
+    /// <summary>
+    /// Whether this script draws names of a <see cref="HasShownKeys"/> format. If so, <see cref="Inject"/> makes it draw
+    /// the translations in <see cref="PatchContent.ShownKeys"/> in their place, and <c>repack</c> puts it into the patch
+    /// even when it has no translated lines of its own.
+    /// </summary>
+    bool ShowsKeys(string path, byte[] data) => false;
+
+    /// <summary>
     /// Whether the format's scripts can use text as lookup keys (see <see cref="FindLookupKeys"/>), so <c>unpack</c>
     /// reads every script of the format for keys before extracting any lines.
     /// </summary>
@@ -108,10 +127,15 @@ public interface IScriptFormat
 /// that translated line shows instead of its own, or an empty string for none. Other lines of the same speaker keep
 /// their name, and <paramref name="Names"/> doesn't apply to these lines.
 /// </param>
+/// <param name="ShownKeys">
+/// Names the game looks things up by and shows (<see cref="IScriptFormat.HasShownKeys"/>) → English, for the scripts
+/// that draw them (<see cref="IScriptFormat.ShowsKeys"/>). Null or empty when none is translated.
+/// </param>
 public sealed record PatchContent(
     IReadOnlyDictionary<string, string> Translations,
     IReadOnlyDictionary<string, string> Names,
-    IReadOnlyDictionary<string, string>? Speakers = null)
+    IReadOnlyDictionary<string, string>? Speakers = null,
+    IReadOnlyDictionary<string, string>? ShownKeys = null)
 {
     public static IReadOnlyDictionary<string, string> NoNames { get; } = new Dictionary<string, string>();
 }

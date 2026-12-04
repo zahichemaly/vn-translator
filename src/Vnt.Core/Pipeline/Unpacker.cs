@@ -294,9 +294,15 @@ public sealed class Unpacker
         }
 
         Dictionary<string, HashSet<string>> keys = await FindLookupKeysAsync(found, rawStaging, cancellationToken);
+        bool keysShown = await AnyShowsKeysAsync(found, rawStaging, cancellationToken);
 
         foreach ((string path, IScriptFormat format) in found)
         {
+            if (format.HasShownKeys && !keysShown)
+            {
+                continue; // No script draws these names, so their translations would never be seen.
+            }
+
             byte[] data = await File.ReadAllBytesAsync(SafePaths.Combine(rawStaging, path), cancellationToken);
             IReadOnlyList<TextUnit> extractedUnits;
             try
@@ -322,7 +328,8 @@ public sealed class Unpacker
                 continue;
             }
 
-            if (extracted.Unreplaceable.Contains(path))
+            // Shown names are drawn by other scripts: their own file never goes into the patch.
+            if (extracted.Unreplaceable.Contains(path) && !format.HasShownKeys)
             {
                 warnings.Add(
                     $"Left out the {FileSystem.Count(extractedUnits.Count, "line")} in {path}: the game reads it before any patch, " +
@@ -384,6 +391,37 @@ public sealed class Unpacker
         }
 
         return keys;
+    }
+
+    /// <summary>
+    /// Whether any script draws the names of a <see cref="IScriptFormat.HasShownKeys"/> format
+    /// (<see cref="IScriptFormat.ShowsKeys"/>), when the game has such names at all.
+    /// </summary>
+    private static async Task<bool> AnyShowsKeysAsync(
+        List<(string Path, IScriptFormat Format)> scripts, string rawStaging, CancellationToken cancellationToken)
+    {
+        if (!scripts.Any(s => s.Format.HasShownKeys))
+        {
+            return false;
+        }
+
+        foreach ((string path, IScriptFormat format) in scripts.Where(s => s.Format.CanShowKeys))
+        {
+            byte[] data = await File.ReadAllBytesAsync(SafePaths.Combine(rawStaging, path), cancellationToken);
+            try
+            {
+                if (format.ShowsKeys(path, data))
+                {
+                    return true;
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Extract reports the script as unreadable.
+            }
+        }
+
+        return false;
     }
 
     /// <summary>

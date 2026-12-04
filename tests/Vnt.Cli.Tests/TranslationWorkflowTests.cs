@@ -395,4 +395,42 @@ public sealed class TranslationWorkflowTests
         Assert.AreEqual("Haru=HARU\nアキ=AKI\n", FakeGame.ReadArchive(Path.Combine(build, "patch.fakearc"))[table]);
         Assert.IsFalse(FakeGame.ReadArchive(Path.Combine(build, "data.fakearc")).ContainsKey(table), "The table goes where the game reads it from.");
     }
+
+    /// <summary>
+    /// Names the game looks sprites up by and a viewer draws, like KAGEX's outfits and expressions, are offered only when
+    /// a script draws them. Their own files stay out of the patch: the script that draws them takes their translations,
+    /// even with no translated line of its own, and validate warns when two files translate a name differently.
+    /// </summary>
+    [TestMethod]
+    public async Task ShownNames_GoToTheScriptThatDrawsThem()
+    {
+        using var cli = new TestCli();
+        string game = FakeGame.Create(cli.Temp);
+        string data = Path.Combine(game, "data.fakearc");
+        const string Rei = "sprites/rei.fakekeys", Kurenai = "sprites/kurenai.fakekeys", Viewer = "system/viewer.fakescript";
+        static byte[] Utf8(string text) => System.Text.Encoding.UTF8.GetBytes(text);
+        FakeGame.AddToArchive(data, new() { [Rei] = Utf8("私服\n笑顔\n"), [Kurenai] = Utf8("私服\n") });
+        string project = cli.ProjectDirectory("Some Game");
+        await cli.RunOkAsync("init", game);
+
+        AssertMentions((await cli.RunOkAsync("unpack")).Out, "Found 5 lines in 2 scripts.");
+
+        FakeGame.AddToArchive(data, new() { [Viewer] = Utf8("# shows keys\n") });
+        AssertMentions((await cli.RunOkAsync("unpack")).Out, "Found 8 lines in 4 scripts.");
+        await cli.RunOkAsync("export");
+        FakeGame.Translate(TranslationFile(project, Rei), new() { [$"{Rei}#1"] = "Casual", [$"{Rei}#2"] = "Smile" });
+        FakeGame.Translate(TranslationFile(project, Kurenai), new() { [$"{Kurenai}#1"] = "Plain clothes" });
+
+        CliResult validate = await cli.RunOkAsync("validate");
+        AssertMentions(validate.Out,
+            $"warning: {Rei}#1: '私服' is translated as 'Plain clothes' in {Kurenai}, and the game shows that one everywhere");
+
+        await cli.RunOkAsync("import");
+        CliResult repack = await cli.RunOkAsync("repack");
+
+        AssertMentions(repack.Out, "Patched 1 script with 3 translated lines.");
+        Dictionary<string, string> patch = FakeGame.ReadArchive(Path.Combine(project, "build", "patch2.fakearc"));
+        Assert.AreEqual("# shows keys\n# keys: 私服=Plain clothes, 笑顔=Smile\n", patch[Viewer]);
+        Assert.IsFalse(patch.ContainsKey(Rei) || patch.ContainsKey(Kurenai), "The scripts still find the sprites by their Japanese.");
+    }
 }

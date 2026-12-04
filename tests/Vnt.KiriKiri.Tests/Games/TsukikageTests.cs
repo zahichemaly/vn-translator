@@ -5,6 +5,8 @@ using Vnt.Core.Models;
 using Vnt.Core.Text;
 using Vnt.KiriKiri.Psb;
 using Vnt.KiriKiri.Scn;
+using Vnt.KiriKiri.Stand;
+using Vnt.KiriKiri.Text;
 using Vnt.KiriKiri.Xp3;
 using Vnt.Testing;
 
@@ -23,11 +25,14 @@ public sealed class TsukikageTests
 
     private static string GameOrSkip() => TestGames.FolderOrSkip("tsukikage");
 
-    /// <summary>The files of data.xp3 with the extension; the other archives hold pictures, movies and voices.</summary>
-    private static async Task<Dictionary<string, byte[]>> ReadFilesAsync(string game, string extension)
+    /// <summary>
+    /// The files of data.xp3, or another archive, whose names end with <paramref name="extension"/>. The other archives
+    /// hold pictures, movies and voices, and fgimage.xp3 the sprites' information files too.
+    /// </summary>
+    private static async Task<Dictionary<string, byte[]>> ReadFilesAsync(string game, string extension, string archive = "data.xp3")
     {
         var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
-        using Xp3Reader reader = Xp3Reader.Open(Path.Combine(game, "data.xp3"));
+        using Xp3Reader reader = Xp3Reader.Open(Path.Combine(game, archive));
         foreach (Xp3Entry entry in reader.Xp3Entries.Where(e => e.Path.EndsWith(extension, StringComparison.OrdinalIgnoreCase)))
         {
             using var buffer = new MemoryStream();
@@ -145,6 +150,37 @@ public sealed class TsukikageTests
         Assert.AreEqual(16, custom.Count(u => u.Context.Line is >= 182 and <= 197 && u.Context.Note == "yes/no question"), "AskTitle … AskMove.");
         Assert.AreEqual(4, custom.Count(u => u.Context.Line is >= 1080 and <= 1083 && u.Context.Note == "help text"), "_editHelpText.");
         Assert.AreEqual("※未読シナリオです", Units("main/default.tjs").Single(u => u.Context.Note == "message").Source);
+    }
+
+    /// <summary>
+    /// The sprite viewer's outfit and expression names (dev-docs/games/tsukikage.md): KAGEX's sprite information files in
+    /// fgimage.xp3, 173 names in 13 files as an independent probe (info_count.py) counts them. They're offered because
+    /// main/custom.tjs draws them as text, through drawDressText and drawFaceText, which look up their translations.
+    /// </summary>
+    [TestMethod]
+    public async Task TheSpriteViewersNames_AreOffered()
+    {
+        string game = GameOrSkip();
+        var format = new StandInfoFormat();
+        Dictionary<string, byte[]> info = await ReadFilesAsync(game, "_info.txt", "fgimage.xp3");
+        List<TextUnit> units = [.. info.SelectMany(f => format.Extract(f.Key, f.Value, Profile))];
+
+        Assert.AreEqual(13, info.Count);
+        Assert.AreEqual(173, units.Count);
+        string[] names = [.. units.Select(u => u.Source).Distinct()];
+        Assert.AreEqual(40, names.Length, "10 outfits and 30 expressions.");
+        CollectionAssert.IsSubsetOf(new[] { "私服", "制服", "着物", "裸", "通常", "ジト目", "爆笑", "笑顔２" }, names);
+
+        const string Custom = "main/custom.tjs";
+        byte[] custom = (await ReadFilesAsync(game, ".tjs"))[Custom];
+        var tjs = new Vnt.KiriKiri.Tjs.TjsScriptFormat();
+        Assert.IsTrue(tjs.ShowsKeys(Custom, custom));
+        string patched = KiriKiriText.Decode(tjs.Inject(Custom, custom, new PatchContent(
+            new Dictionary<string, string>(), PatchContent.NoNames, null, new Dictionary<string, string> { ["ジト目"] = "Half-lidded" }), Profile)).Text;
+        StringAssert.Contains(patched, "function drawDressText(lay, text) { text = global.vntShownKey(text);\r\n");
+        StringAssert.Contains(patched, "function drawFaceText(lay, text) { text = global.vntShownKey(text);\r\n");
+        Assert.AreEqual(2, patched.Split("global.vntShownKey(text)").Length - 1, "Only the viewer's two.");
+        StringAssert.Contains(patched, "\r\nvar vntShownKeys = %[\r\n\t\"ジト目\" => \"Half-lidded\",\r\n");
     }
 
     [TestMethod]

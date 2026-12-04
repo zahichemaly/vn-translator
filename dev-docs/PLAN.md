@@ -205,7 +205,7 @@ other engines can be added later without changing the core.
   - **Seven games pass:** four KiriKiri (Beyond Clouds, Nikuniku, Meiki, Tsukikage) and three Shiina Rio (BLOODY
     RONDO, Libra, NUKITASHI). BLOODY RONDO's tests read its registered install, checked against the probe's digest.
   - **Tsukikage ([tsukikage.md](games/tsukikage.md)):** KiriKiri Z, read without changes; most of its `.tjs` are
-    compiled, so only 11 interface lines are offered.
+    compiled, so only 11 interface lines were offered at first (345 since 2026-12-04, below).
   - **NUKITASHI ([nukitashi.md](games/nukitashi.md)):** needed `UshimitsuCrypt` (from GARbro) and a fix to the key
     search, which took a wrong picture length when the small entries allowed two. Not checked in the game yet.
 - **cxdec keys and KAGEX line mode: built** (2026-11-27), from an eighth test game, SINCLIENT
@@ -272,6 +272,20 @@ other engines can be added later without changing the core.
   - **Confirmed in the game** (2026-12-04): the title menu's buttons, redrawn in English in all three states (as
     drawn, under the mouse, clicked), showed in Tsukikage from a patch built by vnt.
   - **Not done:** TLG6, which Tsukikage doesn't use; loose `.tlg` pictures.
+- **More KiriKiri interface text: built** (2026-12-04), from Tsukikage ([tsukikage.md](games/tsukikage.md),
+  "Interface text").
+  - **Dialog messages and the flowchart:** the yes/no questions and help lines of `main/custom.tjs`, the note in
+    `main/default.tjs`, and the flowchart's headings, summaries and box labels in `main/scnchartdata.tjs`. Tsukikage
+    now offers 345 interface lines in 6 scripts.
+  - **Names the game shows and looks things up by:** the sprite viewer's outfit and expression names, in KAGEX's
+    `info/*_info.txt` (`Stand/StandInfoFormat.cs`). The scenarios pick sprites by them, so the files are never patched
+    (`IScriptFormat.HasShownKeys`). `repack` gives their English to the script that draws them instead
+    (`CanShowKeys`, `PatchContent.ShownKeys`): in `main/custom.tjs`, a table and a hook in the viewer's
+    `drawDressText` and `drawFaceText`. `unpack` offers them only when a script draws them, and `validate` warns when
+    one name gets two translations.
+  - **Tsukikage:** 173 names in 13 files, 40 different ones; `info_survey.py` gives the same. Beyond Clouds draws its
+    names another way, so its counts don't change.
+  - **Not checked in the game:** the sprite viewer's buttons.
 
 ## Decisions
 
@@ -412,6 +426,7 @@ vn-translator/
       Kag/                       KagLexer, KagExtractor, KagInjector, KagProfile
       Psb/                       PsbReader, PsbWriter, PsbValue, PsbNameTree, PsbDocument (MDF)
       Tjs/                       TjsLexer, TjsScriptFormat (the interface text in .tjs scripts)
+      Stand/                     StandInfoFormat (the sprite viewer's outfit and expression names)
       Scn/                       ScnScriptFormat, ScnText (placeholders)
       Profiles/                  default.json (embedded in the exe)
     Vnt.ShiinaRio/               phase 8: RIO.INI, WARC archives, inspect; .TXT scripts next (PHASE-8-SHIINA-RIO.md)
