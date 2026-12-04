@@ -105,6 +105,44 @@ From `scn_survey.py`, matching what vnt finds:
   vnt doesn't offer either file for translation, so those menus stay Japanese.
 - **Redrawn in English (2026-12-04):** the 19 pictures above, at their sizes, with Windows fonts (Arial Rounded MT
   Bold, Century Schoolbook, Century). Not checked in the game yet.
+- **The title logo in English (2026-12-04):** "Tsukikage no Simulacre", subtitle "Wings of Liberation", in Adobe
+  Garamond Pro Bold Italic. Not checked in the game yet.
+  - **Four versions:** `image/titllogo.png` (1280×720, on white), and in `title.pimg` `title/ロゴ` (the title
+    alone), `title/解放の羽` (with the subtitle and a butterfly) and `title/クリア後` (after clearing: a blue
+    butterfly at the top left, no butterfly by the subtitle). `titllogo.png` is `解放の羽` 1.834 times larger.
+  - **The original's look:** near-black ink turning navy at the bottom, white dry-brush scratches mostly near the
+    top, a white glow (about 2 px solid, fading over 7), a thin line through the title, and a spider web over the
+    first letter.
+  - **Changed:** the line runs along the baseline, not through the middle: through English lowercase it hurt
+    reading. The butterflies are copied from the originals; where `羽` hid the subtitle butterfly's body, a body is
+    drawn.
+- **The title buttons in English (2026-12-04):** `title/buttons/main` (New Game, Continue, Load, Flowchart, Settings,
+  Extras, Quit) and `title/buttons/extra` (CG Mode, Sound Mode, Sprite Viewer, Replay Mode, Back), in Adobe Garamond
+  Pro Bold at 28.5 px, every label at one size. Not checked in the game yet.
+  - **Layout:** one label per row, 50 px apart, row centres at y 14, 64, 114 and so on, each centred across the
+    layer. The English keeps those places, so the click areas still match.
+  - **States:** the three states have the same lettering and differ only in colour: `off` black with a light grey
+    `#D9D9D9` halo, `over` cyan `#00C0FF` with a slightly wider black halo, `on` white with a cyan halo. The halo is
+    about 1 px solid, then fades over 3 px.
+  - **Words:** `前回の続きから` (continue from the last play) is "Continue" and `続きから` (the load screen) is "Load".
+    `立ち絵鑑賞モード` is "Sprite Viewer", as the menu items in `main/custom.tjs` call it.
+- **The other menu layers in English (2026-12-04):** 35 layers, each at its size, redrawn over the old lettering. Not
+  checked in the game yet.
+  - **Which:** in `option`, the System and Shortcut tabs, the Tablet tab, the voice panels (`キャラ/0`–`7`) and the
+    voice name grid (`キャラセット`, 3 states). The shortcut help's text (`shortcuthelp`, `ショートカット/文字`). In
+    `saveload`, the help line, the Delete/Edit/Move/Copy buttons (4 states) and the Protect badges. The quick menu's
+    tips (`ボタンの説明/tips`). In `flowchart`, Load Scenario (3 states). In `extra_stand`, the option buttons (3
+    states), `chstate`, `chkeep` and `faceright`. In `extra`, the track names (`サウンドモード/曲名/A`).
+  - **Style:** the menus' cyan labels are `#00C0FF` with a 2 px black outline and leader dots; their existing English
+    ("Enter", "Shift+S", "SLOW") looks like Rockwell, so the new labels are Rockwell. Pills keep their colour and get
+    Rockwell Bold or, where the menu's own letters are sans (the sprite viewer), Segoe UI Bold.
+  - **Backgrounds:** the System tab is `#040404` at alpha `0x99`, the Shortcut and Tablet tabs black at `0x99`; the
+    help text, track names and sprite labels are on transparency, so they are drawn again from scratch.
+  - **Voice panels:** white names on a vertical gradient, painted over row by row from a clean column. The portraits'
+    white glow reaches x 180, so the names keep to x 21–177 (Segoe UI Semibold, 19.25 px). The grid uses given
+    names only, the panels full names in Western order.
+  - **Still Japanese in `uipsd`:** the sprite viewer's name list (`extra_stand`, `名前/B/オフ` and `オン`) and the
+    title logo on the Replay mode banner (`extra`, `Replayモード/選択中のシーン/10`).
 
 ### Menu pictures (`.pimg`)
 
