@@ -63,14 +63,20 @@ internal sealed class GamePipeline : IDisposable
     /// <summary>The speaker of that line, translated to <see cref="Name"/>; null when the game has no speaker names.</summary>
     public string? Speaker { get; private set; }
 
-    /// <summary>The interface image edited, as its path in the game, and its new bytes; null when there's none.</summary>
+    /// <summary>
+    /// The first interface image offered as it is (a PNG, JPEG or BMP file), edited: its path in the game and its new
+    /// bytes; null when there's none.
+    /// </summary>
     public (string Path, byte[] Bytes)? EditedImage { get; private set; }
 
     /// <summary>
-    /// The picture edited when the first interface image is one inside a file in the engine's own format: that file's
-    /// path in the game, the picture's name in it, and its new pixels.
+    /// The first picture inside a file in the engine's own format (a Shiina Rio <c>.S25</c>, a KiriKiri <c>.pimg</c>),
+    /// edited: that file's path in the game, the picture's name in it, and its new pixels; null when there's none.
     /// </summary>
     public (string Container, string Picture, RgbaImage Pixels)? EditedPicture { get; private set; }
+
+    /// <summary>How many interface images were edited: <see cref="EditedImage"/> and <see cref="EditedPicture"/>.</summary>
+    public int EditedImages => (EditedImage is null ? 0 : 1) + (EditedPicture is null ? 0 : 1);
 
     /// <summary>The game's files and their sizes and times, before the pipeline ran.</summary>
     public IReadOnlyList<string> GameFiles { get; }
@@ -92,7 +98,8 @@ internal sealed class GamePipeline : IDisposable
     /// <summary>
     /// Exports, then translates like a translator would: the first spoken line of the story script with the most
     /// dialogue and its speaker's name, the first interface line and the first choice, and edits the first interface
-    /// image. Then imports, validates (no errors) and repacks.
+    /// image offered as it is and the first picture inside a file of the engine's own format (see
+    /// <see cref="EditedImage"/>, <see cref="EditedPicture"/>). Then imports, validates (no errors) and repacks.
     /// </summary>
     public async Task TranslateAndRepackAsync()
     {
@@ -139,29 +146,34 @@ internal sealed class GamePipeline : IDisposable
             File.WriteAllText(namesFile, names.ToJsonString());
         }
 
+        // The first PNG offered as it is, and the first picture inside a file of the engine's own format.
         string images = Path.Combine(translation, "images");
-        if (Directory.Exists(images) && Directory.EnumerateFiles(images, "*.png", SearchOption.AllDirectories).Order(StringComparer.Ordinal).FirstOrDefault() is { } picture)
+        if (Directory.Exists(images))
         {
-            string path = Path.GetRelativePath(images, picture).Replace('\\', '/');
-            JsonObject entry = JsonNode.Parse(File.ReadAllText(Path.Combine(Project, "store", "images.json")))!["images"]!.AsArray()
-                .Select(i => i!.AsObject()).Single(i => i["path"]!.GetValue<string>() == path);
-            if (entry["container"] is { } container)
+            Dictionary<string, JsonObject> entries = JsonNode.Parse(File.ReadAllText(Path.Combine(Project, "store", "images.json")))!["images"]!
+                .AsArray().Select(i => i!.AsObject()).ToDictionary(i => i["path"]!.GetValue<string>(), StringComparer.Ordinal);
+            foreach (string picture in Directory.EnumerateFiles(images, "*.png", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
             {
-                // A picture vnt converted from the engine's own format counts as edited only when its pixels change.
-                RgbaImage pixels = Png.Decode(File.ReadAllBytes(picture));
-                for (int i = 0; i < Math.Min(pixels.Pixels.Length, 4 * 16); i += 4)
+                string path = Path.GetRelativePath(images, picture).Replace('\\', '/');
+                JsonObject entry = entries[path];
+                if (entry["container"] is { } container && EditedPicture is null)
                 {
-                    (pixels.Pixels[i], pixels.Pixels[i + 1], pixels.Pixels[i + 2], pixels.Pixels[i + 3]) = (255, 0, (byte)i, 255);
-                }
+                    // A picture vnt converted from the engine's own format counts as edited only when its pixels change.
+                    RgbaImage pixels = Png.Decode(File.ReadAllBytes(picture));
+                    for (int i = 0; i < Math.Min(pixels.Pixels.Length, 4 * 16); i += 4)
+                    {
+                        (pixels.Pixels[i], pixels.Pixels[i + 1], pixels.Pixels[i + 2], pixels.Pixels[i + 3]) = (255, 0, (byte)i, 255);
+                    }
 
-                File.WriteAllBytes(picture, Png.Encode(pixels));
-                EditedPicture = (container.GetValue<string>(), entry["picture"]!.GetValue<string>(), pixels);
-            }
-            else
-            {
-                byte[] edited = [.. File.ReadAllBytes(picture), 0];
-                File.WriteAllBytes(picture, edited);
-                EditedImage = (path, edited);
+                    File.WriteAllBytes(picture, Png.Encode(pixels));
+                    EditedPicture = (container.GetValue<string>(), entry["picture"]!.GetValue<string>(), pixels);
+                }
+                else if (entry["container"] is null && EditedImage is null)
+                {
+                    byte[] edited = [.. File.ReadAllBytes(picture), 0];
+                    File.WriteAllBytes(picture, edited);
+                    EditedImage = (path, edited);
+                }
             }
         }
 

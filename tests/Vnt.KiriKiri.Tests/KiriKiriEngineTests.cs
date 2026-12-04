@@ -119,8 +119,10 @@ public sealed class KiriKiriEngineTests
         Assert.IsTrue(_engine.IsUiImage(data, "image/BI03.JPG"));
         Assert.IsTrue(_engine.IsUiImage(null, "sysscn/brows_back.png"), "Files from a folder have no archive.");
         Assert.IsTrue(_engine.IsUiImage(@"D:\Game\patch.xp3", "title_new.png"), "New in a flat patch: nothing says it's art.");
+        Assert.IsTrue(_engine.IsUiImage(data, "uipsd/title.pimg"), "Tsukikage's menus: each layer is offered as a PNG.");
 
-        Assert.IsFalse(_engine.IsUiImage(data, "fgimage/いろは１/a.tlg"), "KiriKiri's own format can't be edited.");
+        Assert.IsFalse(_engine.IsUiImage(@"D:\Game\evimage.xp3", "ev01.pimg"), "Layered CGs are art.");
+        Assert.IsFalse(_engine.IsUiImage(data, "fgimage/いろは１/a.tlg"), "A loose .tlg picture isn't offered.");
         Assert.IsFalse(_engine.IsUiImage(data, "bgimage/bg01.jpg"));
         Assert.IsFalse(_engine.IsUiImage(@"D:\Game\evimage.xp3", "ev_mina_01a.png"), "The first test game's CGs, at the archive's root.");
         Assert.IsFalse(_engine.IsUiImage(data, "kao/face01.png"), "The third test game's faces.");

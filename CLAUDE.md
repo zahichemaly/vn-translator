@@ -9,7 +9,8 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
 
 - **`src/Vnt.Core`:** engine-agnostic: models, the unpack/export/import/repack/install pipeline, storage, word wrap
   (`Text/`), and images (`Images/`: our own PNG writer and reader, and the hook for an engine's own image formats).
-- **`src/Vnt.KiriKiri`:** XP3 archives (`Xp3/`), PSB and `.scn` scenarios (`Psb/`, `Scn/`), KAG text decoding, fonts.
+- **`src/Vnt.KiriKiri`:** XP3 archives (`Xp3/`), PSB and `.scn` scenarios (`Psb/`, `Scn/`), KAG text decoding, fonts,
+  and `.pimg` menus (`Pimg/`), whose layers are TLG5 pictures (`Tlg/`).
   - **cxdec encryption:** `Xp3/Cxdec.cs` (ported from GARbro), and `Xp3/CxdecKeySearch.cs`, which works out a game's
     keys from its plugin and archives.
   - **`Xp3/KnownCxdecBlocks.json`:** the control blocks of the 63 cxdec games whose plugin hides it, built into

@@ -1,6 +1,7 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Vnt.Cli.Tests.Fakes;
 using Vnt.Core.Engines;
+using Vnt.Core.Images;
 using Vnt.Core.Models;
 using Vnt.KiriKiri;
 using Vnt.KiriKiri.Ks;
@@ -39,7 +40,9 @@ public sealed class KiriKiriGameTests
     /// by an independent regex probe). 214 images in image/ and 5 in system/.</item>
     /// <item><b>tsukikage:</b> 13,806 scenario lines in 87 .scn files (13,780 dialogue lines and 26 choices, as the
     /// scn_survey.py probe counts them), 137 lines of help and config pages in 3 .ks scripts, and 11 interface lines in
-    /// the 4 of its plain .tjs scripts that have any; 179 others are compiled.</item>
+    /// the 4 of its plain .tjs scripts that have any; 179 others are compiled. 421 interface images: 122 PNG files (88
+    /// in image/) and the 299 layers with a picture of the 12 menus in uipsd/*.pimg, as the pimg_survey.py probe
+    /// counts them.</item>
     /// <item><b>sinclient:</b> decrypted with the keys vnt works out. 33,453 story lines in 239 line-mode .ks scripts
     /// (the ks_survey.py probe counts 33,447: the 6 more are in test.ks, a developer test scene no script loads, with
     /// line continuations and click tags at line starts), 132 lines of the help and settings pages of its in-game
@@ -52,7 +55,7 @@ public sealed class KiriKiriGameTests
         ["beyond-clouds"] = ["Found 50,850 lines in 154 scripts.", "Found 337 interface images to edit"],
         ["nikuniku"] = ["Found 17,874 lines in 110 scripts.", "Found 366 interface images to edit"],
         ["meiki"] = ["Found 24,631 lines in 103 scripts.", "Found 219 interface images to edit"],
-        ["tsukikage"] = ["Found 13,954 lines in 94 scripts.", "Found 122 interface images to edit"],
+        ["tsukikage"] = ["Found 13,954 lines in 94 scripts.", "Found 421 interface images to edit"],
         ["sinclient"] = ["Found 33,855 lines in 267 scripts.", "Found 406 interface images to edit"],
     };
 
@@ -147,7 +150,24 @@ public sealed class KiriKiriGameTests
         if (pipeline.EditedImage is ({ } image, byte[] bytes))
         {
             CollectionAssert.AreEqual(bytes, await ReadAsync(image), image);
-            StringAssert.Contains(pipeline.Repack.Out, "Added 1 edited interface image.");
+        }
+
+        // A .pimg layer: the patch holds the menu with that picture changed and every other one as it was.
+        if (pipeline.EditedPicture is ({ } container, { } picture, { } pixels))
+        {
+            IImageContainerFormat format = pipeline.Engine.ImageContainers.Single(f => f.CanHandle(container));
+            IImageContainer patched = format.Open(await ReadAsync(container));
+            IImageContainer original = format.Open(File.ReadAllBytes(Path.Combine(pipeline.Project, "raw", container)));
+            CollectionAssert.AreEqual(original.Pictures.ToArray(), patched.Pictures.ToArray());
+            foreach (string name in original.Pictures)
+            {
+                Assert.IsTrue(patched.Decode(name).LooksLike(name == picture ? pixels : original.Decode(name)), name);
+            }
+        }
+
+        if (pipeline.EditedImages > 0)
+        {
+            StringAssert.Contains(pipeline.Repack.Out, pipeline.EditedImages == 1 ? "Added 1 edited interface image." : $"Added {pipeline.EditedImages} edited interface images.");
         }
 
         pipeline.AssertNothingInstalled();

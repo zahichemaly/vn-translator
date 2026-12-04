@@ -4,6 +4,7 @@ using Vnt.Core.Engines;
 using Vnt.Core.Images;
 using Vnt.Core.Text;
 using Vnt.KiriKiri.Ks;
+using Vnt.KiriKiri.Pimg;
 using Vnt.KiriKiri.Scn;
 using Vnt.KiriKiri.Text;
 using Vnt.KiriKiri.Tjs;
@@ -26,6 +27,11 @@ public sealed class KiriKiriEngine : IEngine
     public IArchiveFormat? Archive { get; } = new Xp3ArchiveFormat();
 
     public IReadOnlyList<IScriptFormat> ScriptFormats { get; } = [new ScnScriptFormat(), new KsScriptFormat(), new TjsScriptFormat()];
+
+    /// <summary>KAGEX's <c>.pimg</c> menus: each layer with a picture is offered as a PNG.</summary>
+    public IReadOnlyList<IImageContainerFormat> ImageContainers { get; } = [PimgImages];
+
+    private static PimgFormat PimgImages { get; } = new();
 
     /// <summary>
     /// Folders and archives that hold story art, sound and video rather than the interface: backgrounds, sprites,
@@ -105,13 +111,14 @@ public sealed class KiriKiriEngine : IEngine
     public string GetPatchEntryPath(string scriptPath) => Path.GetFileName(scriptPath);
 
     /// <summary>
-    /// PNG, JPEG and BMP files outside the art folders and archives (<see cref="ArtFolders"/>): in the test game, the
-    /// title buttons, dialogs and settings captions in <c>uipsd/</c>, and pictures in <c>image/</c>, <c>main/</c> and
-    /// <c>sysscn/</c>. KiriKiri's own <c>.tlg</c> format can't be edited in an ordinary image editor, so it isn't offered.
+    /// PNG, JPEG and BMP files and KAGEX's layered <c>.pimg</c> pictures outside the art folders and archives
+    /// (<see cref="ArtFolders"/>): in the first test game, the title buttons, dialogs and settings captions in
+    /// <c>uipsd/</c>, and pictures in <c>image/</c>, <c>main/</c> and <c>sysscn/</c>; in Tsukikage, every menu, in
+    /// <c>uipsd/*.pimg</c>. A loose <c>.tlg</c> picture isn't offered.
     /// </summary>
     public bool IsUiImage(string? archivePath, string entryPath)
     {
-        if (!ImageInfo.HasImageExtension(entryPath)
+        if (!(ImageInfo.HasImageExtension(entryPath) || PimgImages.CanHandle(entryPath))
             || (archivePath is not null && IsArtFolder(Path.GetFileNameWithoutExtension(archivePath))))
         {
             return false;

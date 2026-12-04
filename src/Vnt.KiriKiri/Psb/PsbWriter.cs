@@ -120,6 +120,10 @@ public static class PsbWriter
         return output.ToArray();
     }
 
+    /// <summary>
+    /// The resources' offsets, lengths and data. Each resource starts 4 bytes aligned from the first, with zeros
+    /// between them, as in the original tool's <c>.pimg</c> files.
+    /// </summary>
     private static (uint Offsets, uint Lengths, uint Data) WriteResources(MemoryStream output, IReadOnlyList<byte[]> resources)
     {
         var offsets = new List<ulong>(resources.Count);
@@ -129,7 +133,7 @@ public static class PsbWriter
         {
             offsets.Add(next);
             lengths.Add((ulong)resource.Length);
-            next += (ulong)resource.Length;
+            next = (next + (ulong)resource.Length + 3) & ~3UL;
         }
 
         uint offsetsAt = Position(output);
@@ -137,9 +141,13 @@ public static class PsbWriter
         uint lengthsAt = Position(output);
         PsbFormat.WriteUIntArray(output, lengths);
         uint dataAt = Position(output);
-        foreach (byte[] resource in resources)
+        for (int i = 0; i < resources.Count; i++)
         {
-            output.Write(resource);
+            output.Write(resources[i]);
+            if (i < resources.Count - 1)
+            {
+                output.Write(new byte[(int)(offsets[i + 1] - offsets[i]) - resources[i].Length]);
+            }
         }
 
         return (offsetsAt, lengthsAt, dataAt);

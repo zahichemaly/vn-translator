@@ -44,7 +44,7 @@ Lines it can't use are skipped with a warning, and the rest are imported:
 | `names.json: the name '…' appears more than once; only the first one is used.` | Remove the duplicate name |
 | `images/…: it's a JPEG file; save it as PNG, like the original, so the game can read it. It wasn't imported.` | Save the picture again in the original's format |
 | `images/…: it's 400×43 but the original is 337×43; the game may cut it off or place it wrong.` | Imported anyway. Check it in the game, or bring it back to the original's size |
-| `images/…: vnt can't read it (…); save it again as an ordinary PNG. It wasn't imported.` | A picture vnt converts back into the game's format (Shiina Rio) is damaged; save it again |
+| `images/…: vnt can't read it (…); save it again as an ordinary PNG. It wasn't imported.` | A picture vnt converts back into the game's format (a Shiina Rio `.S25` piece, a KiriKiri `.pimg` layer) is damaged; save it again |
 | `… images in images/ aren't one of the game's interface images, so they were ignored` | Keep each edited copy at its original's path and name |
 
 ## Statuses

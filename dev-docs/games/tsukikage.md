@@ -41,6 +41,7 @@ and the probe scripts on 2026-11-26; the game folder wasn't modified.
 | `.ks` scripts | `data.xp3` | 31 | Shift-JIS; text only in 3: the help and config pages (`sysscn/brows_help.ks`, `brows_conf.ks`) and a replay test (`scenario/dummy_replay.ks`) |
 | `.tjs` scripts | `data.xp3` | 221 | **179 compiled** (they start with `TJS2100`), among them `system/Initialize.tjs` and `startup.tjs`; 42 plain Shift-JIS |
 | Interface pictures | `image/`, `sysscn/`, `system/`, `uipsd/` and others | 122 | PNG |
+| Menu designs | `data.xp3` → `uipsd/*.pimg` | 12 | PSB holding the layers of each menu's design, 299 of them TLG5 pictures ([Menu pictures](#menu-pictures-pimg)) |
 
 ### Scenario text
 
@@ -71,8 +72,71 @@ From `scn_survey.py`, matching what vnt finds:
 
 - **`main/Config.tjs`:** `MessageDefaultFontFace = "源ノ角ゴシックB"`, `mw = 800-32`, 8 px margins, `marginRCh = 2`,
   `defaultFontSize = 26`: the same template as Nikuniku.
+- **What the game draws with:** `main/custom.tjs` switches messages to a pre-rendered font, マティス, stored in
+  `data.xp3` as `main/font1_26.tft` (a save file has `chDefaultFace = "マティス"`). It sets the face with `= list[0]`,
+  the first entry of a font list, which vnt doesn't recognise, so vnt falls back to the `Config.tjs` font.
 - **What vnt suggests:** 700 px with `SourceHanSansJP-Bold.otf` at 26 px, up to 4 lines, long lines drawn down to 80%.
-- **Not checked in the game.**
+  Both the font and the width are wrong.
+- **Settings that work:** 765 px with `font1_26.tft` at 26 px, up to 3 lines, `minScale` 100.
+  - **Width:** a digit is 17 px wide, and the `vnt repack --wrap-test` ruler showed 45 digits a row in the game
+    (2026-12-04).
+  - **Rows:** none of the game's 13,909 story messages needs more than 3 rows at 765 px in this font.
+  - **In the game:** the line breaks of the Opus translation of `00_01`, which has 11 messages of 3 rows, were all
+    right (2026-12-04).
+  - **No shrinking:** a pre-rendered font exists at one size only.
+- **Characters the `.tft` lacks are still drawn:** `font1_26.tft` (2,548 glyphs) has all of ASCII but no em dash (—),
+  en dash or accented letters. Opus's em dashes in `00_01` showed correctly in the game (2026-12-04), so KiriKiri draws
+  a character missing from a pre-rendered font with another font. vnt's word wrap counts such a character as wide as
+  "?" (17 px); a full-width dash would be 26 px.
+
+## Interface pictures
+
+- **421 offered:** 122 PNG files and the 299 layers of the menus (2026-12-04; 122 before vnt read `.pimg` files).
+- **The PNG files:** 88 of them are in `image/`. Most of those have no text: effect masks, cinema bars, explosions,
+  icons, the character art of the title screen. The birthday cards (`image/sys/birth*.png`) are already in English.
+- **With Japanese in `image/` (19):**
+  - **`sysmessage_*.png`:** the pop-ups for the six "promises" (`炎の約束` and the others), the 100% reward and the
+    bonus scenario. Flat teal box `#00A8C1`, navy `#003F7A` text with a white edge.
+  - **`img_003/08_03.png` to `08_11.png`:** date cards, `#0D0056` serif with a white glow, on transparency.
+  - **`menseki01.png`:** the notice shown at start-up (`main/custom.ks`, `[ev file=menseki01]`).
+  - **`sys/svmode_copyright.png`:** a note at the top right of the replay mode, over transparency.
+- **The title logo** (`titllogo.png`, `月影のシミュラクル 解放の羽`) and the brand logo are drawn artwork.
+- **The promise names are also text** in `main/default.tjs` and `scenario/get_item.ks` (`[seladd text="炎の約束" …]`).
+  vnt doesn't offer either file for translation, so those menus stay Japanese.
+- **Redrawn in English (2026-12-04):** the 19 pictures above, at their sizes, with Windows fonts (Arial Rounded MT
+  Bold, Century Schoolbook, Century). Not checked in the game yet.
+
+### Menu pictures (`.pimg`)
+
+Every menu is drawn from a `.pimg` file in `uipsd/` of `data.xp3`: title, options, save/load, backlog, dialogs,
+flowchart, extras. vnt offers each layer that has a picture as a PNG (2026-12-04).
+
+- **The files:** 12 menus with 299 pictures: `backlog` 17, `dialog` 5, `extra` 80, `extra_stand` 24, `flowchart`
+  32, `message` 5, `novel` 4, `option` 53, `quickmenu` 7, `saveload` 60, `shortcuthelp` 3, `title` 9. None is
+  MDF-compressed.
+- **Layout:** a PSB file. The root holds the canvas `width` and `height`, a `layers` list, and one key
+  `<layer_id>.tlg` per picture, pointing at a resource.
+  - **Each layer:** `layer_id`, `name`, `group_layer_id` (its group's id), `left`, `top`, `width`, `height`,
+    `opacity`, `visible`, `type` 13, and sometimes `same_image` (the id of a layer with the same picture).
+  - **Groups** are layers with `layer_type` 2. **Layers without a picture** (`layer_id` -1) hold text or button
+    areas.
+  - **The `.func` files** next to each `.pimg` name layers by their group path, such as `title/buttons/main/off`.
+    vnt names the PNGs the same way.
+- **Pictures:** all TLG5 with 4 channels, none in a TLG0 wrapper, no TLG6. 35,246 of their 35,280 colour planes
+  are LZSS-compressed and 34 stored as they are (`pimg_survey.py kinds`). vnt's TLG5 decoder and encoder are its own
+  (`Tlg/TlgCodec.cs`), written from the format, not ported; the encoder compresses every plane.
+- **Resources start 4 bytes apart,** counted from the start of the data, with zero padding between them. vnt's PSB
+  writer now does the same.
+- **Names:** layer names repeat across groups (`オン`, `オフ`, `オンマウス`, `off`, `over`, `on`, numbers) but never
+  within one group, so no name gets a layer number added.
+- **The title menu** (`title.pimg`): the logo (`title/ロゴ`), two captions, and two button columns in three states,
+  `title/buttons/main/{off,over,on}` (178×330, seven buttons) and `title/buttons/extra/{off,over,on}` (205×229).
+- **Checked against an independent decoder:** `pimg_survey.py` (Python, written apart from vnt) decodes the same 299
+  pictures to the same pixels.
+- **Round trip:** writing a `.pimg` with nothing edited gives the same file. With one picture edited, every other
+  resource keeps its bytes and the value tree is unchanged. Writing all 299 again keeps their pixels, at 2–3% more
+  bytes.
+- **In the patch:** an edited `.pimg` goes at the root of the patch (`title.pimg`), like the game's other files.
 
 ## Run with the debug vnt.exe (2026-11-26)
 
@@ -83,6 +147,17 @@ From `scn_survey.py`, matching what vnt finds:
 | `vnt unpack` | 461 files from 5 archives, **13,954 lines in 94 scripts**, 122 interface images |
 | `vnt export` | 94 translation files, 21 speaker names |
 | 3 dialogue lines, 1 interface line, 1 choice, 1 name and 1 picture translated; `import`, `validate`, `repack` | 0 errors. 87 scripts patched (the name is in all of them), 1 picture added, `build/patch.xp3` of 2.4 MB |
+
+### Menu pictures (2026-12-04)
+
+A project of its own, with the title menu's main buttons redrawn in English (`title/buttons/main/off`, `over`, `on`):
+
+| Step | Result |
+|---|---|
+| `vnt unpack` | 421 interface images (122 PNG files, 299 menu layers) |
+| `vnt export` | `translation/images/uipsd/title.pimg/title/buttons/main/off.png` and the others, under their groups |
+| `vnt import` | 3 of 421 edited |
+| `vnt repack` | A patch holding only `title.pimg` (366 KB) at its root, with the three new pictures and the other six as they were |
 
 ## In-game tests
 
@@ -109,6 +184,15 @@ From `scn_survey.py`, matching what vnt finds:
   give the original files.
 - **After the second fix:** the user ran the test patch again and reported that it went fine, T6 included.
 
+### Menu pictures in the game (2026-12-04)
+
+The patch of [Menu pictures](#menu-pictures-2026-12-04), installed as `patch2.xp3` (the only patch in the folder),
+with the title menu's main buttons redrawn in English in all three states:
+
+- **The game loads the edited `title.pimg`** from the patch's root, and `patch2.xp3` without a `patch.xp3`.
+- **All three states showed in English,** as the user checked: the buttons as drawn, under the mouse and clicked.
+- **The rest of the title screen** looked as before. `vnt uninstall` removed the patch afterwards.
+
 ## Round-trip targets
 
 - **PSB round trip:** all 87 `.scn` files read, write and read back to the same value tree. **Passing.**
@@ -117,15 +201,21 @@ From `scn_survey.py`, matching what vnt finds:
 - **Untouched lines:** putting every line's Japanese back changes no scenario. **Passing.**
 - **Whole pipeline:** a dialogue line and its speaker, an interface line, a choice and a picture end up in
   `patch.xp3`. **Passing.**
+- **Menu pictures:** all 299 layers decode to the pixels of an independent decoder, and the 12 `.pimg` files write
+  back unchanged, or with only the edited picture changed. **Passing.**
+- **Menu pictures in the pipeline:** an edited layer ends up in a `.pimg` in the patch, with every other layer
+  looking as before. **Passing.**
 
 ## How tests use it
 
 Tests read its folder from the game map ([GAMES.md](../GAMES.md), `tests/games.json`) and are skipped when it isn't on
-the PC: `TsukikageTests` (inspect, scenarios, compiled scripts, word wrap), and the whole pipeline in
-`KiriKiriGameTests`, as for every KiriKiri game.
+the PC: `TsukikageTests` (inspect, scenarios, compiled scripts, word wrap, menu pictures), and the whole pipeline in
+`KiriKiriGameTests`, as for every KiriKiri game. The pipeline edits the first PNG file and the first menu layer.
 
 ## Not checked yet
 
-- In the game: the wrap width and the number of rows.
+- In the game: accented letters (é), which `font1_26.tft` also lacks.
 - Whether the fan patch's `tukiPatch.dll` changes which archives `tuki2_EN.exe` loads.
 - Interface text in the compiled `.tjs` scripts.
+- A larger or smaller menu layer: vnt sets the layer's new `width` and `height`, but the `.func` files keep their
+  button areas.

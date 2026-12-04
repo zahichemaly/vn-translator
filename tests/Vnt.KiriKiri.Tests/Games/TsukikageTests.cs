@@ -1,5 +1,6 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Vnt.Core.Engines;
+using Vnt.Core.Images;
 using Vnt.Core.Models;
 using Vnt.Core.Text;
 using Vnt.KiriKiri.Psb;
@@ -133,5 +134,82 @@ public sealed class TsukikageTests
         Assert.AreEqual(700, wrap.Width, "Config.tjs: 768 px window − 2 × 8 px margins − 2 characters of 26 px.");
         Assert.AreEqual(80, wrap.MinScale, "Long lines may shrink to 80%.");
         Assert.IsTrue(wrap.CreateMeasurer(temp.Root, engine.LoadFont).Width('A') > 0, "The OpenType (CFF) font loads.");
+    }
+
+    /// <summary>
+    /// Every menu is a .pimg in uipsd/ (dev-docs/games/tsukikage.md, "Menu pictures"), and every layer with a picture is
+    /// offered, named by its groups like the .func files name it. The counts, sizes and pixels come from the independent
+    /// probe (pimg_survey.py, survey and hashes): 299 TLG5 pictures in 12 files.
+    /// </summary>
+    [TestMethod]
+    public async Task MenuPictures_AreOfferedLayerByLayer()
+    {
+        Dictionary<string, byte[]> files = await ReadFilesAsync(GameOrSkip(), ".pimg");
+        IImageContainerFormat format = new KiriKiriEngine().ImageContainers.Single();
+
+        Dictionary<string, IImageContainer> menus = files.ToDictionary(f => Path.GetFileName(f.Key), f => format.Open(f.Value));
+
+        var expected = new Dictionary<string, int>
+        {
+            ["backlog.pimg"] = 17, ["dialog.pimg"] = 5, ["extra.pimg"] = 80, ["extra_stand.pimg"] = 24, ["flowchart.pimg"] = 32,
+            ["message.pimg"] = 5, ["novel.pimg"] = 4, ["option.pimg"] = 53, ["quickmenu.pimg"] = 7, ["saveload.pimg"] = 60,
+            ["shortcuthelp.pimg"] = 3, ["title.pimg"] = 9,
+        };
+        CollectionAssert.AreEquivalent(expected, menus.ToDictionary(m => m.Key, m => m.Value.Pictures.Count));
+        Assert.IsTrue(files.Keys.All(path => path.StartsWith("uipsd/", StringComparison.Ordinal)));
+
+        (string Name, string Size, string Sha256)[] title =
+        [
+            ("title/ロゴ", "614x111", "6c27349463c9ef02"),
+            ("title/クリア後", "614x170", "3e36a735fb6e3cd0"),
+            ("title/解放の羽", "590x134", "b566128a0cbe7708"),
+            ("title/buttons/main/off", "178x330", "2c1df7d3bd1692f8"),
+            ("title/buttons/main/over", "178x330", "faf476437ef77669"),
+            ("title/buttons/main/on", "178x330", "48eca854b3d4713d"),
+            ("title/buttons/extra/off", "205x229", "dd355af60d9be4cd"),
+            ("title/buttons/extra/over", "205x229", "cf31573f24af9d7a"),
+            ("title/buttons/extra/on", "205x229", "bb5d14d0edb526a0"),
+        ];
+        IImageContainer titleMenu = menus["title.pimg"];
+        CollectionAssert.AreEqual(title.Select(t => t.Name).ToArray(), titleMenu.Pictures.ToArray());
+        foreach ((string name, string size, string sha256) in title)
+        {
+            RgbaImage picture = titleMenu.Decode(name);
+            Assert.AreEqual(size, $"{picture.Width}x{picture.Height}", name);
+            Assert.AreEqual(sha256, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(picture.Pixels))[..16], name);
+        }
+    }
+
+    /// <summary>
+    /// Each menu written back: with nothing edited it's the same file; with one picture edited, every other picture
+    /// keeps its bytes and the value tree is unchanged; with every picture written again, each has the same pixels.
+    /// </summary>
+    [TestMethod]
+    public async Task MenuPictures_SurviveARoundTrip()
+    {
+        IImageContainerFormat format = new KiriKiriEngine().ImageContainers.Single();
+        foreach ((string path, byte[] data) in await ReadFilesAsync(GameOrSkip(), ".pimg"))
+        {
+            IImageContainer menu = format.Open(data);
+            CollectionAssert.AreEqual(data, menu.Replace(new Dictionary<string, RgbaImage>()), path);
+
+            string first = menu.Pictures[0];
+            RgbaImage edited = menu.Decode(first);
+            Array.Reverse(edited.Pixels);
+            byte[] one = menu.Replace(new Dictionary<string, RgbaImage> { [first] = edited });
+            PsbFile before = PsbReader.Read(data), after = PsbReader.Read(one);
+            Assert.IsTrue(PsbValue.StructuralEquals(before.Root, after.Root), path);
+            int changed = Enumerable.Range(0, before.Resources.Count).Count(i => !before.Resources[i].AsSpan().SequenceEqual(after.Resources[i]));
+            Assert.AreEqual(1, changed, path);
+            CollectionAssert.AreEqual(edited.Pixels, format.Open(one).Decode(first).Pixels, path);
+
+            Dictionary<string, RgbaImage> all = menu.Pictures.ToDictionary(n => n, menu.Decode);
+            IImageContainer again = format.Open(menu.Replace(all));
+            CollectionAssert.AreEqual(menu.Pictures.ToArray(), again.Pictures.ToArray(), path);
+            foreach ((string name, RgbaImage picture) in all)
+            {
+                CollectionAssert.AreEqual(picture.Pixels, again.Decode(name).Pixels, $"{path}: {name}");
+            }
+        }
     }
 }

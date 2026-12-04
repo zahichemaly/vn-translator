@@ -125,6 +125,23 @@ public sealed class PsbTests
         Assert.AreEqual(3, PsbReader.Read(data).Version);
     }
 
+    /// <summary>Like the original tool's .pimg files: each resource 4 bytes aligned from the first, zeros between.</summary>
+    [TestMethod]
+    public void Resources_StartFourBytesApart()
+    {
+        PsbFile file = FileWith(Obj(("a", new PsbResource(0)))).WithResources([[1, 2, 3], [4], [5, 6, 7, 8, 9], [10]]);
+
+        byte[] data = PsbWriter.Write(file);
+
+        int offsetsAt = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(24));
+        int dataAt = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(32));
+        // An integer array: 0x0D and a 1-byte count, then 0x0D and 1-byte elements.
+        CollectionAssert.AreEqual(new byte[] { 0x0D, 4, 0x0D, 0, 4, 8, 16 }, data[offsetsAt..(offsetsAt + 7)]);
+        CollectionAssert.AreEqual(new byte[] { 1, 2, 3, 0, 4, 0, 0, 0, 5, 6, 7, 8, 9, 0, 0, 0, 10 }, data[dataAt..]);
+        PsbFile back = RoundTrip(file);
+        CollectionAssert.AreEqual(new byte[] { 5, 6, 7, 8, 9 }, back.Resources[2]);
+    }
+
     [TestMethod]
     public void Version4_KeepsExtraResources()
     {

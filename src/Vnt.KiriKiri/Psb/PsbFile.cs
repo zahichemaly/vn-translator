@@ -35,4 +35,15 @@ public sealed class PsbFile
 
     /// <summary>Version 4 extra resources.</summary>
     public IReadOnlyList<byte[]> ExtraResources { get; init; } = [];
+
+    /// <summary>A copy with other resources: the same header values, names and value tree.</summary>
+    public PsbFile WithResources(IReadOnlyList<byte[]> resources) => new(Root, Names)
+    {
+        Version = Version,
+        HeaderFlags = HeaderFlags,
+        HeaderLengthField = HeaderLengthField,
+        NamesSection = NamesSection,
+        Resources = resources,
+        ExtraResources = ExtraResources,
+    };
 }

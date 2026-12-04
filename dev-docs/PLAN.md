@@ -192,7 +192,8 @@ other engines can be added later without changing the core.
     `@"…"` strings it can't read.
   - **Confirmed in the game** (2026-11-24): a patch installed by the debug build showed the first game's menu bar
     in English and the English "quit the game?" picture.
-  - **Still open:** `.csv` tables (music and scene titles), strings built at run time, `.tlg` pictures.
+  - **Still open:** `.csv` tables (music and scene titles), strings built at run time, `.tlg` pictures (the
+    ones in `.pimg` menus are read since 2026-12-04, below).
 - **Test games per engine (done 2026-11-26):** the real-game tests read a game map instead of environment variables,
   and run once per game of each engine.
   - **The map:** `tests/games.json`, the only place a game's folder is set, with a `notes` field pointing at its
@@ -258,6 +259,19 @@ other engines can be added later without changing the core.
     and its SHA-256, the notes for a first release, a stable release after a beta, and a pre-release, and the
     arguments given to `gh`.
   - **Not done:** the first real run, `v0.6.0`.
+- **KiriKiri menu pictures (`.pimg`): built** (2026-12-04), from Tsukikage, whose menus are all in `uipsd/*.pimg`
+  ([tsukikage.md](games/tsukikage.md), "Menu pictures").
+  - **The format:** a `.pimg` is a PSB holding a menu's design layers, each picture a TLG5 resource. It's one of the
+    engine's own image formats (`IEngine.ImageContainers`, as for Shiina Rio's `.S25`): `unpack` offers each layer
+    with a picture as a PNG named after its groups (`title.pimg/title/buttons/main/off.png`), and `repack` writes the
+    edited ones into a copy of the file.
+  - **Our own code:** a TLG5 decoder and encoder (`Tlg/TlgCodec.cs`) and the `.pimg` reader and writer (`Pimg/`),
+    written from the format. The PSB writer now starts resources 4 bytes apart, as the original files do.
+  - **Tsukikage:** 299 pictures in 12 menus, 421 interface images in all. An independent probe (`pimg_survey.py`)
+    decodes the same pixels; every file writes back unchanged, or with only the edited picture changed.
+  - **Confirmed in the game** (2026-12-04): the title menu's buttons, redrawn in English in all three states (as
+    drawn, under the mouse, clicked), showed in Tsukikage from a patch built by vnt.
+  - **Not done:** TLG6, which Tsukikage doesn't use; loose `.tlg` pictures.
 
 ## Decisions
 

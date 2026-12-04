@@ -93,12 +93,48 @@ Interface images: 3 of 337 edited.
 ```
 
 - **Undoing an edit:** copy the original back (see below) and run `vnt import`.
-  - **KiriKiri:** from the project's `raw` folder.
+  - **KiriKiri:** from the project's `raw` folder; for a layer of a `.pimg` menu, from `store\originals`.
   - **Shiina Rio:** from `store\originals`.
 - **Story art isn't extracted:** backgrounds, character sprites, event CGs, transition masks and thumbnails.
-- **KiriKiri's own `.tlg` pictures** aren't offered: ordinary image editors can't open them.
+- **KiriKiri's own `.tlg` pictures** aren't offered on their own: ordinary image editors can't open them. The
+  ones inside a `.pimg` menu are (see below).
 - **Game updates:** after `vnt unpack` again, your imported pictures are kept unless the game changed the
   original. Then vnt warns, and your copy waits in `translation\images` for you to check.
+
+### KiriKiri menus in `.pimg` files
+
+Some KiriKiri games build every menu from a `.pimg` file in `uipsd`: the layers of the menu's Photoshop design,
+which image editors can't open. Next to each is a `.func` file saying which layer does what, naming layers by
+their groups, such as `title/buttons/main/off`. vnt converts each layer that has a picture into a PNG, in a
+folder named after the file, under the same groups:
+
+```
+translation\images\
+  uipsd\
+    title.pimg\
+      title\
+        ロゴ.png                  the logo
+        buttons\
+          main\
+            off.png               the title menu's buttons
+            over.png              the same, under the mouse
+            on.png                the same, clicked
+    option.pimg\
+      ...
+```
+
+- **Buttons come in states:** most groups have three versions, `off`, `over` (under the mouse) and `on` (clicked),
+  or in Japanese `オフ`, `オンマウス` and `オン`. Edit each one, or the Japanese comes back when the player points
+  at a button.
+- **Many layers are just a whole button bar:** the title menu's seven buttons are one picture. Keep the words
+  where the Japanese was: the game reacts to clicks in fixed areas.
+- **Edit and save as PNG,** with transparency where the original has it, at the same size.
+- **Saving again without changes** doesn't count as an edit: vnt compares the pixels, not the files.
+- **In the patch:** `repack` writes the edited layers into a copy of the `.pimg`, and every other layer stays as
+  it was.
+- **Layers without a picture** aren't offered: in the design they mark where buttons react, or held text the
+  game draws itself.
+- **Two layers with the same groups and name** get their layer number after the name, in brackets.
 
 ### Shiina Rio pictures
 

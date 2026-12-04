@@ -2,7 +2,8 @@ namespace Vnt.Core.Images;
 
 /// <summary>
 /// An image format of the engine's own that ordinary image editors can't open, often holding several pictures, such as
-/// Shiina Rio's <c>.S25</c> (the frames of a menu: buttons, captions, their highlighted versions). <c>unpack</c> offers
+/// Shiina Rio's <c>.S25</c> (the frames of a menu: buttons, captions, their highlighted versions) or KAGEX's <c>.pimg</c>
+/// (the layers of a screen's Photoshop design). <c>unpack</c> offers
 /// each picture as a PNG to edit, and <c>repack</c> puts the edited ones back into a copy of the file.
 /// </summary>
 public interface IImageContainerFormat
@@ -19,8 +20,10 @@ public interface IImageContainerFormat
 public interface IImageContainer
 {
     /// <summary>
-    /// The pictures' names, in the file's order. Each is a plain name, unique in the file and the same every time the
-    /// file is read, such as <c>0011</c> for the frame in slot 11; the picture is offered as <c>&lt;name&gt;.png</c>.
+    /// The pictures' names, in the file's order. Each is unique in the file, ignoring case, and the same every time the
+    /// file is read: a plain name, such as <c>0011</c> for the frame in slot 11, or names joined by <c>/</c> for a
+    /// picture in groups, such as <c>title/buttons/off</c>, each a name Windows accepts for a file or folder. The
+    /// picture is offered as <c>&lt;name&gt;.png</c>, in a folder named after the file.
     /// </summary>
     IReadOnlyList<string> Pictures { get; }
 
