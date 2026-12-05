@@ -80,7 +80,7 @@ public sealed partial class TranslationRunner
 
     private readonly TranslateSetup _setup;
     private readonly TranslationCache _cache;
-    private readonly Action<string> _progress;
+    private readonly IProgress<TranslationProgress>? _progress;
     private readonly TimeProvider _time;
     private readonly object _tally = new();
     private TokenUsage _usage = TokenUsage.None;
@@ -88,11 +88,12 @@ public sealed partial class TranslationRunner
     private int _requests;
     private int _cacheHits;
 
-    public TranslationRunner(TranslateSetup setup, bool useCache, Action<string>? progress = null, TimeProvider? time = null)
+    public TranslationRunner(
+        TranslateSetup setup, bool useCache, IProgress<TranslationProgress>? progress = null, TimeProvider? time = null)
     {
         _setup = setup;
         _cache = new TranslationCache(setup.Project.Root, useCache);
-        _progress = progress ?? (_ => { });
+        _progress = progress;
         _time = time ?? TimeProvider.System;
     }
 
@@ -139,6 +140,7 @@ public sealed partial class TranslationRunner
         Exception? failure = null;
         bool stoppedAtMaxCost = false;
         int finished = 0;
+        var reportGate = new Lock();
         Dictionary<string, ScriptFile> byScript = files.ToDictionary(f => f.Script, StringComparer.Ordinal);
 
         foreach (TranslationBatch batch in batches)
@@ -158,8 +160,11 @@ public sealed partial class TranslationRunner
                     BatchOutcome result = await TranslateBatchAsync(batch, cancellationToken);
                     await byScript[batch.Script].ApplyAsync(result, _setup, _time, _setup.Prompt.Hash, cancellationToken);
                     outcome.Add(batch.Script, result);
-                    int done = Interlocked.Increment(ref finished);
-                    _progress(DescribeProgress(done, batches.Count, batch, result));
+                    lock (reportGate)
+                    {
+                        // Counted and reported together, so the reports come in order: [1/n], [2/n], …
+                        _progress?.Report(Progress(++finished, batches.Count, batch, result));
+                    }
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
@@ -299,7 +304,8 @@ public sealed partial class TranslationRunner
     public async Task<BatchJob?> SubmitBatchAsync(TranslateOptions options, CancellationToken cancellationToken)
     {
         IBatchProvider batches = _setup.Provider as IBatchProvider
-            ?? throw new VntException($"{_setup.Provider.DisplayName} has no batch mode. Run 'vnt translate' without --batch.");
+            ?? throw new VntException(
+                $"{_setup.Provider.DisplayName} has no batch mode.", new VntFix(VntFixAction.Translate, "Run 'vnt translate' without --batch."));
         List<ScriptFile> files = await LoadFilesAsync(_setup.Project, options.Scripts, cancellationToken);
         List<TranslationBatch> planned = Plan(files, _setup.Settings, _setup.Prompt, options);
         if (planned.Count == 0)
@@ -392,7 +398,7 @@ public sealed partial class TranslationRunner
             await file.ApplyAsync(result, _setup, _time, _setup.Prompt.Hash, cancellationToken);
             outcome.Add(request.Script, result);
             selected += lines.Count;
-            _progress(DescribeProgress(++done, job.Requests.Count, batch, result));
+            _progress?.Report(Progress(++done, job.Requests.Count, batch, result));
         }
 
         BatchJobs.Delete(_setup.Project.Root);
@@ -407,7 +413,7 @@ public sealed partial class TranslationRunner
         string path = Path.Combine(_setup.Project.TranslationDirectory, NamesFile.FileName);
         if (!File.Exists(path))
         {
-            throw new VntException("There's no names.json yet. Run 'vnt export' first.");
+            throw new VntException("There's no names.json yet.", new VntFix(VntFixAction.Export, "Run 'vnt export' first."));
         }
 
         NamesFile file = await JsonFiles.ReadAsync(path, VntJson.Context.NamesFile, cancellationToken);
@@ -679,14 +685,15 @@ public sealed partial class TranslationRunner
             catch (ProviderException ex) when (ex.Retryable && attempt < SendAttempts)
             {
                 TimeSpan wait = ex.RetryAfter ?? TimeSpan.FromSeconds(Math.Pow(2, attempt));
-                _progress($"{_setup.Provider.DisplayName} is busy ({ex.Message}); trying again in {wait.TotalSeconds:0} s.");
+                _progress?.Report(new ProviderBusy(_setup.Provider.DisplayName, ex.Message, wait));
                 await Task.Delay(wait, _time, cancellationToken);
                 continue;
             }
             catch (ProviderException ex)
             {
                 throw new VntException(
-                    $"{_setup.Provider.DisplayName}: {ex.Message} Everything translated so far is saved; run 'vnt translate' again to continue.",
+                    $"{_setup.Provider.DisplayName}: {ex.Message} Everything translated so far is saved.",
+                    new VntFix(VntFixAction.Translate, "Run 'vnt translate' again to continue."),
                     ex);
             }
 
@@ -701,20 +708,16 @@ public sealed partial class TranslationRunner
         }
     }
 
-    private string DescribeProgress(int done, int total, TranslationBatch batch, BatchOutcome result)
+    private RequestDone Progress(int done, int total, TranslationBatch batch, BatchOutcome result)
     {
-        string where = batch.Label is null ? batch.Script : $"{batch.Script} {batch.Label}";
-        string extra = string.Concat(
-            result.RefusedCount > 0 ? $", {result.RefusedCount} refused" : "",
-            result.FailedCount > 0 ? $", {result.FailedCount} failed" : "");
         decimal? cost;
         lock (_tally)
         {
             cost = Cost;
         }
 
-        string spent = cost is { } c ? $" (${c:0.00} so far)" : "";
-        return $"[{done}/{total}] {where}: {result.TranslatedCount} translated{extra}{spent}";
+        return new RequestDone(
+            done, total, batch.Script, batch.Label, result.TranslatedCount, result.RefusedCount, result.FailedCount, cost);
     }
 
     /// <summary>Answers are single paragraphs: vnt breaks lines itself.</summary>
@@ -728,7 +731,7 @@ public sealed partial class TranslationRunner
         IReadOnlyList<string> paths = ScriptFiles.Enumerate(project.TranslationDirectory);
         if (paths.Count == 0)
         {
-            throw new VntException("No translation files found. Run 'vnt export' first.");
+            throw new VntException("No translation files found.", new VntFix(VntFixAction.Export, "Run 'vnt export' first."));
         }
 
         List<Regex>? filters = patterns?

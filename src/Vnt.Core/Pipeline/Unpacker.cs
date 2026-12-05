@@ -168,12 +168,7 @@ public sealed class Unpacker
             $"Reading {engine.DisplayName} archives isn't implemented yet. " +
             "Use --from-folder <dir> with files extracted by another tool.");
 
-        string gameDirectory = project.Config.GameDirectory;
-        if (!Directory.Exists(gameDirectory))
-        {
-            throw new VntException(
-                $"The game folder wasn't found: {gameDirectory}. If the game moved, run 'vnt config game <path>'.");
-        }
+        string gameDirectory = project.RequireGameDirectory();
 
         IReadOnlyList<string> archives = engine.FindArchives(gameDirectory, project.Config.PatchFileName);
         if (archives.Count == 0)

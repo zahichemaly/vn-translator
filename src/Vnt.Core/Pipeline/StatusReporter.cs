@@ -32,7 +32,7 @@ public static class StatusReporter
         IReadOnlyList<ImageEntry> images = await ImageFiles.ReadListAsync(project, cancellationToken);
         if (paths.Count == 0 && images.Count == 0)
         {
-            throw new VntException("Nothing to report yet. Run 'vnt unpack' first.");
+            throw new VntException("Nothing to report yet.", new VntFix(VntFixAction.Unpack, "Run 'vnt unpack' first."));
         }
 
         var scripts = new List<ScriptStatus>(paths.Count);

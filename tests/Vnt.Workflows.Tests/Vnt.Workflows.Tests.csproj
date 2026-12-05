@@ -1,0 +1,16 @@
+<Project Sdk="MSTest.Sdk">
+  <!-- MSTest is a development-only dependency; it never ships in vnt.exe. Version: global.json. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Vnt.Workflows\Vnt.Workflows.csproj" />
+  </ItemGroup>
+
+  <!-- The CLI tests' fake engine and game, and the translation tests' fake AI provider and VNDB answers. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />
+    <Compile Include="..\Vnt.Cli.Tests\Fakes\FakeEngine.cs" Link="Fakes\FakeEngine.cs" />
+    <Compile Include="..\Vnt.Cli.Tests\Fakes\FakeGame.cs" Link="Fakes\FakeGame.cs" />
+    <Compile Include="..\Vnt.Translation.Tests\FakeTranslationProvider.cs" Link="Fakes\FakeTranslationProvider.cs" />
+    <Compile Include="..\Vnt.Translation.Tests\FakeHttpHandler.cs" Link="Fakes\FakeHttpHandler.cs" />
+    <Compile Include="..\Vnt.Translation.Tests\VndbFixtures.cs" Link="Fakes\VndbFixtures.cs" />
+  </ItemGroup>
+</Project>

@@ -13,6 +13,9 @@ public sealed class WarcReader : IArchiveReader
 {
     private const int BufferSize = 81920;
 
+    private static readonly VntFix ExtractWithGarbro = new(
+        VntFixAction.UnpackFromFolder, "Extract the game's files with GARbro and use 'vnt unpack --from-folder'.");
+
     private readonly FileStream _stream;
     private readonly string _name;
 
@@ -197,14 +200,13 @@ public sealed class WarcReader : IArchiveReader
         if (row.IsEncrypted && Scheme is null)
         {
             throw new VntException(
-                $"{row.Name} in {_name} is encrypted, and vnt didn't find the game's keys in its executable. Extract " +
-                "the game's files with GARbro and use 'vnt unpack --from-folder'.");
+                $"{row.Name} in {_name} is encrypted, and vnt didn't find the game's keys in its executable.", ExtractWithGarbro);
         }
 
         byte[] stored = await ReadStoredAsync(row, cancellationToken);
         if (Unsupported(row, () => WarcFormat.ReadTag(stored)) is { } reason)
         {
-            throw new VntException($"{reason} Extract the game's files with GARbro and use 'vnt unpack --from-folder'.");
+            throw new VntException(reason, ExtractWithGarbro);
         }
 
         await destination.WriteAsync(Decode(stored, row), cancellationToken);

@@ -24,7 +24,7 @@ public sealed class TranslationRunnerTests
         settings ??= new TranslationSettings { Provider = provider.Id, Model = "fake-model", Concurrency = 1 };
         var prompt = new PromptBuilder(new PromptInputs("Translate well.", null, null, [], []), [], 20, 3);
         var setup = new TranslateSetup(project, settings, settings.Model!, provider, new ProviderConnection(null, "sk-test"), prompt, _ => null, fits);
-        return new TranslationRunner(setup, useCache, line => progress?.Add(line));
+        return new TranslationRunner(setup, useCache, new SynchronousProgress<TranslationProgress>(p => progress?.Add(p.Message)));
     }
 
     [TestMethod]

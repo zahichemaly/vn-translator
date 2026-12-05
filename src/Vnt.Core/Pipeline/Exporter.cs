@@ -30,7 +30,7 @@ public static class Exporter
         IReadOnlyList<ImageEntry> images = await ImageFiles.ReadListAsync(project, cancellationToken);
         if (storePaths.Count == 0 && images.Count == 0)
         {
-            throw new VntException("Nothing to export yet. Run 'vnt unpack' first.");
+            throw new VntException("Nothing to export yet.", new VntFix(VntFixAction.Unpack, "Run 'vnt unpack' first."));
         }
 
         int units = 0, translated = 0, removed = 0;
@@ -89,7 +89,9 @@ public static class Exporter
             string copy = ImageFiles.EditPath(project.TranslationDirectory, image.Path);
             if (!File.Exists(original))
             {
-                throw new VntException($"The original {image.Path} is missing from {Path.GetDirectoryName(original)}. Run 'vnt unpack' again.");
+                throw new VntException(
+                    $"The original {image.Path} is missing from {Path.GetDirectoryName(original)}.",
+                    new VntFix(VntFixAction.Unpack, "Run 'vnt unpack' again."));
             }
 
             if (!File.Exists(copy))

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    What each vnt command does, without the console: both front ends call it, vnt.exe and the desktop app.
+    Questions become inputs or results, progress comes as records, and errors carry the fix to offer.
+  -->
+  <PropertyGroup>
+    <RootNamespace>Vnt.Workflows</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Vnt.Core\Vnt.Core.csproj" />
+    <ProjectReference Include="..\Vnt.KiriKiri\Vnt.KiriKiri.csproj" />
+    <ProjectReference Include="..\Vnt.ShiinaRio\Vnt.ShiinaRio.csproj" />
+    <ProjectReference Include="..\Vnt.Translation\Vnt.Translation.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Vnt.Workflows.Tests" />
+  </ItemGroup>
+</Project>

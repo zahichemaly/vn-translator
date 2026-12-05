@@ -95,7 +95,10 @@ public sealed class Xp3PatchKey
         }
         catch (Exception ex) when (ex is InvalidDataException or ArgumentException or EndOfStreamException or IndexOutOfRangeException)
         {
-            throw new VntException($"{path} is damaged. Run 'vnt unpack --from-folder' again to learn the game's key.", ex);
+            throw new VntException(
+                $"{path} is damaged.",
+                new VntFix(VntFixAction.UnpackFromFolder, "Run 'vnt unpack --from-folder' again to learn the game's key."),
+                ex);
         }
     }
 

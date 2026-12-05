@@ -27,7 +27,7 @@ public static class Importer
         IReadOnlyList<ImageEntry> images = await ImageFiles.ReadListAsync(project, cancellationToken);
         if (paths.Count == 0 && (images.Count == 0 || !Directory.Exists(Path.Combine(project.TranslationDirectory, ImageFiles.FolderName))))
         {
-            throw new VntException("No translation files found. Run 'vnt export' first.");
+            throw new VntException("No translation files found.", new VntFix(VntFixAction.Export, "Run 'vnt export' first."));
         }
 
         var warnings = new List<string>();
@@ -91,7 +91,9 @@ public static class Importer
 
             if (!File.Exists(original))
             {
-                throw new VntException($"The original {image.Path} is missing from {Path.GetDirectoryName(original)}. Run 'vnt unpack' again.");
+                throw new VntException(
+                    $"The original {image.Path} is missing from {Path.GetDirectoryName(original)}.",
+                    new VntFix(VntFixAction.Unpack, "Run 'vnt unpack' again."));
             }
 
             if (ImageFiles.SamePicture(original, copy, image))

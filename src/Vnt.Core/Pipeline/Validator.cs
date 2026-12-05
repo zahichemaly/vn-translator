@@ -53,7 +53,7 @@ public sealed class Validator
         IReadOnlyList<ImageEntry> images = await ImageFiles.ReadListAsync(project, cancellationToken);
         if (paths.Count == 0 && (images.Count == 0 || !Directory.Exists(Path.Combine(project.TranslationDirectory, ImageFiles.FolderName))))
         {
-            throw new VntException("No translation files found. Run 'vnt export' first.");
+            throw new VntException("No translation files found.", new VntFix(VntFixAction.Export, "Run 'vnt export' first."));
         }
 
         IEngine engine = _engines.Get(project.Config.Engine);

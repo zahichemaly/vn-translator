@@ -1,10 +1,12 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Vnt.App/Vnt.App.csproj" />
     <Project Path="src/Vnt.Cli/Vnt.Cli.csproj" />
     <Project Path="src/Vnt.Core/Vnt.Core.csproj" />
     <Project Path="src/Vnt.KiriKiri/Vnt.KiriKiri.csproj" />
     <Project Path="src/Vnt.ShiinaRio/Vnt.ShiinaRio.csproj" />
     <Project Path="src/Vnt.Translation/Vnt.Translation.csproj" />
+    <Project Path="src/Vnt.Workflows/Vnt.Workflows.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Vnt.Cli.Tests/Vnt.Cli.Tests.csproj" />
@@ -12,5 +14,6 @@
     <Project Path="tests/Vnt.KiriKiri.Tests/Vnt.KiriKiri.Tests.csproj" />
     <Project Path="tests/Vnt.ShiinaRio.Tests/Vnt.ShiinaRio.Tests.csproj" />
     <Project Path="tests/Vnt.Translation.Tests/Vnt.Translation.Tests.csproj" />
+    <Project Path="tests/Vnt.Workflows.Tests/Vnt.Workflows.Tests.csproj" />
   </Folder>
 </Solution>

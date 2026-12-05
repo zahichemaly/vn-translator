@@ -1,12 +1,9 @@
 using System.Globalization;
-using System.Text;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using Vnt.Cli.Parsing;
-using Vnt.Core;
 using Vnt.Core.Projects;
 using Vnt.Translation;
 using Vnt.Translation.Context;
+using Vnt.Workflows.Context;
 
 namespace Vnt.Cli.Commands;
 
@@ -50,14 +47,14 @@ internal static class ContextCommands
     }
 
     /// <summary>The title to search for when none is given: the game folder's name.</summary>
-    public static string DefaultTitle(Project project) => Path.GetFileName(project.Config.GameDirectory.TrimEnd('\\', '/'));
+    public static string DefaultTitle(Project project) => ContextWorkflow.DefaultTitle(project);
 
     /// <summary>Lists VNDB's matches and, in a terminal, fetches the one chosen. Returns true when one was fetched.</summary>
     public static async Task<bool> SearchAsync(
         CommandServices services, Project project, string title, bool replace, CommandContext context, CancellationToken ct)
     {
         context.Out.WriteLine($"Searching VNDB for \"{title}\". Only the title is sent.");
-        IReadOnlyList<VndbEntry> entries = await services.Vndb.SearchAsync(title, ct);
+        IReadOnlyList<VndbEntry> entries = await ContextWorkflow.SearchAsync(services.Workflows, title, ct);
         if (entries.Count == 0)
         {
             context.Out.WriteLine($"VNDB found nothing for \"{title}\". Try another title: vnt context search <title>");
@@ -107,33 +104,24 @@ internal static class ContextCommands
         CommandServices services, Project project, string id, bool replace, CommandContext context, CancellationToken ct)
     {
         context.Out.WriteLine($"Fetching {id} from VNDB. Only the ID is sent.");
-        (VndbGame game, IReadOnlyList<VndbCharacter> characters, JsonObject raw) = await services.Vndb.FetchAsync(id, ct);
+        VndbFetch fetch = await ContextWorkflow.FetchAsync(services.Workflows, id, ct);
 
-        string folder = Path.Combine(project.Root, PromptInputs.ContextFolder);
-        Directory.CreateDirectory(folder);
-        await WriteAsync(Path.Combine(folder, "vndb.json"), Indented(raw), ct);
-
-        string story = Path.Combine(folder, PromptInputs.StoryFile);
-        string cast = Path.Combine(folder, PromptInputs.CharactersFile);
-        bool exists = File.Exists(story) || File.Exists(cast);
-        if (exists && !replace && !Confirm(services, context,
-                $"{PromptInputs.ContextFolder}/{PromptInputs.StoryFile} or {PromptInputs.CharactersFile} already exists. Replace them with VNDB's? [y/N]: "))
+        bool write = replace || !ContextWorkflow.HasContextFiles(project) || Confirm(services, context,
+            $"{PromptInputs.ContextFolder}/{PromptInputs.StoryFile} or {PromptInputs.CharactersFile} already exists. Replace them with VNDB's? [y/N]: ");
+        ContextSaved saved = await ContextWorkflow.SaveAsync(project, fetch, write, ct);
+        if (!saved.WroteFiles)
         {
             context.Out.WriteLine("Kept your context files. Add --replace to overwrite them with VNDB's.");
         }
         else
         {
-            await WriteAsync(story, GameContextWriter.Story(game), ct);
-            await WriteAsync(cast, GameContextWriter.Characters(game, characters), ct);
             context.Out.WriteLine(
                 $"Wrote {PromptInputs.ContextFolder}/{PromptInputs.StoryFile} and {PromptInputs.ContextFolder}/{PromptInputs.CharactersFile} " +
-                $"({characters.Count:N0} characters) for {game.Title}.");
+                $"({fetch.Characters.Count:N0} characters) for {fetch.Game.Title}.");
             context.Out.WriteLine("Read them once: VNDB is written by its users, and parts that give away the story are marked.");
         }
 
-        await project.UpdateAsync(c => c with { VndbId = id }, ct);
-
-        NameFill? names = await GameContextWriter.FillNamesAsync(project, characters, ct);
+        NameFill? names = saved.Names;
         if (names is null)
         {
             context.Out.WriteLine($"Run 'vnt export', then 'vnt context fetch {id}' again to fill speaker names from VNDB.");
@@ -172,23 +160,4 @@ internal static class ContextCommands
         context.Out.Write(question);
         return services.Input.ReadLine()?.Trim().ToLowerInvariant() is "y" or "yes";
     }
-
-    /// <summary>VNDB's answer as readable JSON, with Japanese written as it is.</summary>
-    private static string Indented(JsonObject json)
-    {
-        using var buffer = new MemoryStream();
-        using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions
-        {
-            Indented = true,
-            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        }))
-        {
-            json.WriteTo(writer);
-        }
-
-        return Encoding.UTF8.GetString(buffer.ToArray());
-    }
-
-    private static Task WriteAsync(string path, string text, CancellationToken ct) =>
-        File.WriteAllTextAsync(path, text.ReplaceLineEndings("\r\n"), new UTF8Encoding(false), ct);
 }

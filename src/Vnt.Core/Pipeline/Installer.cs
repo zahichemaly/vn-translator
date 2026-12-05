@@ -55,8 +55,8 @@ public static class Installer
         return File.Exists(file)
             ? file
             : throw new VntException(
-                $"{fileName} isn't in {gameDirectory}, so the patch has no original to build on. If the game moved, " +
-                "run 'vnt config game <path>'.");
+                $"{fileName} isn't in {gameDirectory}, so the patch has no original to build on.",
+                new VntFix(VntFixAction.SetGameFolder, "If the game moved, run 'vnt config game <path>'."));
     }
 
     public static async Task<InstallResult> InstallAsync(Project project, IEngine engine, CancellationToken cancellationToken)
@@ -70,11 +70,11 @@ public static class Installer
         string? built = patchFileName is null ? null : Path.Combine(project.BuildDirectory, patchFileName);
         if (patchFileName is null || built is null || !File.Exists(built))
         {
-            throw new VntException("No patch has been built yet. Run 'vnt repack' first.");
+            throw new VntException("No patch has been built yet.", new VntFix(VntFixAction.Repack, "Run 'vnt repack' first."));
         }
 
         RequirePlainFileName(project, patchFileName);
-        string gameDirectory = RequireGameDirectory(project);
+        string gameDirectory = project.RequireGameDirectory();
         if (engine.CheckGameFolder(gameDirectory) is { } problem)
         {
             throw new VntException(problem);
@@ -94,7 +94,7 @@ public static class Installer
     {
         InstallRecord record = project.Config.Installed
             ?? throw new VntException("Nothing is installed for this project.");
-        string gameDirectory = RequireGameDirectory(project);
+        string gameDirectory = project.RequireGameDirectory();
 
         var lists = new UninstallLists();
         foreach (InstalledFile file in record.Files)
@@ -138,7 +138,7 @@ public static class Installer
         IReadOnlyList<string> names = project.Config.ReplacedArchives();
         if (names.Count == 0 || names.Any(n => !File.Exists(Path.Combine(project.BuildDirectory, n))))
         {
-            throw new VntException("No patch has been built yet. Run 'vnt repack' first.");
+            throw new VntException("No patch has been built yet.", new VntFix(VntFixAction.Repack, "Run 'vnt repack' first."));
         }
 
         foreach (string name in names)
@@ -146,7 +146,7 @@ public static class Installer
             RequirePlainFileName(project, name);
         }
 
-        string gameDirectory = RequireGameDirectory(project);
+        string gameDirectory = project.RequireGameDirectory();
         if (engine.CheckGameFolder(gameDirectory) is { } problem)
         {
             throw new VntException(problem);
@@ -191,8 +191,8 @@ public static class Installer
         if (!File.Exists(target) && !File.Exists(bak))
         {
             throw new VntException(
-                $"Neither {name} nor {bakName} is in {gameDirectory}, so the patch has nothing to replace. " +
-                "Check the game folder with 'vnt inspect'.");
+                $"Neither {name} nor {bakName} is in {gameDirectory}, so the patch has nothing to replace.",
+                new VntFix(VntFixAction.Inspect, "Check the game folder with 'vnt inspect'."));
         }
 
         bool madeBak = !File.Exists(bak);
@@ -278,15 +278,6 @@ public static class Installer
                 lists.Restored.Add(file.FileName);
             }
         }
-    }
-
-    private static string RequireGameDirectory(Project project)
-    {
-        string gameDirectory = project.Config.GameDirectory;
-        return Directory.Exists(gameDirectory)
-            ? gameDirectory
-            : throw new VntException(
-                $"The game folder wasn't found: {gameDirectory}. If the game moved, run 'vnt config game <path>'.");
     }
 
     private static void RequirePlainFileName(Project project, string name)

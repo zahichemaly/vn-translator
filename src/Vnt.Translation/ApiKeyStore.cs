@@ -109,8 +109,9 @@ public sealed class ApiKeyStore
         catch (Exception ex) when (ex is JsonException or FormatException or CryptographicFailure)
         {
             throw new VntException(
-                $"The saved API keys in {_path} can't be read (they only work for the Windows account that saved them). " +
-                "Save the key again with 'vnt config api-key <provider>'.", ex);
+                $"The saved API keys in {_path} can't be read (they only work for the Windows account that saved them).",
+                new VntFix(VntFixAction.SetApiKey, "Save the key again with 'vnt config api-key <provider>'."),
+                ex);
         }
 
         return keys;

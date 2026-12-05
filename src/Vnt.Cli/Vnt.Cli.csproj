@@ -17,10 +17,8 @@
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
   </PropertyGroup>
 
+  <!-- The commands' work is in Vnt.Workflows; the CLI parses, asks and prints. -->
   <ItemGroup>
-    <ProjectReference Include="..\Vnt.Core\Vnt.Core.csproj" />
-    <ProjectReference Include="..\Vnt.KiriKiri\Vnt.KiriKiri.csproj" />
-    <ProjectReference Include="..\Vnt.ShiinaRio\Vnt.ShiinaRio.csproj" />
-    <ProjectReference Include="..\Vnt.Translation\Vnt.Translation.csproj" />
+    <ProjectReference Include="..\Vnt.Workflows\Vnt.Workflows.csproj" />
   </ItemGroup>
 </Project>

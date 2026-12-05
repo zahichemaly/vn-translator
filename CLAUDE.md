@@ -27,12 +27,24 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
   - `Providers/`: Anthropic, OpenAI and local servers, over our own HTTP code (`Http/JsonHttp.cs`)
   - `Context/`: VNDB
   - API keys, the price table, the golden prompt, batching, answer checks, the cache, batch jobs and the runner
-- **`src/Vnt.Cli`:** the `vnt` commands. The interactive model choice is in `Commands/TranslationCommands.cs`.
+- **`src/Vnt.Workflows`:** what each command does, shared by `vnt.exe` and the app (phase 9.1), with no console code:
+  - `Projects/`: init, projects, use and the settings; `Pipeline/`: inspect to uninstall; `Context/`: VNDB;
+    `Translation/`: the model, API keys, translate and batches
+  - **No questions:** a decision comes back as a result (unpack's `NeedsKeys`, translate's preflight), and progress
+    as `IProgress<T>` records. The CLI asks and prints; the app shows dialogs and progress bars.
+  - **`VntServices`:** what the workflows depend on (folders, engines, providers, VNDB); `ToolFolder` finds the
+    folder the app shares with `vnt.exe`.
+- **`src/Vnt.Cli`:** the `vnt` commands: parsing, help, questions and printing, with the work in `Vnt.Workflows`.
+  The interactive model choice is in `Commands/TranslationCommands.cs`.
+- **`src/Vnt.App`:** `vnt-app.exe`, the desktop app (WinUI 3, phase 9), which calls `Vnt.Workflows` directly and
+  never runs `vnt.exe`. It ships unpackaged and self-contained in an `app\` folder beside `vnt.exe`, and uses
+  `vnt.exe`'s folder for settings and projects. Plan: [dev-docs/PHASE-9-DESKTOP-APP.md](dev-docs/PHASE-9-DESKTOP-APP.md).
 - **`tests/`:** MSTest projects. `tests/Shared/` is compiled into each of them. The game map (`tests/games.json`),
   read by `tests/Shared/TestGames.cs`, tells the real-game tests where each test game is. Fakes are in
   `tests/Vnt.Cli.Tests/Fakes`. The fake AI provider (`tests/Vnt.Translation.Tests/FakeTranslationProvider.cs`) is
-  compiled into the CLI tests too, with `FakeHttpHandler` and `VndbFixtures`. Tests never reach a real AI
-  service or VNDB: provider tests answer with recorded responses in the shapes the APIs document.
+  compiled into the CLI tests too, with `FakeHttpHandler` and `VndbFixtures`. `Vnt.Workflows.Tests` compiles all of
+  them, and the CLI tests' `FakeEngine` and `FakeGame`. Tests never reach a real AI service or VNDB: provider tests
+  answer with recorded responses in the shapes the APIs document.
 - **`docs/`:** the user documentation, published as a public GitHub Pages site (Just the Docs theme,
   `docs/_config.yml`). Everything in it is published, so nothing internal goes here.
   - **Pages:** `index.md`, `getting-started.md`, `guides.md` with the guide pages under it, `commands.md` with one
@@ -56,15 +68,20 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
 
 ## Rules
 
-- **Standard library only:** the shipped program uses only the .NET standard library, with no NuGet packages in
-  `src/`. Calling Windows DLLs directly (P/Invoke) is fine. Third-party data that ships (GARbro's, so far) is
-  credited in `THIRD-PARTY-NOTICES.md`.
+- **Standard library only:** `vnt.exe` and the libraries use only the .NET standard library, with no NuGet packages.
+  `Vnt.App` may also use the Windows App SDK (`Microsoft.WindowsAppSDK.WinUI`), and nothing else. Calling Windows
+  DLLs directly (P/Invoke) is fine. Third-party data and code that ship (GARbro's, so far) are credited in
+  `THIRD-PARTY-NOTICES.md`.
 - **Tests:** MSTest (`MSTest.Sdk`) is allowed in tests only.
+- **Errors that name a command take a fix:** `new VntException(problem, new VntFix(action, "Run 'vnt export'
+  first."))`. The CLI prints the same sentence as before, and the app shows the fix as a button. `FixCoverageTests`
+  counts the errors still without one; lower its counts, never raise them.
 - **Build settings:**
   - warnings are errors
   - nullable is on
-  - the trim analyzer runs on every `src/` project, because `vnt.exe` is published trimmed and single-file
-- **Commits:** commit and push only when asked. Commits go straight to `main`, as so far.
+  - the trim analyzer runs on every `src/` project, because `vnt.exe` and `vnt-app.exe` are published trimmed
+- **Commits:** commit and push only when asked. Commits go straight to `main`, as so far, except the desktop app
+  (phase 9), whose work is on the `desktop-app` branch.
 - **Docs:**
   - **Style:** plain sentences, short bullets with bold lead-ins.
   - **Findings:** record what a game teaches in its `dev-docs/games/<game>.md`.
@@ -78,9 +95,12 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
 & "C:\Program Files\dotnet\dotnet.exe" build
 & "C:\Program Files\dotnet\dotnet.exe" test
 & "C:\Program Files\dotnet\dotnet.exe" publish src/Vnt.Cli -c Release -r win-x64
+& "C:\Program Files\dotnet\dotnet.exe" publish src/Vnt.App -c Release
 ```
 
 - **Published exe:** `artifacts/publish/Vnt.Cli/release_win-x64/vnt.exe`.
+- **Published app:** the folder `artifacts/publish/Vnt.App/release_win-x64/`, which ships as `app\` beside `vnt.exe`.
+  `vnt-app.exe --smoke-test <file>` writes what it found and how long it took to start, then closes.
 - **Releases:** pushing a tag such as `v0.6.0` runs `.github/workflows/release.yml`, which publishes `vnt.exe` and
   creates the GitHub release: a zip of the exe, `LICENSE` and `THIRD-PARTY-NOTICES.md`, and its SHA-256.
   - **The tag must match `<Version>`** in `Directory.Build.props`, or the workflow stops: bump it and commit first.
@@ -89,6 +109,8 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
 - **Manual runs:** use the debug build where it is, `artifacts/bin/Vnt.Cli/debug/vnt.exe`, after `dotnet build`;
   don't copy it into a scratch folder. Its projects go to `projects/` next to it (one per game, named after its
   map ID), and `vnt.settings.json` remembers the active project. Pass `--project <name>` to be sure which one runs.
+  - **The app:** VS Code's "vnt-app" launch setting builds both and starts `artifacts/bin/Vnt.App/debug_win-x64/vnt-app.exe`
+    with `--tool-dir artifacts/bin/Vnt.Cli/debug`, so it shows the debug `vnt.exe`'s projects.
 - **Real-game tests:** the game map, `tests/games.json`, gives each game's folder (`path`) and its notes (`notes`,
   `dev-docs/games/<id>.md`). Nothing to set: a game whose folder isn't on the PC is skipped. `dev-docs/GAMES.md`
   lists the games for people, without paths.
@@ -126,6 +148,12 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
 - **Output lines end in "\r\n":** `WriteLine` on Windows. Assert on one output line at a time.
 - **API keys in manual runs:** `vnt config api-key` writes to the real `%LOCALAPPDATA%\vnt\keys.json`. Use an
   environment variable (`ANTHROPIC_API_KEY`) for a throwaway test instead.
+- **WinUI and trimming (`Vnt.App`):**
+  - **Keep `WindowsSdkPackageVersion` and `EnableMsixTooling`** in `Vnt.App.csproj`: without the first, publishing
+    fails on trim warnings; without the second, the published app has no compiled pages and crashes at start.
+  - **No collection expressions where WinUI expects `IEnumerable<T>`:** they fail the build (CsWinRT1032). Pass an
+    array or a list.
+  - **Bindings:** `x:Bind` only, never `{Binding}`, which relies on reflection that trimming removes.
 
 ## Skills
 

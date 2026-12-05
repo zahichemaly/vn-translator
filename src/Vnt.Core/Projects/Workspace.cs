@@ -34,6 +34,8 @@ public sealed class Workspace
 {
     public const string SettingsFileName = "vnt.settings.json";
 
+    private static readonly VntFix SeeProjects = new(VntFixAction.ChooseProject, "Run 'vnt projects' to see your projects.");
+
     private readonly string _defaultProjectsDirectory;
     private AppSettings _settings;
 
@@ -135,15 +137,15 @@ public sealed class Workspace
         if (requestedName is not null)
         {
             return await FindProjectAsync(requestedName, cancellationToken)
-                ?? throw new VntException($"No project named '{requestedName}'. Run 'vnt projects' to see your projects.");
+                ?? throw new VntException($"No project named '{requestedName}'.", SeeProjects);
         }
 
         string active = ActiveProjectName ?? throw new VntException(
-            "No active project. Create one with 'vnt init <game_dir>' or choose one with 'vnt use <name>'.");
+            "No active project.",
+            new VntFix(VntFixAction.CreateProject, "Create one with 'vnt init <game_dir>' or choose one with 'vnt use <name>'."));
 
         return await FindProjectAsync(active, cancellationToken)
-            ?? throw new VntException(
-                $"The active project '{active}' wasn't found in {ProjectsDirectory}. Run 'vnt projects' to see your projects.");
+            ?? throw new VntException($"The active project '{active}' wasn't found in {ProjectsDirectory}.", SeeProjects);
     }
 
     public Task SetActiveProjectAsync(string? name, CancellationToken cancellationToken)

@@ -23,6 +23,15 @@ public sealed class Project
 
     public string ConfigPath => Path.Combine(Root, ConfigFileName);
 
+    /// <summary>The game folder; an error with the fix when it isn't there any more.</summary>
+    public string RequireGameDirectory() =>
+        Directory.Exists(Config.GameDirectory) ? Config.GameDirectory : throw GameFolderMissing(Config.GameDirectory);
+
+    /// <summary>The error for a game folder that isn't there any more.</summary>
+    public static VntException GameFolderMissing(string gameDirectory) => new(
+        $"The game folder wasn't found: {gameDirectory}.",
+        new VntFix(VntFixAction.SetGameFolder, "If the game moved, run 'vnt config game <path>'."));
+
     /// <summary>Files extracted from the game, never modified.</summary>
     public string RawDirectory => Path.Combine(Root, "raw");
 

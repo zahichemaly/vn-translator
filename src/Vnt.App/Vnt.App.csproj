@@ -1,0 +1,65 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    vnt-app.exe, the desktop app (WinUI 3). It calls vnt's libraries directly and never runs vnt.exe.
+    Plan: dev-docs/PHASE-9-DESKTOP-APP.md.
+
+    It ships unpackaged and self-contained, in an app\ folder beside vnt.exe:
+      dotnet publish src/Vnt.App -c Release
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>vnt-app</AssemblyName>
+    <RootNamespace>Vnt.App</RootNamespace>
+    <!-- What Task Manager, the taskbar and the Start menu show. -->
+    <AssemblyTitle>VN Translator</AssemblyTitle>
+    <Product>VN Translator</Product>
+    <ApplicationIcon>..\..\icon.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+
+    <!-- WinUI 3 runs on Windows 10 1809 or later. -->
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <UseWinUI>true</UseWinUI>
+    <!--
+      The Windows API projection. The .NET SDK's default (10.0.19041.57) isn't clean for trimming, and trim warnings
+      are errors here.
+    -->
+    <WindowsSdkPackageVersion>10.0.19041.87</WindowsSdkPackageVersion>
+
+    <!-- A plain exe, not an MSIX package, carrying the Windows App SDK so nothing needs installing. -->
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <!-- The SDK's resource tooling: without it, publishing leaves out vnt-app.pri and the compiled pages, and the app crashes at start. -->
+    <EnableMsixTooling>true</EnableMsixTooling>
+
+    <!-- WinUI needs a processor architecture; vnt ships for x64 only, like vnt.exe. -->
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+
+    <!-- Only English resources: the app's text is English, like the CLI's. -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <!-- Publishing carries the .NET runtime and trims what the app doesn't use, as for vnt.exe. -->
+  <PropertyGroup Condition="'$(_IsPublishing)' == 'true'">
+    <SelfContained>true</SelfContained>
+    <PublishTrimmed>true</PublishTrimmed>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Only WinUI and what it needs, not the whole Windows App SDK (its AI, ML, search and widget parts). -->
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The commands' work is in Vnt.Workflows, as for vnt.exe; the app asks and shows. -->
+    <ProjectReference Include="..\Vnt.Workflows\Vnt.Workflows.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The window's icon, which WinUI reads from a file. -->
+    <Content Include="..\..\icon.ico" Link="icon.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

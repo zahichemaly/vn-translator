@@ -149,7 +149,8 @@ internal static class TestPatch
 
         return chosen.Store is not null
             ? chosen
-            : throw new VntException($"No script has three dialogue lines to use for {testName}. Run 'vnt unpack' first.");
+            : throw new VntException(
+                $"No script has three dialogue lines to use for {testName}.", new VntFix(VntFixAction.Unpack, "Run 'vnt unpack' first."));
     }
 
     /// <summary>The text repeated to exactly <see cref="RulerLength"/> characters.</summary>

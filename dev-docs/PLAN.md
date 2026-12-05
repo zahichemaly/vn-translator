@@ -286,15 +286,24 @@ other engines can be added later without changing the core.
   - **Tsukikage:** 173 names in 13 files, 40 different ones; `info_survey.py` gives the same. Beyond Clouds draws its
     names another way, so its counts don't change.
   - **Not checked in the game:** the sprite viewer's buttons.
-
-## Decisions
+- **Phase 9 (desktop app): started** (2026-12-05), on the `desktop-app` branch; plan in
+  [PHASE-9-DESKTOP-APP.md](PHASE-9-DESKTOP-APP.md).
+  - **The app:** `vnt-app.exe`, built with WinUI 3, calls `Vnt.Workflows` directly and covers every command. It
+    ships self-contained in an `app\` folder beside `vnt.exe`, and both use the same projects.
+  - **9.0, the spike: done.** An empty app lists the projects. It builds with the `dotnet` CLI alone and publishes
+    trimmed, and the release zip (41 MB) started in a clean Windows Sandbox.
+  - **Mockups:** five clickable screens, ready for approval (2026-12-06).
+  - **9.1, `Vnt.Workflows`: done** (2026-12-06). Each command's work moved out of `Vnt.Cli` into a library both
+    programs call. It returns decisions instead of asking, reports progress as records, and the common errors carry
+    a fix the app can show as a button. The CLI prints what it printed.
+  - **Next:** approval of the mockups, then 9.2: navigation, the projects pages and the settings.
 
 | Topic | Decision |
 |---|---|
 | Language | C# on .NET 10 (LTS) |
-| Distribution | One self-contained `vnt.exe` (single-file, trimmed). Users install nothing. |
+| Distribution | One self-contained `vnt.exe` (single-file, trimmed). Users install nothing. From phase 9, the desktop app `vnt-app.exe` ships beside it in an `app\` folder, self-contained too. |
 | Projects | Choose the game folder once with `vnt init`. It creates `projects/<name>/` next to `vnt.exe` and makes it the active project, so later commands need no paths. The game folder isn't touched until `vnt install`. |
-| Dependencies | No third-party packages in the shipped program, only the .NET standard library. MSTest is used for tests only and never ships. |
+| Dependencies | No third-party packages in `vnt.exe` and the libraries, only the .NET standard library. The desktop app also uses the Windows App SDK, and nothing else. MSTest is used for tests only and never ships. |
 | Format code | Everything KiriKiri-specific is written from scratch. Existing projects are documentation only (see [References](#references)). |
 | Translation files | JSON: one file per script, plus `names.json` for speaker names. |
 | Config files | JSON (`project.json`, game profiles). TOML isn't in the standard library. |

@@ -1,28 +1,25 @@
 using System.Globalization;
 using Vnt.Cli.Parsing;
 using Vnt.Core;
-using Vnt.Core.Engines;
-using Vnt.Core.Models;
-using Vnt.Core.Pipeline;
 using Vnt.Core.Projects;
-using Vnt.Core.Storage;
-using Vnt.Core.Text;
 using Vnt.Translation;
+using Vnt.Workflows;
+using Vnt.Workflows.Context;
+using Vnt.Workflows.Projects;
+using Vnt.Workflows.Translation;
 
 namespace Vnt.Cli.Commands;
 
 /// <summary><c>vnt config model</c>, <c>vnt config api-key</c> and <c>vnt translate</c>.</summary>
 internal static class TranslationCommands
 {
-    private const int DefaultLocalContextTokens = 8192;
-
     // vnt config model ---------------------------------------------------------------------------------------------
 
     public static async Task<int> ConfigModelAsync(
         CommandServices services, Invocation invocation, CommandContext context, CancellationToken ct)
     {
-        Workspace workspace = await Workspace.LoadAsync(services.Paths, ct);
-        Project project = await workspace.ResolveProjectAsync(invocation.Option("project"), ct);
+        VntServices workflows = services.Workflows;
+        Project project = await ProjectWorkflow.OpenAsync(workflows, invocation.Option("project"), ct);
         IReadOnlyList<string> values = invocation.RepeatedArguments;
 
         if (values.Count == 0)
@@ -50,29 +47,13 @@ internal static class TranslationCommands
 
         string? baseUrl = provider.IsLocal ? values[1] : null;
         string modelId = values[^1];
-        ApiKey? key = FindKey(services, provider, project.Config.Translation);
-        ModelChoice choice = new(modelId);
-        try
+        ModelCheck check = await ModelWorkflow.CheckAsync(workflows, project, provider, baseUrl, modelId, ct);
+        if (check.Warning is { } warning)
         {
-            if (provider.ApiKeyVariable is null || key is not null)
-            {
-                IReadOnlyList<ModelChoice> models = await provider.ListModelsAsync(new ProviderConnection(baseUrl, key?.Value), ct);
-                ModelChoice? listed = models.FirstOrDefault(m => string.Equals(m.Id, modelId, StringComparison.OrdinalIgnoreCase));
-                if (listed is null)
-                {
-                    context.Error.WriteLine($"warning: '{modelId}' isn't in {Name(provider)}'s list of models; it was saved as typed.");
-                }
-
-                choice = listed ?? choice;
-            }
-        }
-        catch (Exception ex) when (ex is VntException or ProviderException)
-        {
-            context.Error.WriteLine($"warning: Couldn't check the model: {ex.Message}");
+            context.Error.WriteLine($"warning: {warning}");
         }
 
-        TranslationSettings settings = SaveChoice(project, provider, baseUrl, choice, contextTokens: null);
-        await project.UpdateAsync(c => c with { Translation = settings }, ct);
+        TranslationSettings settings = await ModelWorkflow.SaveAsync(project, provider, baseUrl, check.Choice, contextTokens: null, ct);
         WriteSaved(context, settings);
         return ExitCodes.Success;
     }
@@ -96,17 +77,17 @@ internal static class TranslationCommands
         string? baseUrl = null;
         if (provider.IsLocal)
         {
-            string suggested = project.Config.Translation?.BaseUrl ?? provider.SuggestedBaseUrl ?? "http://localhost:1234/v1";
+            string suggested = ModelWorkflow.SuggestedBaseUrl(project, provider);
             baseUrl = Ask(services, context, $"Server URL [{suggested}]: ") is { Length: > 0 } url ? url : suggested;
         }
 
-        ApiKey? key = FindKey(services, provider, project.Config.Translation)
+        ApiKey? key = ApiKeyWorkflow.Find(services.Workflows, provider, project.Config.Translation)
             ?? (provider.ApiKeyVariable is null ? null : AskForKey(services, provider, context, $"No {Name(provider)} API key yet. Paste it: "));
 
         IReadOnlyList<ModelChoice> models;
         try
         {
-            models = await provider.ListModelsAsync(new ProviderConnection(baseUrl, key?.Value), ct);
+            models = await ModelWorkflow.ListModelsAsync(provider, baseUrl, key, ct);
         }
         catch (ProviderException ex)
         {
@@ -123,15 +104,14 @@ internal static class TranslationCommands
         int? contextTokens = null;
         if (provider.IsLocal)
         {
-            int suggested = choice.ContextTokens ?? DefaultLocalContextTokens;
+            int suggested = choice.ContextTokens ?? ModelWorkflow.DefaultLocalContextTokens;
             string answer = Ask(services, context, $"Context size in tokens [{suggested}]: ");
             contextTokens = answer.Length == 0 ? suggested
                 : int.TryParse(answer, NumberStyles.Integer, CultureInfo.InvariantCulture, out int tokens) && tokens > 0 ? tokens
                 : throw new VntException($"'{answer}' isn't a number of tokens.");
         }
 
-        TranslationSettings settings = SaveChoice(project, provider, baseUrl, choice, contextTokens);
-        await project.UpdateAsync(c => c with { Translation = settings }, ct);
+        TranslationSettings settings = await ModelWorkflow.SaveAsync(project, provider, baseUrl, choice, contextTokens, ct);
         WriteSaved(context, settings);
         return settings;
     }
@@ -139,18 +119,9 @@ internal static class TranslationCommands
     private static ModelChoice PickModel(
         CommandServices services, CommandContext context, ITranslationProvider provider, IReadOnlyList<ModelChoice> models)
     {
-        List<ModelChoice> sorted = models
-            .OrderByDescending(m => m.Created ?? DateTimeOffset.MinValue)
-            .ThenBy(m => m.Id, StringComparer.Ordinal)
-            .ToList();
-        List<ModelChoice> shown = sorted.Where(m => m.Translates).ToList();
-        bool hidden = shown.Count < sorted.Count;
-        if (shown.Count == 0)
-        {
-            shown = sorted;
-            hidden = false;
-        }
-
+        ModelMenu menu = ModelWorkflow.Menu(models);
+        IReadOnlyList<ModelChoice> shown = menu.Translating;
+        bool hidden = menu.HasHidden;
         while (true)
         {
             context.Out.WriteLine(provider.IsLocal ? "Models on the server:" : "Models on your account (newest first):");
@@ -169,13 +140,13 @@ internal static class TranslationCommands
 
             if (hidden)
             {
-                context.Out.WriteLine($"  a. Show all {sorted.Count} models (some can't translate, such as embedding models)");
+                context.Out.WriteLine($"  a. Show all {menu.All.Count} models (some can't translate, such as embedding models)");
             }
 
             string answer = Ask(services, context, "Number: ");
             if (hidden && answer.Equals("a", StringComparison.OrdinalIgnoreCase))
             {
-                shown = sorted;
+                shown = menu.All;
                 hidden = false;
                 continue;
             }
@@ -187,37 +158,6 @@ internal static class TranslationCommands
 
             context.Out.WriteLine($"Type a number from 1 to {shown.Count}.");
         }
-    }
-
-    /// <summary>The settings for a newly chosen model. Tuning that doesn't depend on the model is kept.</summary>
-    private static TranslationSettings SaveChoice(
-        Project project, ITranslationProvider provider, string? baseUrl, ModelChoice choice, int? contextTokens)
-    {
-        TranslationSettings? previous = project.Config.Translation;
-        bool sameProvider = string.Equals(previous?.Provider, provider.Id, StringComparison.OrdinalIgnoreCase);
-        bool sameModel = sameProvider && string.Equals(previous?.Model, choice.Id, StringComparison.OrdinalIgnoreCase);
-        return new TranslationSettings
-        {
-            Provider = provider.Id,
-            BaseUrl = baseUrl,
-            Model = choice.Id,
-            ModelInfo = new ModelInfo
-            {
-                DisplayName = choice.DisplayName,
-                ContextTokens = contextTokens ?? choice.ContextTokens ?? (sameModel ? previous?.ModelInfo?.ContextTokens : null),
-                MaxOutputTokens = choice.MaxOutputTokens,
-                Capabilities = choice.Capabilities,
-                Checked = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            },
-            Prices = provider.IsLocal ? null : PriceTable.Find(choice.Id) ?? (sameModel ? previous?.Prices : null),
-            Options = sameProvider ? previous?.Options : null,
-            StructuredOutput = sameProvider ? previous?.StructuredOutput : null,
-            ApiKeyEnv = sameProvider ? previous?.ApiKeyEnv : null,
-            BatchLines = previous?.BatchLines,
-            ContextLines = previous?.ContextLines,
-            Concurrency = sameProvider ? previous?.Concurrency : null,
-            MaxCost = previous?.MaxCost,
-        };
     }
 
     private static void WriteSaved(CommandContext context, TranslationSettings settings)
@@ -241,7 +181,7 @@ internal static class TranslationCommands
         CommandServices services, Invocation invocation, CommandContext context, CancellationToken ct)
     {
         IReadOnlyList<string> values = invocation.RepeatedArguments;
-        ApiKeyStore keys = services.Keys;
+        VntServices workflows = services.Workflows;
         if (values.Count == 0)
         {
             if (invocation.HasOption("remove"))
@@ -250,19 +190,19 @@ internal static class TranslationCommands
                 return Task.FromResult(ExitCodes.Usage);
             }
 
-            foreach (ITranslationProvider provider in services.Providers.Providers.Where(p => p.ApiKeyVariable is not null))
+            foreach (ApiKeyState entry in ApiKeyWorkflow.List(workflows))
             {
-                ApiKey? key = keys.Find(provider.Id, provider.ApiKeyVariable);
+                ApiKey? key = entry.Key;
                 string state = key switch
                 {
                     null => "no key",
                     { Source: ApiKeySource.Environment } => $"from {key.Variable} ({key.Masked})",
                     _ => $"saved ({key.Masked})",
                 };
-                context.Out.WriteLine($"  {provider.Id,-10} {state}");
+                context.Out.WriteLine($"  {entry.Provider.Id,-10} {state}");
             }
 
-            context.Out.WriteLine("Saved keys are encrypted for your Windows account in " + Path.Combine(services.Paths.KeysDirectory, ApiKeyStore.FileName));
+            context.Out.WriteLine("Saved keys are encrypted for your Windows account in " + ApiKeyWorkflow.KeysFile(workflows));
             return Task.FromResult(ExitCodes.Success);
         }
 
@@ -274,24 +214,19 @@ internal static class TranslationCommands
             return Task.FromResult(ExitCodes.Usage);
         }
 
-        ITranslationProvider chosen = services.Providers.Get(values[0]);
-        if (chosen.ApiKeyVariable is null)
-        {
-            throw new VntException($"{chosen.DisplayName} doesn't need an API key.");
-        }
-
+        ITranslationProvider chosen = ApiKeyWorkflow.ProviderWithKey(workflows, values[0]);
         if (invocation.HasOption("remove"))
         {
-            context.Out.WriteLine(keys.Remove(chosen.Id)
+            context.Out.WriteLine(ApiKeyWorkflow.Remove(workflows, chosen)
                 ? $"Removed the saved {Name(chosen)} API key."
                 : $"No {Name(chosen)} API key was saved.");
             return Task.FromResult(ExitCodes.Success);
         }
 
         AskForKey(services, chosen, context, $"Paste your {Name(chosen)} API key: ");
-        if (services.Environment(chosen.ApiKeyVariable) is { Length: > 0 })
+        if (ApiKeyWorkflow.OverridingVariable(workflows, chosen) is { } variable)
         {
-            context.Error.WriteLine($"warning: {chosen.ApiKeyVariable} is set, so it's used instead of the saved key until you remove it.");
+            context.Error.WriteLine($"warning: {variable} is set, so it's used instead of the saved key until you remove it.");
         }
 
         return Task.FromResult(ExitCodes.Success);
@@ -302,12 +237,9 @@ internal static class TranslationCommands
     public static async Task<int> TranslateAsync(
         CommandServices services, Invocation invocation, CommandContext context, CancellationToken ct)
     {
+        VntServices workflows = services.Workflows;
         Project project = await PipelineCommands.OpenProjectAsync(services, invocation, context, ct);
-        IEngine engine = services.Engines.Get(project.Config.Engine);
-        if (ScriptFiles.Enumerate(project.TranslationDirectory).Count == 0)
-        {
-            throw new VntException("No translation files found. Run 'vnt export' first.");
-        }
+        TranslateWorkflow.RequireTranslationFiles(project);
 
         if (invocation.HasOption("include-reviewed") && !invocation.HasOption("retranslate"))
         {
@@ -323,7 +255,7 @@ internal static class TranslationCommands
                 : throw new VntException($"--limit needs a number of lines, not '{limitText}'.");
         }
 
-        if (await GoldenPrompt.EnsureAsync(project.Root, services.Paths.ToolDirectory, ct))
+        if (await TranslateWorkflow.EnsurePromptAsync(workflows, project, ct))
         {
             context.Out.WriteLine(
                 $"Created {GoldenPrompt.FileName} from the template. Edit it to set the tone, honorifics and how each character speaks.");
@@ -338,36 +270,30 @@ internal static class TranslationCommands
 
         if (invocation.HasOption("show-prompt"))
         {
-            (PromptBuilder shown, PromptInputs shownInputs, _) = await PreparePromptAsync(services, project, engine, context, ct);
-            await ShowPromptAsync(project, shown, options, context, invocation.HasOption("names") ? shownInputs : null, ct);
+            PreparedPrompt shown = await PreparePromptAsync(workflows, project, context, ct);
+            await ShowPromptAsync(project, shown, options, invocation.HasOption("names"), context, ct);
             return ExitCodes.Success;
         }
 
-        TranslationSettings settings = project.Config.Translation is { Provider: not null, Model: not null } saved
-            ? saved
-            : services.Input.IsInteractive
-                ? await ChooseModelFirstAsync(services, project, context, ct)
-                : throw new VntException(
-                    "No AI model has been chosen for this project. Choose one with 'vnt config model', or in a script with " +
-                    "'vnt config model anthropic <id>'.");
+        TranslationSettings settings = project.Config.Translation is { Provider: not null, Model: not null } || !services.Input.IsInteractive
+            ? ModelWorkflow.Require(project)
+            : await ChooseModelFirstAsync(services, project, context, ct);
 
         ITranslationProvider provider = services.Providers.Get(settings.Provider!);
-        ApiKey? key = FindKey(services, provider, settings);
-
-        // An estimate works without a key: the key only lets the provider count the tokens exactly.
-        if (key is null && provider.ApiKeyVariable is not null && !invocation.HasOption("estimate"))
-        {
-            key = services.Input.IsInteractive
-                ? AskForKey(services, provider, context, $"No {Name(provider)} API key yet. Paste it: ")
-                : throw new VntException(
-                    $"No {Name(provider)} API key. Save one with 'vnt config api-key {provider.Id}', or set {provider.ApiKeyVariable}.");
-        }
-
+        ApiKey? key = ApiKeyWorkflow.Find(workflows, provider, settings);
         bool estimate = invocation.HasOption("estimate");
         bool check = invocation.HasOption("check");
 
+        // An estimate works without a key: the key only lets the provider count the tokens exactly.
+        if (key is null && provider.ApiKeyVariable is not null && !estimate)
+        {
+            key = services.Input.IsInteractive
+                ? AskForKey(services, provider, context, $"No {Name(provider)} API key yet. Paste it: ")
+                : throw ApiKeyWorkflow.Missing(provider);
+        }
+
         // Guided setup, last step: the game's story and characters from VNDB, when there's none yet.
-        if (services.Input.IsInteractive && !estimate && !check && !HasContextFiles(project))
+        if (services.Input.IsInteractive && !estimate && !check && !ContextWorkflow.HasContextFiles(project))
         {
             context.Out.Write("No game context yet (the story and characters). Look the game up on VNDB now? [Y/n]: ");
             if (services.Input.ReadLine()?.Trim().ToLowerInvariant() is "" or "y" or "yes")
@@ -376,17 +302,8 @@ internal static class TranslationCommands
             }
         }
 
-        (PromptBuilder prompt, PromptInputs inputs, Func<string, TextUnit, string, bool>? fits) =
-            await PreparePromptAsync(services, project, engine, context, ct);
-        var setup = new TranslateSetup(
-            project,
-            settings,
-            invocation.Option("model") ?? settings.Model!,
-            provider,
-            new ProviderConnection(settings.BaseUrl, key?.Value),
-            prompt,
-            script => FormatFor(engine, script),
-            fits);
+        PreparedPrompt prepared = await PreparePromptAsync(workflows, project, context, ct);
+        TranslateSetup setup = TranslateWorkflow.CreateSetup(workflows, project, settings, key, invocation.Option("model"), prepared);
 
         if (check)
         {
@@ -404,11 +321,11 @@ internal static class TranslationCommands
             return ExitCodes.Success;
         }
 
-        WriteWarnings(project, inputs, invocation.HasOption("names"), context);
+        WriteWarnings(TranslateWorkflow.Advise(project, prepared.Inputs), invocation.HasOption("names"), context);
         context.Out.WriteLine(provider.IsLocal
             ? $"Translating with {setup.Model} on {settings.BaseUrl}; nothing leaves this machine."
             : $"Translating with {setup.Model}. The script's text is sent to {Name(provider)}.");
-        var runner = new TranslationRunner(setup, options.UseCache, line => context.Out.WriteLine(line));
+        TranslationRunner runner = CreateRunner(setup, options, context);
 
         if (invocation.HasOption("names"))
         {
@@ -428,13 +345,9 @@ internal static class TranslationCommands
     /// </summary>
     private static async Task<int> BatchAsync(TranslateSetup setup, TranslateOptions options, bool statusOnly, CommandContext context, CancellationToken ct)
     {
-        if (setup.Provider is not IBatchProvider || setup.Provider.IsLocal)
-        {
-            throw new VntException($"{setup.Provider.DisplayName} has no batch mode. Run 'vnt translate' without --batch.");
-        }
-
-        var runner = new TranslationRunner(setup, options.UseCache, line => context.Out.WriteLine(line));
-        BatchJob? job = BatchJobs.Load(setup.Project.Root);
+        BatchWorkflow.RequireBatchMode(setup);
+        TranslationRunner runner = CreateRunner(setup, options, context);
+        BatchJob? job = BatchWorkflow.FindWaiting(setup);
         if (job is null)
         {
             if (statusOnly)
@@ -457,13 +370,6 @@ internal static class TranslationCommands
                 "Batches cost about half and usually finish within an hour, at most 24 hours. Run 'vnt translate --batch' again to " +
                 "collect the results; collect them within a few days.");
             return ExitCodes.Success;
-        }
-
-        if (!string.Equals(job.Provider, setup.Provider.Id, StringComparison.OrdinalIgnoreCase) || !string.Equals(job.Model, setup.Model, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new VntException(
-                $"A batch for {job.Model} ({job.Provider}) is waiting. Collect it with that model first (vnt translate --batch --model {job.Model}), " +
-                $"or delete cache/{BatchJobs.FileName} to drop it.");
         }
 
         BatchStatus status = await runner.GetBatchStatusAsync(job, ct);
@@ -565,80 +471,57 @@ internal static class TranslationCommands
     }
 
     /// <summary>The instructions, and a check of whether a translation fits the message window.</summary>
-    private static async Task<(PromptBuilder Prompt, PromptInputs Inputs, Func<string, TextUnit, string, bool>? Fits)> PreparePromptAsync(
-        CommandServices services, Project project, IEngine engine, CommandContext context, CancellationToken ct)
+    private static async Task<PreparedPrompt> PreparePromptAsync(
+        VntServices services, Project project, CommandContext context, CancellationToken ct)
     {
-        PromptInputs inputs = await PromptInputs.LoadAsync(project, services.Paths.ToolDirectory, ct);
-
-        WrapSettings? wrap = project.Config.Wrap;
-        TextFitter? fitter = null;
-        if (wrap is { Mode: not WrapMode.Off })
+        PreparedPrompt prepared = await TranslateWorkflow.PreparePromptAsync(services, project, ct);
+        if (prepared.LengthProblem is { } problem)
         {
-            try
-            {
-                fitter = new TextFitter(wrap, project.Root, engine.LoadFont);
-            }
-            catch (VntException ex)
-            {
-                context.Error.WriteLine($"warning: Line lengths can't be checked: {ex.Message}");
-            }
+            context.Error.WriteLine($"warning: Line lengths can't be checked: {problem}");
         }
 
-        // Only the rules of the formats this project uses, so the instructions stay the same for every request.
-        List<IScriptFormat> formats = ScriptFiles.Enumerate(project.TranslationDirectory)
-            .Select(path => FormatFor(engine, ScriptPath(project, path)))
-            .OfType<IScriptFormat>()
-            .Distinct()
-            .ToList();
-        List<string> rules = formats.SelectMany(f => f.TranslationRules).Distinct(StringComparer.Ordinal).ToList();
-
-        var prompt = new PromptBuilder(
-            inputs, rules, LengthBudget.Characters(wrap, fitter?.Measurer), wrap?.MaxLines ?? 3, SpeechQuotes.For(project.Config.Translation));
-        Func<string, TextUnit, string, bool>? fits = fitter is null || wrap is null
-            ? null
-            : (script, unit, text) => !wrap.Applies(unit.Kind)
-                || fitter.Fit(text, Repacker.CanShrink(fitter, FormatFor(engine, script))).Lines <= wrap.MaxLines;
-        return (prompt, inputs, fits);
+        return prepared;
     }
 
     private static async Task ShowPromptAsync(
-        Project project, PromptBuilder prompt, TranslateOptions options, CommandContext context, PromptInputs? names, CancellationToken ct)
+        Project project, PreparedPrompt prepared, TranslateOptions options, bool namesOnly, CommandContext context, CancellationToken ct)
     {
         context.Out.WriteLine("===== Instructions (the system prompt, the same for every request) =====");
-        context.Out.WriteLine(prompt.System);
-        if (names is not null)
+        context.Out.WriteLine(prepared.Prompt.System);
+        PromptPreview preview = await TranslateWorkflow.PreviewAsync(project, prepared, options, namesOnly, ct);
+        if (namesOnly)
         {
-            List<NameEntry> empty = names.Names.Where(n => string.IsNullOrWhiteSpace(n.Translation)).Take(100).ToList();
             context.Out.WriteLine("===== First request =====");
-            context.Out.WriteLine(empty.Count == 0 ? "Every speaker name already has a translation." : prompt.NamesMessage(empty));
+            context.Out.WriteLine(preview.FirstRequest ?? "Every speaker name already has a translation.");
             return;
         }
 
-        IReadOnlyList<TranslationBatch> batches = await TranslationRunner.PlanAsync(project, project.Config.Translation, prompt, options, ct);
-        context.Out.WriteLine($"===== First request (of {batches.Count}) =====");
-        context.Out.WriteLine(batches.Count == 0
-            ? "No lines need a translation."
-            : prompt.BatchMessage(batches[0].Script, batches[0].Label, batches[0].Context, batches[0].Lines));
+        context.Out.WriteLine($"===== First request (of {preview.Requests}) =====");
+        context.Out.WriteLine(preview.FirstRequest ?? "No lines need a translation.");
         context.Out.WriteLine("Nothing was sent.");
     }
 
-    private static void WriteWarnings(Project project, PromptInputs inputs, bool namesOnly, CommandContext context)
+    /// <summary>Reports each finished request on its own line, in order.</summary>
+    private static TranslationRunner CreateRunner(TranslateSetup setup, TranslateOptions options, CommandContext context) =>
+        new(setup, options.UseCache, new SynchronousProgress<TranslationProgress>(p => context.Out.WriteLine(p.Message)));
+
+    private static void WriteWarnings(TranslateAdvice advice, bool namesOnly, CommandContext context)
     {
-        if (project.Config.Wrap is { Mode: not WrapMode.Off, Calibrated: not true })
+        if (advice.WrapUnchecked)
         {
             context.Error.WriteLine(
                 "warning: The word-wrap width was detected but hasn't been checked in the game, and the length limit given " +
                 "to the model depends on it. Check it with 'vnt repack --wrap-test', then record it with 'vnt config wrap-width <n>'.");
         }
 
-        if (inputs.Story is null && inputs.Characters is null)
+        if (advice.NoContext)
         {
             context.Out.WriteLine(
                 $"No game context yet: translations are better with {PromptInputs.ContextFolder}/{PromptInputs.StoryFile} and " +
                 $"{PromptInputs.ContextFolder}/{PromptInputs.CharactersFile}, which you can write by hand.");
         }
 
-        int untranslatedNames = inputs.Names.Count(n => string.IsNullOrWhiteSpace(n.Translation));
+        int untranslatedNames = advice.UntranslatedNames;
         if (!namesOnly && untranslatedNames > 0)
         {
             context.Out.WriteLine(
@@ -739,15 +622,6 @@ internal static class TranslationCommands
 
     // Shared --------------------------------------------------------------------------------------------------------
 
-    private static bool HasContextFiles(Project project)
-    {
-        string folder = Path.Combine(project.Root, PromptInputs.ContextFolder);
-        return File.Exists(Path.Combine(folder, PromptInputs.StoryFile)) || File.Exists(Path.Combine(folder, PromptInputs.CharactersFile));
-    }
-
-    private static ApiKey? FindKey(CommandServices services, ITranslationProvider provider, TranslationSettings? settings) =>
-        services.Keys.Find(provider.Id, settings?.ApiKeyEnv ?? provider.ApiKeyVariable);
-
     /// <summary>Asks for a key without showing it, and saves it encrypted.</summary>
     private static ApiKey AskForKey(CommandServices services, ITranslationProvider provider, CommandContext context, string question)
     {
@@ -756,15 +630,9 @@ internal static class TranslationCommands
             context.Out.Write(question);
         }
 
-        string key = services.Input.ReadSecret()?.Trim() ?? "";
-        if (key.Length == 0)
-        {
-            throw new VntException("No key was given.");
-        }
-
-        services.Keys.Save(provider.Id, key);
+        ApiKey key = ApiKeyWorkflow.Save(services.Workflows, provider, services.Input.ReadSecret());
         context.Out.WriteLine("Saved, encrypted for your Windows account.");
-        return new ApiKey(key, ApiKeySource.Saved, null);
+        return key;
     }
 
     private static string Ask(CommandServices services, CommandContext context, string question)
@@ -788,21 +656,9 @@ internal static class TranslationCommands
     }
 
     /// <summary>"Anthropic" for "Anthropic (Claude)".</summary>
-    private static string Name(ITranslationProvider provider)
-    {
-        int bracket = provider.DisplayName.IndexOf(" (", StringComparison.Ordinal);
-        return bracket > 0 ? provider.DisplayName[..bracket] : provider.DisplayName;
-    }
+    private static string Name(ITranslationProvider provider) => ModelWorkflow.ShortName(provider);
 
-    private static IScriptFormat? FormatFor(IEngine engine, string script) =>
-        engine.ScriptFormats.FirstOrDefault(f => f.CanHandle(script));
-
-    /// <summary>The script path of a per-script file: translation/scenario/ch01.ks.json is scenario/ch01.ks.</summary>
-    private static string ScriptPath(Project project, string path) =>
-        SafePaths.ToRelative(project.TranslationDirectory, path)[..^ScriptFiles.Extension.Length];
-
-    private static string FormatTokens(int tokens) =>
-        tokens >= 1_000_000 ? $"{tokens / 1_000_000.0:0.#}M" : tokens >= 1000 ? $"{tokens / 1000.0:0.#}K" : tokens.ToString(CultureInfo.InvariantCulture);
+    private static string FormatTokens(int tokens) => ModelWorkflow.FormatTokens(tokens);
 
     private static string Count(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count:N0} {noun}s";
 }

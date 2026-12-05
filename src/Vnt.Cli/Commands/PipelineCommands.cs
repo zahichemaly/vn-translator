@@ -6,6 +6,8 @@ using Vnt.Core.Projects;
 using Vnt.Core.Storage;
 using Vnt.Core.Text;
 using Vnt.Translation;
+using Vnt.Workflows.Pipeline;
+using Vnt.Workflows.Projects;
 
 namespace Vnt.Cli.Commands;
 
@@ -17,15 +19,8 @@ internal static class PipelineCommands
     {
         Project project = await OpenProjectAsync(services, invocation, context, ct);
         IEngine engine = services.Engines.Get(project.Config.Engine);
-        string gameDirectory = project.Config.GameDirectory;
-        if (!Directory.Exists(gameDirectory))
-        {
-            throw new VntException(
-                $"The game folder wasn't found: {gameDirectory}. If the game moved, run 'vnt config game <path>'.");
-        }
-
-        InspectionReport report = await engine.InspectAsync(gameDirectory, project.Config.PatchFileName, project.Root, ct);
-        context.Out.WriteLine($"Game:   {gameDirectory}");
+        InspectionReport report = await PipelineWorkflow.InspectAsync(services.Workflows, project, ct);
+        context.Out.WriteLine($"Game:   {project.Config.GameDirectory}");
         context.Out.WriteLine($"Engine: {report.Engine ?? $"{engine.DisplayName} (recognized from the game's files; its version isn't shown in them)"}");
         foreach (InspectionSection section in report.Sections.Where(s => s.Rows.Count > 0))
         {
@@ -56,41 +51,54 @@ internal static class PipelineCommands
     {
         Project project = await OpenProjectAsync(services, invocation, context, ct);
         string? fromFolder = invocation.Option("from-folder") is { } folder ? Path.GetFullPath(folder) : null;
-        IEngine engine = services.Engines.Get(project.Config.Engine);
+        var request = new UnpackRequest(fromFolder, invocation.HasOption("all"), FindKeys: invocation.HasOption("decrypt"));
 
-        // Archives encrypted with keys vnt can work out from the game's own files: ask before the search, which takes a while.
-        bool keysFound = false;
-        if (fromFolder is null
-            && await engine.CheckArchiveKeysAsync(project.Config.GameDirectory, project.Config.PatchFileName, project.Root, ct) is { } encrypted)
+        // Archives encrypted with keys vnt can work out from the game's own files: the encryption is shown once,
+        // before the question or before the search.
+        bool encryptionShown = false;
+        var progress = new SynchronousProgress<UnpackProgress>(report =>
+        {
+            switch (report)
+            {
+                case FindingKeys finding:
+                    if (!encryptionShown)
+                    {
+                        context.Out.WriteLine(finding.Encryption);
+                    }
+
+                    context.Out.WriteLine("Working out the keys...");
+                    break;
+                case KeysFound found:
+                    context.Out.WriteLine(found.Message);
+                    break;
+            }
+        });
+
+        UnpackOutcome outcome = await UnpackWorkflow.RunAsync(services.Workflows, project, request, progress, ct);
+        if (outcome.NeedsKeys is { } encrypted)
         {
             context.Out.WriteLine(encrypted);
-            if (!invocation.HasOption("decrypt"))
+            encryptionShown = true;
+            if (!services.Input.IsInteractive)
             {
-                if (!services.Input.IsInteractive)
-                {
-                    throw new VntException(
-                        "Run 'vnt unpack --decrypt' to work out the keys, or extract the game's files with another tool and use " +
-                        "'vnt unpack --from-folder'.");
-                }
-
-                context.Out.Write("Work out the keys now? [Y/n]: ");
-                if (services.Input.ReadLine()?.Trim().ToLowerInvariant() is not ("" or "y" or "yes"))
-                {
-                    context.Out.WriteLine(
-                        "Nothing was unpacked. To unpack without vnt decrypting the archives, extract the game's files with another " +
-                        "tool and use 'vnt unpack --from-folder'.");
-                    return ExitCodes.Success;
-                }
+                throw new VntException(
+                    "Run 'vnt unpack --decrypt' to work out the keys, or extract the game's files with another tool and use " +
+                    "'vnt unpack --from-folder'.");
             }
 
-            context.Out.WriteLine("Working out the keys...");
-            context.Out.WriteLine(await engine.FindArchiveKeysAsync(project.Config.GameDirectory, project.Config.PatchFileName, project.Root, ct));
-            keysFound = true;
+            context.Out.Write("Work out the keys now? [Y/n]: ");
+            if (services.Input.ReadLine()?.Trim().ToLowerInvariant() is not ("" or "y" or "yes"))
+            {
+                context.Out.WriteLine(
+                    "Nothing was unpacked. To unpack without vnt decrypting the archives, extract the game's files with another " +
+                    "tool and use 'vnt unpack --from-folder'.");
+                return ExitCodes.Success;
+            }
+
+            outcome = await UnpackWorkflow.RunAsync(services.Workflows, project, request with { FindKeys = true }, progress, ct);
         }
 
-        UnpackResult result = await new Unpacker(services.Engines)
-            .RunAsync(project, new UnpackOptions(fromFolder, invocation.HasOption("all")), ct);
-
+        UnpackResult result = outcome.Result!;
         WriteWarnings(context, result.Warnings);
         string source = fromFolder ?? Count(result.SourceCount, "archive");
         context.Out.WriteLine($"Extracted {Count(result.FileCount, "file")} from {source} into {project.RawDirectory}");
@@ -129,13 +137,7 @@ internal static class PipelineCommands
             }
         }
 
-        // Games whose archives can't be read get no wrap settings at init; the extracted files, or the archives read
-        // with the keys just found, may have them.
-        if ((fromFolder is not null || keysFound) && project.Config.Wrap is null)
-        {
-            await ProjectCommands.SetUpWrapAsync(engine, project, context, ct, fromFolder);
-        }
-
+        ProjectCommands.WriteWrapSetup(context, outcome.Wrap);
         context.Out.WriteLine("Next: vnt export");
         return ExitCodes.Success;
     }
@@ -144,7 +146,8 @@ internal static class PipelineCommands
         CommandServices services, Invocation invocation, CommandContext context, CancellationToken ct)
     {
         Project project = await OpenProjectAsync(services, invocation, context, ct);
-        ExportResult result = await Exporter.RunAsync(project, ct);
+        ExportOutcome outcome = await PipelineWorkflow.ExportAsync(services.Workflows, project, ct);
+        ExportResult result = outcome.Result;
 
         context.Out.WriteLine(
             $"Wrote {Count(result.FileCount, "translation file")} to {project.TranslationDirectory} " +
@@ -169,7 +172,7 @@ internal static class PipelineCommands
                 "they were kept under \"removed\" in their files.");
         }
 
-        if (await GoldenPrompt.EnsureAsync(project.Root, services.Paths.ToolDirectory, ct))
+        if (outcome.CreatedPrompt)
         {
             context.Out.WriteLine(
                 $"Created {GoldenPrompt.FileName}, the translation brief for 'vnt translate'. Edit it to set the tone and how each character speaks.");
@@ -183,7 +186,7 @@ internal static class PipelineCommands
         CommandServices services, Invocation invocation, CommandContext context, CancellationToken ct)
     {
         Project project = await OpenProjectAsync(services, invocation, context, ct);
-        ImportResult result = await Importer.RunAsync(project, ct);
+        ImportResult result = await PipelineWorkflow.ImportAsync(project, ct);
 
         WriteWarnings(context, result.Warnings);
         context.Out.WriteLine(
@@ -206,7 +209,7 @@ internal static class PipelineCommands
         CommandServices services, Invocation invocation, CommandContext context, CancellationToken ct)
     {
         Project project = await OpenProjectAsync(services, invocation, context, ct);
-        StatusResult result = await StatusReporter.RunAsync(project, ct);
+        StatusResult result = await PipelineWorkflow.StatusAsync(project, ct);
 
         int nameWidth = Math.Max("SCRIPT".Length, result.Scripts.Select(s => s.Script.Length).DefaultIfEmpty(0).Max());
         context.Out.WriteLine($"{"SCRIPT".PadRight(nameWidth)}  {"LINES",7}  {"TRANSLATED",10}  {"REVIEWED",8}  {"MACHINE",7}");
@@ -242,7 +245,7 @@ internal static class PipelineCommands
         CommandServices services, Invocation invocation, CommandContext context, CancellationToken ct)
     {
         Project project = await OpenProjectAsync(services, invocation, context, ct);
-        ValidationResult result = await new Validator(services.Engines).RunAsync(project, ct);
+        ValidationResult result = await PipelineWorkflow.ValidateAsync(services.Workflows, project, ct);
 
         foreach (ValidationIssue issue in result.Issues)
         {
@@ -302,16 +305,17 @@ internal static class PipelineCommands
         IReadOnlyList<TestCase>? cases = null;
         if (test)
         {
-            if (await TestRunFile.EnsureAsync(project.Root, services.Paths.ToolDirectory, ct))
+            TestRun run = await PipelineWorkflow.LoadTestRunAsync(services.Workflows, project, ct);
+            if (run.Created)
             {
                 context.Out.WriteLine($"Created {TestRunFile.FileName} with the default cases. Edit it to change the test lines.");
             }
 
-            cases = (await TestRunFile.ReadAsync(project.Root, ct)).Cases;
+            cases = run.Cases;
         }
 
-        RepackResult result = await new Repacker(services.Engines)
-            .RunAsync(project, new RepackOptions(wrapTest, invocation.Option("script"), cases, flagScripts), ct);
+        RepackResult result = await PipelineWorkflow.RepackAsync(
+            services.Workflows, project, new RepackOptions(wrapTest, invocation.Option("script"), cases, flagScripts), ct);
 
         if (result.Test is { } report)
         {
@@ -507,7 +511,7 @@ internal static class PipelineCommands
     {
         Project project = await OpenProjectAsync(services, invocation, context, ct);
         IEngine engine = services.Engines.Get(project.Config.Engine);
-        InstallResult result = await Installer.InstallAsync(project, engine, ct);
+        InstallResult result = await PipelineWorkflow.InstallAsync(services.Workflows, project, ct);
 
         foreach (string file in result.BackedUp)
         {
@@ -535,7 +539,7 @@ internal static class PipelineCommands
         CommandServices services, Invocation invocation, CommandContext context, CancellationToken ct)
     {
         Project project = await OpenProjectAsync(services, invocation, context, ct);
-        UninstallResult result = await Installer.UninstallAsync(project, ct);
+        UninstallResult result = await PipelineWorkflow.UninstallAsync(project, ct);
 
         foreach (string file in result.RestoredFromBak)
         {
@@ -568,8 +572,7 @@ internal static class PipelineCommands
     internal static async Task<Project> OpenProjectAsync(
         CommandServices services, Invocation invocation, CommandContext context, CancellationToken ct)
     {
-        Workspace workspace = await Workspace.LoadAsync(services.Paths, ct);
-        Project project = await workspace.ResolveProjectAsync(invocation.Option("project"), ct);
+        Project project = await ProjectWorkflow.OpenAsync(services.Workflows, invocation.Option("project"), ct);
         context.Out.WriteLine($"Project: {project.Name}");
         return project;
     }

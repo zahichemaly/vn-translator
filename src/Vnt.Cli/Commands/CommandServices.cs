@@ -2,11 +2,10 @@ using System.Diagnostics;
 using System.Text;
 using Vnt.Core.Engines;
 using Vnt.Core.Projects;
-using Vnt.KiriKiri;
-using Vnt.ShiinaRio;
 using Vnt.Translation;
 using Vnt.Translation.Context;
 using Vnt.Translation.Http;
+using Vnt.Workflows;
 
 namespace Vnt.Cli.Commands;
 
@@ -31,14 +30,14 @@ public sealed record CommandServices(VntPaths Paths, EngineRegistry Engines, ISh
     /// <summary>VNDB, for the game's story and characters.</summary>
     public VndbClient Vndb { get; init; } = new(JsonHttp.Shared);
 
-    public static CommandServices CreateDefault() => new(
-        new VntPaths(
-            AppContext.BaseDirectory,
-            System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData),
-            System.Environment.GetFolderPath(System.Environment.SpecialFolder.MyDocuments),
-            System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData)),
-        new EngineRegistry([new KiriKiriEngine(), new ShiinaRioEngine()]),
-        new SystemShell());
+    /// <summary>The same services, for the workflows that do the commands' work.</summary>
+    public VntServices Workflows => new(Paths, Engines) { Providers = Providers, Environment = Environment, Vndb = Vndb };
+
+    public static CommandServices CreateDefault()
+    {
+        VntServices services = VntServices.CreateDefault(AppContext.BaseDirectory);
+        return new CommandServices(services.Paths, services.Engines, new SystemShell());
+    }
 }
 
 /// <summary>Things that open windows on the user's desktop.</summary>

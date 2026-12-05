@@ -226,7 +226,8 @@ public sealed class Repacker
         List<(ImageEntry Image, string Stored)> images = isTest ? [] : await FindEditedImagesAsync(project, cancellationToken);
         if (work.Count == 0 && images.Count == 0 && shownKeys.Count == 0)
         {
-            throw new VntException("Nothing to repack: no translations have been imported yet. Run 'vnt import' first.");
+            throw new VntException(
+                "Nothing to repack: no translations have been imported yet.", new VntFix(VntFixAction.Import, "Run 'vnt import' first."));
         }
 
         bool replaces = engine.Patch == PatchKind.ReplacesArchive;
@@ -264,7 +265,8 @@ public sealed class Repacker
             string rawPath = SafePaths.Combine(project.RawDirectory, script);
             if (!File.Exists(rawPath))
             {
-                throw new VntException($"The original {script} is missing from {project.RawDirectory}. Run 'vnt unpack' again.");
+                throw new VntException(
+                    $"The original {script} is missing from {project.RawDirectory}.", new VntFix(VntFixAction.Unpack, "Run 'vnt unpack' again."));
             }
 
             byte[] patched = format.Inject(
@@ -475,7 +477,8 @@ public sealed class Repacker
         string rawPath = SafePaths.Combine(project.RawDirectory, container);
         if (!File.Exists(rawPath))
         {
-            throw new VntException($"The original {container} is missing from {project.RawDirectory}. Run 'vnt unpack' again.");
+            throw new VntException(
+                $"The original {container} is missing from {project.RawDirectory}.", new VntFix(VntFixAction.Unpack, "Run 'vnt unpack' again."));
         }
 
         var pictures = new Dictionary<string, RgbaImage>(StringComparer.Ordinal);
@@ -483,7 +486,9 @@ public sealed class Repacker
         {
             try
             {
-                pictures[image.Picture ?? throw new VntException($"{ImageFiles.ListPath(project)} doesn't say which picture {image.Path} is. Run 'vnt unpack' again.")] =
+                pictures[image.Picture ?? throw new VntException(
+                    $"{ImageFiles.ListPath(project)} doesn't say which picture {image.Path} is.",
+                    new VntFix(VntFixAction.Unpack, "Run 'vnt unpack' again."))] =
                     Png.Decode(await File.ReadAllBytesAsync(stored, cancellationToken));
             }
             catch (InvalidDataException ex)

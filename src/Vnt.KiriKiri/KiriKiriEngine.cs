@@ -200,7 +200,10 @@ public sealed class KiriKiriEngine : IEngine
         {
             throw new VntException(
                 $"vnt couldn't work out the keys of {plugin?.Path ?? "the game's archives"}: the game may use a changed version " +
-                "of cxdec. Extract the game's files with another tool (such as GARbro or KrkrExtract) and use 'vnt unpack --from-folder'.");
+                "of cxdec.",
+                new VntFix(
+                    VntFixAction.UnpackFromFolder,
+                    "Extract the game's files with another tool (such as GARbro or KrkrExtract) and use 'vnt unpack --from-folder'."));
         }
 
         await cipher.SaveAsync(projectDirectory, cancellationToken);
