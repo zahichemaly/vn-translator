@@ -46,7 +46,7 @@ public sealed partial class MainWindow : Window
     /// <param name="replaceCurrent">Back skips the page shown now, such as the new project page once it's created.</param>
     internal void Navigate(AppPage page, object? parameter = null, bool replaceCurrent = false)
     {
-        if (page is AppPage.Overview or AppPage.ProjectSettings && _session.Project is null)
+        if (AppPages.IsProjectPage(page) && _session.Project is null)
         {
             page = AppPage.Projects;
         }
@@ -109,7 +109,7 @@ public sealed partial class MainWindow : Window
     {
         AppPage page = _options.Page;
         object? parameter = page == AppPage.NewProject ? _options.Game : null;
-        if (page is AppPage.Overview or AppPage.ProjectSettings)
+        if (AppPages.IsProjectPage(page))
         {
             // The active project, or the one named, shown without changing which project is active.
             try
@@ -133,6 +133,13 @@ public sealed partial class MainWindow : Window
 
     private void OnSessionChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(AppSession.IsBusy))
+        {
+            WorkingIndicator.Visibility = _session.IsBusy ? Visibility.Visible : Visibility.Collapsed;
+            WorkingRing.IsActive = _session.IsBusy;
+            return;
+        }
+
         if (e.PropertyName != nameof(AppSession.Project))
         {
             return;
@@ -142,15 +149,21 @@ public sealed partial class MainWindow : Window
         Visibility shown = name is null ? Visibility.Collapsed : Visibility.Visible;
         ProjectHeader.Content = name;
         ProjectHeader.Visibility = shown;
-        OverviewItem.Visibility = shown;
-        ProjectSettingsItem.Visibility = shown;
+        foreach ((AppPage page, NavigationViewItem item) in PaneItems())
+        {
+            if (AppPages.IsProjectPage(page))
+            {
+                item.Visibility = shown;
+            }
+        }
+
         if (!string.Equals(name, _projectShown, StringComparison.OrdinalIgnoreCase))
         {
             // Back never returns to another project's pages.
             IList<PageStackEntry> back = ContentFrame.BackStack;
             for (int i = back.Count - 1; i >= 0; i--)
             {
-                if (back[i].SourcePageType == typeof(OverviewPage) || back[i].SourcePageType == typeof(ProjectSettingsPage))
+                if (PageOf(back[i].SourcePageType) is { } page && AppPages.IsProjectPage(page))
                 {
                     back.RemoveAt(i);
                 }
@@ -170,12 +183,10 @@ public sealed partial class MainWindow : Window
     /// <summary>Highlights the page shown in the navigation pane.</summary>
     private void SelectPageItem()
     {
-        Type? type = ContentFrame.SourcePageType;
-        Navigation.SelectedItem =
-            type == typeof(OverviewPage) ? OverviewItem
-            : type == typeof(ProjectSettingsPage) ? ProjectSettingsItem
-            : type == typeof(SettingsPage) ? Navigation.SettingsItem
-            : ProjectsItem;
+        AppPage? page = PageOf(ContentFrame.SourcePageType);
+        Navigation.SelectedItem = page == AppPage.Settings
+            ? Navigation.SettingsItem
+            : PaneItems().Where(p => p.Page == page).Select(p => p.Item).FirstOrDefault() ?? ProjectsItem;
     }
 
     /// <summary>The pane's Settings item exists only once the pane is loaded, after the first page may have shown.</summary>
@@ -183,16 +194,26 @@ public sealed partial class MainWindow : Window
 
     private void OnItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
     {
-        AppPage? page = args.IsSettingsInvoked ? AppPage.Settings
-            : args.InvokedItemContainer == ProjectsItem ? AppPage.Projects
-            : args.InvokedItemContainer == OverviewItem ? AppPage.Overview
-            : args.InvokedItemContainer == ProjectSettingsItem ? AppPage.ProjectSettings
-            : null;
+        AppPage? page = args.IsSettingsInvoked
+            ? AppPage.Settings
+            : PaneItems().Where(p => p.Item == args.InvokedItemContainer).Select(p => (AppPage?)p.Page).FirstOrDefault();
         if (page is { } target && ContentFrame.SourcePageType != PageType(target))
         {
             Navigate(target);
         }
     }
+
+    /// <summary>The pages the pane lists, apart from Settings, which the pane draws itself.</summary>
+    private IEnumerable<(AppPage Page, NavigationViewItem Item)> PaneItems() => new[]
+    {
+        (AppPage.Projects, ProjectsItem),
+        (AppPage.Overview, OverviewItem),
+        (AppPage.CheckGame, CheckGameItem),
+        (AppPage.Unpack, UnpackItem),
+        (AppPage.Review, ReviewItem),
+        (AppPage.Build, BuildItem),
+        (AppPage.ProjectSettings, ProjectSettingsItem),
+    };
 
     private void OnBackRequested(TitleBar sender, object args)
     {
@@ -263,10 +284,17 @@ public sealed partial class MainWindow : Window
     {
         AppPage.NewProject => typeof(NewProjectPage),
         AppPage.Overview => typeof(OverviewPage),
+        AppPage.CheckGame => typeof(CheckGamePage),
+        AppPage.Unpack => typeof(UnpackPage),
+        AppPage.Review => typeof(ReviewPage),
+        AppPage.Build => typeof(BuildPage),
         AppPage.ProjectSettings => typeof(ProjectSettingsPage),
         AppPage.Settings => typeof(SettingsPage),
         _ => typeof(ProjectsPage),
     };
+
+    private static AppPage? PageOf(Type? type) =>
+        type is null ? null : Enum.GetValues<AppPage>().Select(p => (AppPage?)p).FirstOrDefault(p => PageType(p!.Value) == type);
 
     [DllImport("user32.dll")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

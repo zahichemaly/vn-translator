@@ -1,12 +1,13 @@
 # Phase 9 — Desktop app (plan)
 
-**Status:** 9.0, the spike, is done (2026-12-05); 9.1, `Vnt.Workflows`, and 9.2, the shell, projects and
-settings, are done (2026-12-06), on the `desktop-app` branch; see [Spike results](#spike-results-90),
-[Workflows results](#workflows-results-91) and [Shell results](#shell-results-92).
+**Status:** 9.0, the spike, is done (2026-12-05); 9.1, `Vnt.Workflows`, 9.2, the shell, projects and settings,
+and 9.3, the pipeline pages, are done (2026-12-06), on the `desktop-app` branch; see
+[Spike results](#spike-results-90), [Workflows results](#workflows-results-91), [Shell results](#shell-results-92)
+and [Pipeline results](#pipeline-results-93).
 - **Settled:** every decision is made (see [Decisions](#decisions)). The app, `vnt-app.exe`, uses the Windows App
   SDK from NuGet and ships self-contained, as a folder of files beside `vnt.exe`.
 - **Mockups:** all five approved (2026-12-06); see [Mockups](#mockups).
-- **Next:** 9.3, the pipeline pages: check, unpack, export, import, status, validate, build, install, uninstall.
+- **Next:** 9.4, the AI pages: the model, game context, translate with every option, and batches.
 
 ## Mockups
 
@@ -22,6 +23,45 @@ Five clickable screens, all approved (2026-12-06), which 9.2 to 9.4 build in XAM
   install".
 - **Not drawn:** check the game, unpack, game context, review, the settings pages and the editors. They reuse the
   same parts.
+
+## Pipeline results (9.3)
+
+Both test games go from a new project to an installed patch, with a translated line in it, in the app alone.
+
+- **Four new pages,** under the overview in the pane:
+  - **Check the game** (`inspect`): the engine, the findings, and the report's sections as rows.
+  - **Unpack** (`unpack`): from the archives or from files another tool extracted (`--from-folder`), every file
+    (`--all`), and a dialog before vnt works out encrypted archives' keys (`--decrypt`). Then the export.
+  - **Review** (`validate` and `status`): the problems with an All / Errors / Warnings filter (shown only when
+    there are problems) and an "Open file" button each, then the progress per script.
+  - **Build and install:** "Build and install" runs import, check, build and install, each stage showing as it
+    goes, and stops at the check when it finds errors. Then each step on its own, uninstall, and the test tools:
+    the word-wrap calibration (the ruler patch, then the count typed in), the test patch from `test-run.json` with
+    its script, and the patch that shows the scripts' names.
+- **The overview's steps** all have a button now: check the game, unpack, export (it runs here), the model, open
+  the translation folder, review, and build and install.
+- **Fixes as buttons:** check the game, unpack (also from extracted files), export, and build and install.
+- **Busy:** "Working…" shows in the title bar while a change runs.
+- **Options for checks:** `--page` also takes `check-game`, `unpack`, `review` and `build`.
+- **Result sentences:** `PipelineText` writes what the CLI prints after each command, without the command names.
+- **Library addition:** `OverviewWorkflow.Patch`, the patch's name, the built file and what's installed, which the
+  overview and the Build page share. `Vnt.Workflows.Tests` has 39 tests; all 698 tests pass.
+- **Checked in the app:** a UI Automation run in a temporary tool folder, clicking through new project, Unpack,
+  Export, then "Build and install", with one line translated in its file between the two. Then "Uninstall".
+
+  | Game | Unpacked | Built and installed | After uninstall |
+  |---|---|---|---|
+  | beyond-clouds | 50,850 lines in 154 scripts | `patch2.xp3`: 1 script with 1 translated line | `patch2.xp3` removed |
+  | bloody-rondo | 32,745 lines in 82 scripts | `BR_T.WAR`, the original kept as `BR_T.WAR.BAK` | `BR_T.WAR` the same file as before (SHA-256) |
+
+  Each run took about 20 s, from new project to installed patch.
+- **Not tried:** the patches in the games themselves, the calibration and test patch in a game, and the decryption
+  dialog (neither test game is encrypted).
+- **The smoke test** visits the four new pages too. On the published app: the overview in 1.2 s, the Review page
+  in 0.5 s (status and validate side by side), the others in under 0.45 s.
+- **WinUI lessons:**
+  - **`RadioButtons`:** a changing `ItemsSource` resets `SelectedIndex`; static children keep it.
+  - **`UniformGridLayout`:** cards of uneven text need `MinItemHeight`, or the longer descriptions are cut off.
 
 ## Shell results (9.2)
 
@@ -368,7 +408,7 @@ vnt-<version>-win-x64.zip   unzipped into a folder of the user's choice, such as
 | `config api-key` | provider, `--remove` | Settings: API keys |
 | `inspect` | | Check the game |
 | `unpack` | `--from-folder`, `--all`, `--decrypt` | Unpack: source, checkbox, dialog |
-| `export` | | Overview: export step |
+| `export` | | Unpack's next step, and the overview's export step |
 | `context search` / `fetch` | title, ID, `--replace` | Game context |
 | `translate` | `--names`, `--scripts`, `--limit`, `--model` | Translate: scope and model for this run |
 | `translate` | `--retranslate`, `--include-reviewed`, `--no-cache` | Translate: options |
@@ -377,7 +417,7 @@ vnt-<version>-win-x64.zip   unzipped into a folder of the user's choice, such as
 | `import` | | Build and install: Import |
 | `status` | | Overview and Review |
 | `validate` | | Review: problems |
-| `repack` | `--test`, `--wrap-test`, `--script`, `--flag-scripts` | Build and install: Build patch, test tools |
+| `repack` | `--test`, `--wrap-test`, `--script`, `--flag-scripts` | Build and install: Build patch, and the test tools (calibration, test patch and its script, flagged patch) |
 | `install` / `uninstall` | | Build and install |
 | `help`, `--version` | | Tooltips, and About |
 
@@ -391,7 +431,7 @@ follow in 9.6.
 | 9.0 | **Spike** *(done)*: an empty WinUI 3 project in the solution with the `src/` build rules, built with the `dotnet` CLI alone; publish it self-contained and trimmed into the [shipped layout](#what-ships); measure size and start time; a VS Code launch setting | S | A window lists the projects of the folder above it, and the zipped layout runs in a fresh Windows Sandbox |
 | 9.1 | **`Vnt.Workflows`** *(done)*: move the orchestration out of `Vnt.Cli`; questions as inputs and preflights; progress records; fixes next to the most common errors | L | `Vnt.Cli.Tests` pass unchanged, and `Vnt.Workflows.Tests` cover what moved |
 | 9.2 | **Shell, projects, settings** *(done)*: navigation, projects page, new project, project overview, project settings, app settings, API keys, about | M | A project can be created, opened and configured, and the CLI sees the same projects and settings |
-| 9.3 | **Pipeline pages:** check, unpack, export, import, status, validate, build (with the test tools and the calibration wizard), install, uninstall | M | Both test games go from unpack to an installed patch, translated lines included, in the app |
+| 9.3 | **Pipeline pages** *(done)*: check, unpack, export, import, status, validate, build (with the test tools and the calibration wizard), install, uninstall | M | Both test games go from unpack to an installed patch, translated lines included, in the app |
 | 9.4 | **AI pages:** model, game context, translate with every option, batch | M | A trial script is translated with each provider, cancelled midway and resumed |
 | 9.5 | **Shipping and docs:** the release workflow publishes the app into `app\` of the same zip and checks that it starts; the Start menu offer; `vnt app`; double-clicking `vnt.exe` opens the app; `THIRD-PARTY-NOTICES.md`; a "Desktop app" guide in `docs/` and a page for `vnt app`; `CLAUDE.md` (layout, the amended rule, the app's paths) and `PLAN.md` | S | A tag builds one zip with both programs, and both see the same projects |
 | 9.6 | **Editors:** translation lines (filters by script, speaker, status and text; placeholders highlighted; problems shown inline), names, glossary, `prompt.md`, images, `test-run.json` | L | A game is reviewed in the app, and `import` accepts the edits as `reviewed` |

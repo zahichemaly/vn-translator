@@ -96,6 +96,31 @@ public sealed class OverviewWorkflowTests
     }
 
     [TestMethod]
+    public async Task Patch_NamesThePatch_ThenTheBuiltFile_ThenWhatIsInstalled()
+    {
+        using var workspace = new TestWorkspace();
+        Project project = await workspace.ExportedAsync();
+
+        PatchState before = OverviewWorkflow.Patch(workspace.Services, project);
+        Assert.AreEqual("patch2.fakearc", before.PatchName);
+        Assert.IsNull(before.Built);
+        Assert.IsNull(before.BuiltAt);
+        Assert.IsNull(before.Installed);
+
+        FakeGame.Translate(TestWorkspace.Chapter1File(project), new() { ["scenario/ch01.fakescript#0001"] = "Good morning!" });
+        await PipelineWorkflow.ImportAsync(project, None);
+        await PipelineWorkflow.RepackAsync(workspace.Services, project, new RepackOptions(), None);
+        PatchState built = OverviewWorkflow.Patch(workspace.Services, project);
+        CollectionAssert.AreEqual(new[] { Path.Combine(project.BuildDirectory, "patch2.fakearc") }, built.Built!.ToArray());
+        Assert.IsNotNull(built.BuiltAt);
+        Assert.IsNull(built.Installed);
+
+        await PipelineWorkflow.InstallAsync(workspace.Services, project, None);
+        PatchState installed = OverviewWorkflow.Patch(workspace.Services, project);
+        CollectionAssert.AreEqual(new[] { "patch2.fakearc" }, installed.Installed!.Files.Select(f => f.FileName).ToArray());
+    }
+
+    [TestMethod]
     public async Task MovedGame_IsAProblemToFixFirst()
     {
         using var workspace = new TestWorkspace();

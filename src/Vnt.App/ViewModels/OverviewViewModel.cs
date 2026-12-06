@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Windows.Input;
+using Vnt.Core;
 using Vnt.Core.Pipeline;
 using Vnt.Core.Projects;
 using Vnt.Core.Text;
@@ -44,7 +45,11 @@ public sealed partial class OverviewViewModel : PageViewModel
             _showAllRows = true;
             ShowRows();
         });
+        Export = new AsyncCommand(ExportAsync, () => Session.Project is not null);
     }
+
+    /// <summary>The Export step's button.</summary>
+    public AsyncCommand Export { get; }
 
     /// <summary>True until the overview is read.</summary>
     public bool IsLoading
@@ -107,6 +112,10 @@ public sealed partial class OverviewViewModel : PageViewModel
 
     public RelayCommand ShowAllRows { get; }
 
+    /// <param name="parameter">
+    /// A message to show, such as what creating the project did; or the Export fix, whose button was clicked elsewhere,
+    /// which exports once the overview shows.
+    /// </param>
     public async Task LoadAsync(object? parameter)
     {
         if (parameter is PageMessage notice)
@@ -129,6 +138,11 @@ public sealed partial class OverviewViewModel : PageViewModel
         {
             IsLoading = false;
         }
+
+        if (parameter is VntFix { Action: VntFixAction.Export })
+        {
+            await ExportAsync();
+        }
     }
 
     public override string Describe() => _overview is { } overview
@@ -143,7 +157,8 @@ public sealed partial class OverviewViewModel : PageViewModel
         Subtitle = overview.Game is { } game
             ? string.Join(" · ", new[] { game.Original, game.Title, engine }.Where(s => !string.IsNullOrEmpty(s)))
             : $"{engine} · {Path.GetFileName(project.Config.GameDirectory.TrimEnd('\\', '/'))}";
-        Steps = overview.Steps.Select((step, i) => Step(step, i + 1)).ToList();
+        bool exported = overview.Steps.Any(s => s.Step == ProjectStep.Export && s.State == StepState.Done);
+        Steps = overview.Steps.Select((step, i) => Step(step, i + 1, exported)).ToList();
         Facts = new List<FactViewModel>
         {
             new("Game folder", project.Config.GameDirectory),
@@ -169,20 +184,39 @@ public sealed partial class OverviewViewModel : PageViewModel
         OnPropertyChanged(nameof(ShowAllText));
     }
 
-    /// <summary>A step, with a button when the app has a page for it.</summary>
-    private static StepViewModel Step(StepStatus status, int number)
+    /// <summary>
+    /// A step, with its button: the page where it's taken, or Export, which runs here. Steps that wait for an earlier
+    /// one have none, except the model, which can be chosen at any time; the steps after Export wait for it.
+    /// </summary>
+    private StepViewModel Step(StepStatus status, int number, bool exported)
     {
+        bool reached = status.State is not StepState.Waiting;
         (string? text, ICommand? action) = status switch
         {
-            { Step: ProjectStep.CheckGame, State: StepState.Problem } => ("Set the game folder", ShowSettings()),
-            { Step: ProjectStep.ContextAndModel, State: StepState.Done } => ("Change the model", ShowSettings()),
-            { Step: ProjectStep.ContextAndModel } => ("Choose the model", ShowSettings()),
+            { Step: ProjectStep.CheckGame, State: StepState.Problem } => ("Set the game folder", Show(AppPage.ProjectSettings)),
+            { Step: ProjectStep.CheckGame } => ("Check the game", Show(AppPage.CheckGame)),
+            { Step: ProjectStep.Unpack } when reached => ("Unpack", Show(AppPage.Unpack)),
+            { Step: ProjectStep.Export, State: StepState.Done } => ("Export again", Export),
+            { Step: ProjectStep.Export } when reached => ("Export", Export),
+            { Step: ProjectStep.ContextAndModel, State: StepState.Done } => ("Change the model", Show(AppPage.ProjectSettings)),
+            { Step: ProjectStep.ContextAndModel } => ("Choose the model", Show(AppPage.ProjectSettings)),
+            { Step: ProjectStep.Translate } when exported => ("Open the files", OpenTranslationFolder),
+            { Step: ProjectStep.Review } when exported => ("Review", Show(AppPage.Review)),
+            { Step: ProjectStep.Build or ProjectStep.Install } when exported => ("Build and install", Show(AppPage.Build)),
             _ => ((string?)null, (ICommand?)null),
         };
         return new StepViewModel(status, number, StepTitle(status.Step), text, action);
     }
 
-    private static RelayCommand ShowSettings() => new(() => App.Shell.Navigate(AppPage.ProjectSettings));
+    private static RelayCommand Show(AppPage page) => new(() => App.Shell.Navigate(page));
+
+    /// <summary>Writes the files to translate, then reads the overview again with what it wrote.</summary>
+    private async Task ExportAsync()
+    {
+        IsLoading = true;
+        PageMessage message = await PipelineActions.ExportAsync(Session);
+        await LoadAsync(message);
+    }
 
     private static string StepTitle(ProjectStep step) => step switch
     {
@@ -302,4 +336,4 @@ public sealed partial class StepViewModel
 public sealed partial record FactViewModel(string Label, string Value);
 
 /// <summary>A row of the status table.</summary>
-public sealed partial record ScriptRowViewModel(string Script, string Lines, string Translated, string Reviewed, string Machine);
+public sealed partial record ScriptRowViewModel(string Script, string Lines, string Translated, string Reviewed, string Machine, string Note = "");

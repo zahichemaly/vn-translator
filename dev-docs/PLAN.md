@@ -299,7 +299,10 @@ other engines can be added later without changing the core.
   - **9.2, the shell, projects and settings: done** (2026-12-06). The app lists, creates, opens and configures
     projects: the projects page, new project, the overview, project settings and app settings with the API keys.
     Opening a project makes it the CLI's active project, and the published app passes its smoke test.
-  - **Next:** 9.3: the pipeline pages, from checking the game to installing the patch.
+  - **9.3, the pipeline pages: done** (2026-12-06). Check the game, unpack and export, review (problems and
+    status), and build and install, with "Build and install" in one click, uninstall and the test tools. Both test
+    games went from a new project to an installed patch with a translated line in the app, then were uninstalled.
+  - **Next:** 9.4: the AI pages, the model, game context, translate with every option, and batches.
 
 | Topic | Decision |
 |---|---|

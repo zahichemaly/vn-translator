@@ -14,11 +14,12 @@ namespace Vnt.App;
 /// </param>
 /// <param name="Page">
 /// <c>--page &lt;name&gt;</c>: the page to start on: <c>projects</c> (the default), <c>new-project</c>,
-/// <c>overview</c>, <c>project-settings</c> or <c>settings</c>.
+/// <c>overview</c>, <c>check-game</c>, <c>unpack</c>, <c>review</c>, <c>build</c>, <c>project-settings</c> or
+/// <c>settings</c>.
 /// </param>
 /// <param name="Project">
-/// <c>--project &lt;name&gt;</c>: the project the overview and project settings show at start, without making it the
-/// active project; by default, the active one.
+/// <c>--project &lt;name&gt;</c>: the project a project's page shows at start, without making it the active project;
+/// by default, the active one.
 /// </param>
 /// <param name="Game">
 /// <c>--game &lt;folder&gt;</c>: the game folder the new project page starts with.
@@ -61,6 +62,7 @@ internal sealed record AppOptions(string? ToolDirectory, string? SmokeTestReport
     public static string NameOf(AppPage page) => page switch
     {
         AppPage.NewProject => "new-project",
+        AppPage.CheckGame => "check-game",
         AppPage.ProjectSettings => "project-settings",
         _ => page.ToString().ToLowerInvariant(),
     };

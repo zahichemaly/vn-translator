@@ -114,9 +114,9 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
   map ID), and `vnt.settings.json` remembers the active project. Pass `--project <name>` to be sure which one runs.
   - **The app:** VS Code's "vnt-app" launch setting builds both and starts `artifacts/bin/Vnt.App/debug_win-x64/vnt-app.exe`
     with `--tool-dir artifacts/bin/Vnt.Cli/debug`, so it shows the debug `vnt.exe`'s projects.
-  - **Starting on a page:** `--page <projects|new-project|overview|project-settings|settings>`, with `--project
-    <name>` or `--game <folder>`, for screenshots and UI Automation. The project pages show the project without
-    making it active.
+  - **Starting on a page:** `--page <projects|new-project|overview|check-game|unpack|review|build|project-settings|settings>`,
+    with `--project <name>` or `--game <folder>`, for screenshots and UI Automation. The project pages show the
+    project without making it active.
 - **Real-game tests:** the game map, `tests/games.json`, gives each game's folder (`path`) and its notes (`notes`,
   `dev-docs/games/<id>.md`). Nothing to set: a game whose folder isn't on the PC is skipped. `dev-docs/GAMES.md`
   lists the games for people, without paths.

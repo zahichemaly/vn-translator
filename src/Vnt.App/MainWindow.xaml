@@ -26,6 +26,13 @@
             <TitleBar.IconSource>
                 <ImageIconSource ImageSource="ms-appx:///icon.ico" />
             </TitleBar.IconSource>
+            <!-- Shown while a change runs, whichever page is open. -->
+            <TitleBar.RightHeader>
+                <StackPanel x:Name="WorkingIndicator" Margin="0,0,12,0" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
+                    <ProgressRing x:Name="WorkingRing" Width="16" Height="16" IsActive="False" />
+                    <TextBlock VerticalAlignment="Center" Text="Working…" Style="{StaticResource CaptionTextBlockStyle}" />
+                </StackPanel>
+            </TitleBar.RightHeader>
         </TitleBar>
 
         <NavigationView
@@ -43,6 +50,26 @@
                 <!-- The open project's pages, under its name. -->
                 <NavigationViewItemHeader x:Name="ProjectHeader" Visibility="Collapsed" />
                 <NavigationViewItem x:Name="OverviewItem" Content="Overview" Icon="Home" Visibility="Collapsed" />
+                <NavigationViewItem x:Name="CheckGameItem" Content="Check the game" Visibility="Collapsed">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE721;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Name="UnpackItem" Content="Unpack" Visibility="Collapsed">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE7B8;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Name="ReviewItem" Content="Review" Visibility="Collapsed">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE9D5;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Name="BuildItem" Content="Build and install" Visibility="Collapsed">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE896;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
                 <NavigationViewItem x:Name="ProjectSettingsItem" Content="Project settings" Visibility="Collapsed">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE9E9;" />

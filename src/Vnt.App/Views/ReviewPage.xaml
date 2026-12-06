@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Vnt.App.Views.ReviewPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:Vnt.App"
+    xmlns:controls="using:Vnt.App.Controls"
+    xmlns:vm="using:Vnt.App.ViewModels">
+
+    <ScrollViewer>
+        <StackPanel MaxWidth="1100" Padding="{StaticResource PagePadding}" HorizontalAlignment="Left" Spacing="12">
+            <Grid Margin="0,0,0,12" ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="Review" Style="{StaticResource TitleTextBlockStyle}" />
+                    <TextBlock
+                        Margin="0,4,0,0"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        TextWrapping="Wrap"
+                        Text="The problems the patch would have, and how far the translation has come, read from the files to translate as they are now." />
+                </StackPanel>
+                <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Orientation="Horizontal" Spacing="8">
+                    <Button Command="{x:Bind ViewModel.OpenTranslationFolder}" ToolTipService.ToolTip="Open the files to translate in File Explorer">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE8B7;" FontSize="14" />
+                            <TextBlock Text="Translation" />
+                        </StackPanel>
+                    </Button>
+                    <Button Content="Check again" Command="{x:Bind ViewModel.CheckAgain}" />
+                </StackPanel>
+            </Grid>
+
+            <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}" AutomationProperties.Name="Checking the translation" />
+            <controls:NoticeBar Message="{x:Bind ViewModel.Message, Mode=OneWay}" />
+
+            <!-- The problems (vnt validate). -->
+            <Border Padding="0,0,0,8" Style="{StaticResource CardStyle}">
+                <StackPanel>
+                    <StackPanel Padding="20,16,20,8" Spacing="8">
+                        <TextBlock Text="Problems" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Text="{x:Bind ViewModel.ProblemsSummary, Mode=OneWay}" TextWrapping="Wrap" Visibility="{x:Bind app:Ui.Shown(ViewModel.ProblemsSummary), Mode=OneWay}" />
+                        <controls:NoticeBar IsClosable="False" Message="{x:Bind ViewModel.ProblemsMessage, Mode=OneWay}" />
+                        <RadioButtons
+                            MaxColumns="3"
+                            SelectedIndex="{x:Bind ViewModel.FilterIndex, Mode=TwoWay}"
+                            Visibility="{x:Bind ViewModel.HasValidation, Mode=OneWay}"
+                            AutomationProperties.Name="Show">
+                            <RadioButton Content="All" />
+                            <RadioButton Content="Errors" />
+                            <RadioButton Content="Warnings" />
+                        </RadioButtons>
+                        <TextBlock Text="{x:Bind ViewModel.NoIssuesText, Mode=OneWay}" Style="{StaticResource SecondaryTextStyle}" Visibility="{x:Bind app:Ui.Shown(ViewModel.NoIssuesText), Mode=OneWay}" />
+                    </StackPanel>
+                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.Issues, Mode=OneWay}">
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate x:DataType="vm:IssueViewModel">
+                                <Grid
+                                    Padding="20,8"
+                                    ColumnSpacing="12"
+                                    BorderThickness="0,1,0,0"
+                                    BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                                    AutomationProperties.Name="{x:Bind AccessibleName}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid Margin="0,2,0,0" VerticalAlignment="Top">
+                                        <FontIcon Glyph="&#xEB90;" FontSize="16" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Visibility="{x:Bind IsError}" />
+                                        <FontIcon Glyph="&#xE7BA;" FontSize="16" Foreground="{ThemeResource SystemFillColorCautionBrush}" Visibility="{x:Bind app:Ui.Hidden(IsError)}" />
+                                    </Grid>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="{x:Bind Where}" FontWeight="SemiBold" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                        <TextBlock Text="{x:Bind Text}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                    </StackPanel>
+                                    <Button
+                                        Grid.Column="2"
+                                        VerticalAlignment="Top"
+                                        Content="Open file"
+                                        Command="{x:Bind OpenFile}"
+                                        ToolTipService.ToolTip="Open the file the problem is in" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+                </StackPanel>
+            </Border>
+
+            <!-- The progress per script (vnt status). -->
+            <Border Padding="0,0,0,8" Style="{StaticResource CardStyle}">
+                <StackPanel>
+                    <StackPanel Padding="20,16,20,8" Spacing="8">
+                        <TextBlock Text="Status" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Text="{x:Bind ViewModel.StatusSummary, Mode=OneWay}" TextWrapping="Wrap" Visibility="{x:Bind app:Ui.Shown(ViewModel.StatusSummary), Mode=OneWay}" />
+                        <controls:NoticeBar IsClosable="False" Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" />
+                    </StackPanel>
+                    <Grid Padding="20,8" ColumnSpacing="12" Visibility="{x:Bind ViewModel.HasRows, Mode=OneWay}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="96" />
+                            <ColumnDefinition Width="96" />
+                            <ColumnDefinition Width="96" />
+                            <ColumnDefinition Width="96" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Script" Style="{StaticResource SecondaryTextStyle}" />
+                        <TextBlock Grid.Column="1" HorizontalAlignment="Right" Text="Lines" Style="{StaticResource SecondaryTextStyle}" />
+                        <TextBlock Grid.Column="2" HorizontalAlignment="Right" Text="Translated" Style="{StaticResource SecondaryTextStyle}" />
+                        <TextBlock Grid.Column="3" HorizontalAlignment="Right" Text="Reviewed" Style="{StaticResource SecondaryTextStyle}" />
+                        <TextBlock Grid.Column="4" HorizontalAlignment="Right" Text="Machine" Style="{StaticResource SecondaryTextStyle}" />
+                    </Grid>
+                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.Rows, Mode=OneWay}">
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ScriptRowViewModel">
+                                <Grid
+                                    Padding="20,8"
+                                    ColumnSpacing="12"
+                                    BorderThickness="0,1,0,0"
+                                    BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="96" />
+                                        <ColumnDefinition Width="96" />
+                                        <ColumnDefinition Width="96" />
+                                        <ColumnDefinition Width="96" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="{x:Bind Script}" TextTrimming="CharacterEllipsis" IsTextSelectionEnabled="True" />
+                                        <TextBlock
+                                            Text="{x:Bind Note}"
+                                            Style="{StaticResource SecondaryTextStyle}"
+                                            Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                            Visibility="{x:Bind app:Ui.Shown(Note)}" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" HorizontalAlignment="Right" Text="{x:Bind Lines}" />
+                                    <TextBlock Grid.Column="2" HorizontalAlignment="Right" Text="{x:Bind Translated}" />
+                                    <TextBlock Grid.Column="3" HorizontalAlignment="Right" Text="{x:Bind Reviewed}" />
+                                    <TextBlock Grid.Column="4" HorizontalAlignment="Right" Text="{x:Bind Machine}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

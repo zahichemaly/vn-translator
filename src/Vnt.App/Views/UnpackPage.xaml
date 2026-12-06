@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Vnt.App.Views.UnpackPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:Vnt.App"
+    xmlns:controls="using:Vnt.App.Controls">
+
+    <ScrollViewer>
+        <StackPanel MaxWidth="900" Padding="{StaticResource PagePadding}" HorizontalAlignment="Left" Spacing="12">
+            <StackPanel Margin="0,0,0,12">
+                <TextBlock Text="Unpack" Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock
+                    Margin="0,4,0,0"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    TextWrapping="Wrap"
+                    Text="Reads the game's text and interface pictures into the project. The game folder isn't changed." />
+            </StackPanel>
+
+            <controls:NoticeBar Message="{x:Bind ViewModel.Message, Mode=OneWay}" />
+
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="{x:Bind ViewModel.State, Mode=OneWay}" TextWrapping="Wrap" />
+
+                    <!-- Where the files come from (unpack, unpack from-folder). -->
+                    <RadioButtons Header="Read the files from" SelectedIndex="{x:Bind ViewModel.SourceIndex, Mode=TwoWay}">
+                        <RadioButton Content="The game's archives" />
+                        <RadioButton Content="Files extracted by another tool" />
+                    </RadioButtons>
+                    <StackPanel Spacing="6" Visibility="{x:Bind ViewModel.IsFromExtractedFiles, Mode=OneWay}">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox
+                                Text="{x:Bind ViewModel.ExtractedFolder, Mode=TwoWay}"
+                                PlaceholderText="The folder the tool extracted the game's files into"
+                                AutomationProperties.Name="Folder of extracted files" />
+                            <Button Grid.Column="1" Content="Browse…" Command="{x:Bind ViewModel.Browse}" />
+                        </Grid>
+                        <TextBlock
+                            Style="{StaticResource SecondaryTextStyle}"
+                            TextWrapping="Wrap"
+                            Text="For games whose archives vnt can't read. Extract them with another tool, keeping their folders, and choose the folder here." />
+                    </StackPanel>
+
+                    <!-- unpack all -->
+                    <StackPanel>
+                        <CheckBox Content="Every file, not just scripts and interface images" IsChecked="{x:Bind ViewModel.AllFiles, Mode=TwoWay}" />
+                        <TextBlock
+                            Margin="28,0,0,0"
+                            Style="{StaticResource SecondaryTextStyle}"
+                            TextWrapping="Wrap"
+                            Text="To look through the game's files in the project's raw folder. Takes longer and more space." />
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Button Content="{x:Bind ViewModel.UnpackText, Mode=OneWay}" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.Unpack}" />
+                        <TextBlock VerticalAlignment="Center" Text="{x:Bind ViewModel.Progress, Mode=OneWay}" Style="{StaticResource SecondaryTextStyle}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsWorking, Mode=OneWay}" AutomationProperties.Name="Unpacking" />
+                </StackPanel>
+            </Border>
+
+            <controls:NoticeBar Message="{x:Bind ViewModel.Result, Mode=OneWay}" />
+            <controls:NoticeBar Message="{x:Bind ViewModel.Warnings, Mode=OneWay}" />
+            <controls:NoticeBar Message="{x:Bind ViewModel.Wrap, Mode=OneWay}" />
+
+            <!-- The next step. -->
+            <Border Style="{StaticResource CardStyle}" Visibility="{x:Bind ViewModel.IsUnpacked, Mode=OneWay}">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="Next: export" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock
+                            Style="{StaticResource SecondaryTextStyle}"
+                            TextWrapping="Wrap"
+                            Text="Writes a file to translate per script in the translation folder, keeping the translations already there." />
+                    </StackPanel>
+                    <Button
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        Content="Export"
+                        Style="{x:Bind app:Ui.ButtonStyle(ViewModel.JustUnpacked), Mode=OneWay}"
+                        Command="{x:Bind ViewModel.Export}" />
+                </Grid>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

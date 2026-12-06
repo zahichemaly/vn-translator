@@ -44,6 +44,16 @@ public sealed record StepStatus(ProjectStep Step, StepState State, string Summar
 /// <summary>Translated lines out of all of them.</summary>
 public sealed record ProjectProgress(int Translated, int Lines);
 
+/// <summary>The patch: its name, the files built, and what is installed.</summary>
+/// <param name="PatchName">
+/// The patch's file name, or what it will be, such as "patch2.xp3"; for a patch that replaces archives, their names.
+/// Null when it can't be told yet.
+/// </param>
+/// <param name="Built">The built patch files in build/; null when the patch hasn't been built.</param>
+/// <param name="BuiltAt">When the patch was built; null when it hasn't been.</param>
+/// <param name="Installed">What is installed in the game folder; null when nothing is.</param>
+public sealed record PatchState(string? PatchName, IReadOnlyList<string>? Built, DateTime? BuiltAt, InstallRecord? Installed);
+
 /// <summary>A project at a glance: its steps, its status per script, and the game as VNDB knows it.</summary>
 /// <param name="Engine">The project's engine; null when vnt no longer has it.</param>
 /// <param name="Status">Progress per script; null before anything is unpacked.</param>
@@ -72,7 +82,7 @@ public static class OverviewWorkflow
         int unpacked = ScriptFiles.Enumerate(project.StoreDirectory).Count;
         int exported = ScriptFiles.Enumerate(project.TranslationDirectory).Count;
         bool exportedImages = Directory.Exists(Path.Combine(project.TranslationDirectory, ImageFiles.FolderName));
-        IReadOnlyList<string>? built = BuiltPatch(project, engine);
+        PatchState patch = Patch(project, engine);
 
         var steps = new List<(ProjectStep Step, bool Done, bool Problem, string Summary)>
         {
@@ -85,8 +95,8 @@ public static class OverviewWorkflow
                 : "Write the files to translate"),
             ContextAndModel(project, game),
             Translate(status),
-            (ProjectStep.Review, built is not null, false, "Check for problems and edit lines"),
-            Build(project, engine, gameFound, built),
+            (ProjectStep.Review, patch.Built is not null, false, "Check for problems and edit lines"),
+            Build(patch),
             (ProjectStep.Install, config.Installed is not null, false, config.Installed is { } installed
                 ? $"Installed {Date(installed.InstalledAt)}"
                 : "Not installed"),
@@ -161,20 +171,25 @@ public static class OverviewWorkflow
             $"{status.Translated:N0} of {status.Lines:N0} lines translated{names}");
     }
 
-    private static (ProjectStep, bool, bool, string) Build(Project project, IEngine? engine, bool gameFound, IReadOnlyList<string>? built)
-    {
-        if (built is not null)
-        {
-            DateTime when = built.Max(File.GetLastWriteTime);
-            return (ProjectStep.Build, true, false, $"Built {Date(when)} · {string.Join(", ", built.Select(path => Path.GetFileName(path)))}");
-        }
+    /// <summary>The patch's name, whether it's built and when, and what is installed. Reads the project folder only.</summary>
+    public static PatchState Patch(VntServices services, Project project) =>
+        Patch(project, services.Engines.Find(project.Config.Engine));
 
-        string? name = project.Config.PatchFileName;
-        if (name is null && gameFound && engine is { Patch: PatchKind.NewArchive })
+    private static PatchState Patch(Project project, IEngine? engine)
+    {
+        ProjectConfig config = project.Config;
+        IReadOnlyList<string> names = engine is { Patch: PatchKind.ReplacesArchive }
+            ? config.ReplacedArchives()
+            : config.PatchFileName is { } patchName ? [patchName] : [];
+        List<string> paths = names.Select(n => Path.Combine(project.BuildDirectory, n)).ToList();
+        IReadOnlyList<string>? built = paths.Count > 0 && paths.All(File.Exists) ? paths : null;
+
+        string? name = names.Count > 0 ? string.Join(", ", names) : null;
+        if (name is null && engine is { Patch: PatchKind.NewArchive } && Directory.Exists(config.GameDirectory))
         {
             try
             {
-                name = engine.ChoosePatchFileName(project.Config.GameDirectory);
+                name = engine.ChoosePatchFileName(config.GameDirectory);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or VntException)
             {
@@ -182,18 +197,16 @@ public static class OverviewWorkflow
             }
         }
 
-        return (ProjectStep.Build, false, false, name is null ? "Not built yet" : $"Not built yet · the patch will be {name}");
+        return new PatchState(name, built, built?.Max(File.GetLastWriteTime), config.Installed);
     }
 
-    /// <summary>The built patch files in build/; null when the patch hasn't been built.</summary>
-    private static IReadOnlyList<string>? BuiltPatch(Project project, IEngine? engine)
+    private static (ProjectStep, bool, bool, string) Build(PatchState patch) => patch switch
     {
-        IReadOnlyList<string> names = engine is { Patch: PatchKind.ReplacesArchive }
-            ? project.Config.ReplacedArchives()
-            : project.Config.PatchFileName is { } name ? [name] : [];
-        List<string> paths = names.Select(n => Path.Combine(project.BuildDirectory, n)).ToList();
-        return paths.Count > 0 && paths.All(File.Exists) ? paths : null;
-    }
+        { Built: { } built, BuiltAt: { } when } =>
+            (ProjectStep.Build, true, false, $"Built {Date(when)} · {string.Join(", ", built.Select(path => Path.GetFileName(path)))}"),
+        { PatchName: { } name } => (ProjectStep.Build, false, false, $"Not built yet · the patch will be {name}"),
+        _ => (ProjectStep.Build, false, false, "Not built yet"),
+    };
 
     private static async Task<StatusResult?> StatusOrNullAsync(Project project, CancellationToken cancellationToken)
     {

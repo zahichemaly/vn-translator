@@ -37,7 +37,8 @@ internal static class SmokeTest
         if (active is not null)
         {
             session.Show(active);
-            tour.AddRange(new[] { AppPage.Overview, AppPage.ProjectSettings });
+            // These pages only read when they open: the game folder, and the project's files.
+            tour.AddRange(new[] { AppPage.Overview, AppPage.CheckGame, AppPage.Unpack, AppPage.Review, AppPage.Build, AppPage.ProjectSettings });
         }
 
         foreach (AppPage page in tour)

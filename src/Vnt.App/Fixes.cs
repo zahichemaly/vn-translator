@@ -17,6 +17,11 @@ internal static class Fixes
         VntFixAction.SetApiKey => "Add the API key",
         VntFixAction.CreateProject => "New project",
         VntFixAction.ChooseProject => "Projects",
+        VntFixAction.Inspect => "Check the game",
+        VntFixAction.Unpack or VntFixAction.Decrypt => "Unpack",
+        VntFixAction.UnpackFromFolder => "Unpack extracted files",
+        VntFixAction.Export => "Export",
+        VntFixAction.Import or VntFixAction.Repack => "Build and install",
         _ => null,
     };
 
@@ -27,6 +32,10 @@ internal static class Fixes
         VntFixAction.SetApiKey => AppPage.Settings,
         VntFixAction.CreateProject => AppPage.NewProject,
         VntFixAction.ChooseProject => AppPage.Projects,
+        VntFixAction.Inspect => AppPage.CheckGame,
+        VntFixAction.Unpack or VntFixAction.Decrypt or VntFixAction.UnpackFromFolder => AppPage.Unpack,
+        VntFixAction.Export => AppPage.Overview,
+        VntFixAction.Import or VntFixAction.Repack => AppPage.Build,
         _ => null,
     };
 }
