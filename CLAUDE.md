@@ -37,7 +37,7 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
 - **`src/Vnt.Cli`:** the `vnt` commands: parsing, help, questions and printing, with the work in `Vnt.Workflows`.
   The interactive model choice is in `Commands/TranslationCommands.cs`.
 - **`src/Vnt.App`:** `vnt-app.exe`, the desktop app (WinUI 3, phase 9), which calls `Vnt.Workflows` directly and
-  never runs `vnt.exe`. It ships unpackaged and self-contained in an `app\` folder beside `vnt.exe`, and uses
+  never runs `vnt.exe`. It ships unpackaged and self-contained in a `bin\` folder beside `vnt.exe`, and uses
   `vnt.exe`'s folder for settings and projects. Plan: [dev-docs/PHASE-9-DESKTOP-APP.md](dev-docs/PHASE-9-DESKTOP-APP.md).
   - **Pages:** `Views/`, each with its view-model in `ViewModels/`, which calls only `Vnt.Workflows`.
   - **`AppSession`:** the open project, and the gate that lets one change run at a time, off the UI thread.
@@ -104,7 +104,8 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
 ```
 
 - **Published exe:** `artifacts/publish/Vnt.Cli/release_win-x64/vnt.exe`.
-- **Published app:** the folder `artifacts/publish/Vnt.App/release_win-x64/`, which ships as `app\` beside `vnt.exe`.
+- **Published app:** the folder `artifacts/publish/Vnt.App/release_win-x64/`, which ships as `bin\` beside `vnt.exe`.
+  Its build keeps only WinUI's English strings (`KeepOnlyEnglishWinUIStrings` in `Vnt.App.csproj`).
   `vnt-app.exe --smoke-test <file>` writes what it found and how long it took to start, then closes.
 - **Releases:** pushing a tag such as `v0.6.0` runs `.github/workflows/release.yml`, which publishes `vnt.exe` and
   creates the GitHub release: a zip of the exe, `LICENSE` and `THIRD-PARTY-NOTICES.md`, and its SHA-256.

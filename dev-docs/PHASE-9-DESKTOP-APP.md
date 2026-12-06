@@ -3,8 +3,8 @@
 **Status:** 9.0, the spike, is done (2026-12-05); 9.1, `Vnt.Workflows`, 9.2, the shell, projects and settings,
 9.3, the pipeline pages, and 9.4, the AI pages, are done (2026-12-06), on the `desktop-app` branch; see
 [Spike results](#spike-results-90), [Workflows results](#workflows-results-91), [Shell results](#shell-results-92),
-[Pipeline results](#pipeline-results-93) and [AI results](#ai-results-94). Two enhancements followed: the app's own
-version, and deleting a project; see [Enhancements after 9.4](#enhancements-after-94).
+[Pipeline results](#pipeline-results-93) and [AI results](#ai-results-94). Three enhancements followed: the app's
+own version, deleting a project, and a cleaner `bin\` folder; see [Enhancements after 9.4](#enhancements-after-94).
 - **Settled:** every decision is made (see [Decisions](#decisions)). The app, `vnt-app.exe`, uses the Windows App
   SDK from NuGet and ships self-contained, as a folder of files beside `vnt.exe`.
 - **Mockups:** all five approved (2026-12-06); see [Mockups](#mockups).
@@ -58,6 +58,20 @@ Asked for after 9.4 (2026-12-06), before 9.5.
 - **Tests:** `Vnt.Workflows.Tests` has 46: the CLI's version read from a file, and deleting a project (the folder
   recycled and the active project cleared, the patch uninstalled first, the user keeping it, a project holding its
   game refused, and an unknown name's fix). All 706 tests passed.
+- **A cleaner folder:** the app's folder is now `bin\`, first `app\`, and holds 136 files (83 MB) instead of 306
+  (86 MB).
+  - **English only:** WinUI's own strings came in 87 language folders. `KeepOnlyEnglishWinUIStrings` in
+    `Vnt.App.csproj` drops the `.mui` files the Windows App SDK's target adds, which `SatelliteResourceLanguages`
+    doesn't reach. Only `en-us\` and WinUI's `Microsoft.UI.Xaml\Assets` are left.
+  - **Nothing changes on screen:** WinUI follows the app's language, which is English, so the search box's menu read
+    "Cut", "Copy" and "Paste" on this Japanese Windows before and after.
+  - **The folder's name doesn't matter to vnt:** `ToolFolder` checks the folder above the app for `vnt.exe`.
+  - **Checked:** the published app in a `vnt.exe` + `bin\` folder used `vnt.exe`'s folder, and its smoke test opened
+    every page of the debug CLI's active project.
+  - **Left as they are:** the 25 `.winmd` files (2.3 MB), `createdump.exe` and `RestartAgent.exe`. The app may not
+    need them, but that's untested.
+  - **Old build folders** keep the language folders until they're cleaned: an incremental build doesn't delete them.
+  - **Shipping:** 9.5's release workflow puts the app in `bin\` of the zip.
 
 ## AI results (9.4)
 
@@ -393,10 +407,11 @@ One zip, as today, with the app added in a folder of its own:
 ```
 vnt-<version>-win-x64.zip   unzipped into a folder of the user's choice, such as C:\Tools\vnt
   vnt.exe                   the CLI: one self-contained file, unchanged
-  app\
+  bin\                      the app: 136 files, 83 MB
     vnt-app.exe             the app
-    resources.pri           its compiled pages, styles and pictures
+    vnt-app.pri             its compiled pages, styles and pictures
     Microsoft.UI.Xaml.dll   the Windows App SDK, carried along so nothing needs installing
+    en-us\                  WinUI's own strings, in English only
     …                       the rest of the Windows App SDK and the .NET runtime
   LICENSE
   THIRD-PARTY-NOTICES.md    GARbro's notice, and now the Windows App SDK's
@@ -422,7 +437,7 @@ vnt-<version>-win-x64.zip   unzipped into a folder of the user's choice, such as
 
 ### Starting the app
 
-- **The first time:** open `app\vnt-app.exe`. The release notes and the getting-started guide say so.
+- **The first time:** open `bin\vnt-app.exe`. The release notes and the getting-started guide say so.
 - **A Start menu entry:** on first start, the app offers to add "VN Translator App" to the Start menu, for this Windows
   user only and without admin rights. Settings can remove it again.
 - **From a terminal:** `vnt app` opens the app on the active project. It's a small new command.
@@ -430,7 +445,7 @@ vnt-<version>-win-x64.zip   unzipped into a folder of the user's choice, such as
   `vnt.exe` started with no arguments outside a terminal opens the app and exits. Its console window still flashes
   briefly.
   - **In a terminal:** `vnt` with no arguments prints the help, as today.
-  - **Without the app:** a copy of `vnt.exe` with no `app\vnt-app.exe` beside it behaves as today.
+  - **Without the app:** a copy of `vnt.exe` with no `bin\vnt-app.exe` beside it behaves as today.
 
 ## Screens
 
@@ -520,7 +535,7 @@ follow in 9.6.
 | 9.2 | **Shell, projects, settings** *(done)*: navigation, projects page, new project, project overview, project settings, app settings, API keys, about | M | A project can be created, opened and configured, and the CLI sees the same projects and settings |
 | 9.3 | **Pipeline pages** *(done)*: check, unpack, export, import, status, validate, build (with the test tools and the calibration wizard), install, uninstall | M | Both test games go from unpack to an installed patch, translated lines included, in the app |
 | 9.4 | **AI pages** *(done)*: model, game context, translate with every option, batch | M | A trial script is translated with each provider, cancelled midway and resumed |
-| 9.5 | **Shipping and docs:** the release workflow publishes the app into `app\` of the same zip and checks that it starts; the Start menu offer; `vnt app`; double-clicking `vnt.exe` opens the app; `THIRD-PARTY-NOTICES.md`; a "Desktop app" guide in `docs/` and a page for `vnt app`; `CLAUDE.md` (layout, the amended rule, the app's paths) and `PLAN.md` | S | A tag builds one zip with both programs, and both see the same projects |
+| 9.5 | **Shipping and docs:** the release workflow publishes the app into `bin\` of the same zip and checks that it starts; the Start menu offer; `vnt app`; double-clicking `vnt.exe` opens the app; `THIRD-PARTY-NOTICES.md`; a "Desktop app" guide in `docs/` and a page for `vnt app`; `CLAUDE.md` (layout, the amended rule, the app's paths) and `PLAN.md` | S | A tag builds one zip with both programs, and both see the same projects |
 | 9.6 | **Editors:** translation lines (filters by script, speaker, status and text; placeholders highlighted; problems shown inline), names, glossary, `prompt.md`, images, `test-run.json` | L | A game is reviewed in the app, and `import` accepts the edits as `reviewed` |
 
 - **The long poles:** 9.1, because it changes code the CLI depends on, and 9.6, because the line editor must stay
@@ -572,7 +587,7 @@ follow in 9.6.
 6. **Work that blocks inside async methods** (key search, archive reading, compression). The app runs every
    operation on a background thread.
 7. **Where settings are found.** `Workspace` reads `vnt.settings.json` next to the running exe. The app lives in
-   `app\`, so it uses the folder above it when `vnt.exe` is there (`ToolFolder`, checked in 9.0, now in
+   `bin\`, so it uses the folder above it when `vnt.exe` is there (`ToolFolder`, checked in 9.0, now in
    `Vnt.Workflows` with tests).
 8. **No Visual Studio.** UI work is slower without Hot Reload (see [Development setup](#development-setup)).
 
@@ -583,8 +598,11 @@ follow in 9.6.
   - **The rule in `CLAUDE.md` becomes:** "`vnt.exe` and the libraries use only the .NET standard library. `Vnt.App`
     may also use the Windows App SDK, and nothing else."
   - **Credit:** the Windows App SDK's license goes in `THIRD-PARTY-NOTICES.md`.
-- **Many files** (2026-12-05): the app may ship as a folder of files rather than one exe. It goes in `app\`, beside
-  `vnt.exe`, in the same zip (see [What ships](#what-ships)).
+- **Many files** (2026-12-05): the app may ship as a folder of files rather than one exe. It goes in a folder of its
+  own beside `vnt.exe`, in the same zip (see [What ships](#what-ships)).
+  - **Named `bin\`** (2026-12-06), first `app\`, with WinUI's strings in English only (see
+    [Enhancements after 9.4](#enhancements-after-94)). A small launcher beside `vnt.exe`, or an installer, may
+    come later.
 - **Self-contained** (2026-12-05): the app carries the .NET runtime and the Windows App SDK, so users install
   nothing, as with `vnt.exe`. The download is larger than relying on the Windows App Runtime, which users would
   have had to install once.

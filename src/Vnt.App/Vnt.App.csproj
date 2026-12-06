@@ -3,7 +3,7 @@
     vnt-app.exe, the desktop app (WinUI 3). It calls vnt's libraries directly and never runs vnt.exe.
     Plan: dev-docs/PHASE-9-DESKTOP-APP.md.
 
-    It ships unpackaged and self-contained, in an app\ folder beside vnt.exe:
+    It ships unpackaged and self-contained, in a bin\ folder beside vnt.exe:
       dotnet publish src/Vnt.App -c Release
   -->
   <PropertyGroup>
@@ -67,4 +67,17 @@
     <!-- The window's icon, which WinUI reads from a file. -->
     <Content Include="..\..\icon.ico" Link="icon.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <!--
+    WinUI's own strings (its menus' Cut, Copy and Paste, and what Narrator reads for its controls) come in 87 language
+    folders, which the Windows App SDK's target adds as None items. SatelliteResourceLanguages doesn't cover them, so
+    only English is kept here, like the app's own text.
+  -->
+  <Target Name="KeepOnlyEnglishWinUIStrings" AfterTargets="AddMicrosoftWindowsAppSDKPayloadFilesFromComponents">
+    <ItemGroup>
+      <None
+        Remove="@(None)"
+        Condition="'%(None.Extension)' == '.mui' and '$([System.IO.Path]::GetDirectoryName(%(None.Link)))' != 'en-us'" />
+    </ItemGroup>
+  </Target>
 </Project>

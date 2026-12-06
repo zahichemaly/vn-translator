@@ -4,8 +4,8 @@ namespace Vnt.Workflows;
 
 /// <summary>
 /// Which folder the desktop app treats as vnt's tool folder, the one holding <c>vnt.settings.json</c>,
-/// <c>projects\</c> and the personal templates. The app ships in an <c>app\</c> folder beside <c>vnt.exe</c>, so it
-/// uses <c>vnt.exe</c>'s folder and both programs see the same projects.
+/// <c>projects\</c> and the personal templates. The app ships in a <c>bin\</c> folder beside <c>vnt.exe</c>, so it
+/// uses <c>vnt.exe</c>'s folder and both programs see the same projects. Only the folder above matters, not its name.
 /// </summary>
 public static class ToolFolder
 {

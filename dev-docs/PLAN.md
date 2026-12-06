@@ -289,7 +289,7 @@ other engines can be added later without changing the core.
 - **Phase 9 (desktop app): started** (2026-12-05), on the `desktop-app` branch; plan in
   [PHASE-9-DESKTOP-APP.md](PHASE-9-DESKTOP-APP.md).
   - **The app:** `vnt-app.exe`, built with WinUI 3, calls `Vnt.Workflows` directly and covers every command. It
-    ships self-contained in an `app\` folder beside `vnt.exe`, and both use the same projects.
+    ships self-contained in a `bin\` folder beside `vnt.exe`, and both use the same projects.
   - **9.0, the spike: done.** An empty app lists the projects. It builds with the `dotnet` CLI alone and publishes
     trimmed, and the release zip (41 MB) started in a clean Windows Sandbox.
   - **Mockups:** five clickable screens, all approved (2026-12-06).
@@ -308,13 +308,13 @@ other engines can be added later without changing the core.
     offers its own fix.
   - **After 9.4** (2026-12-06): the app has its own version (0.0.1), shown in the title bar and beside the CLI's in
     Settings, and a project can be deleted in the app: its patch is uninstalled first and its folder goes to the
-    Recycle Bin.
+    Recycle Bin. The app's folder is now `bin\`, with WinUI's strings in English only: 136 files instead of 306.
   - **Next:** 9.5: shipping and docs, the app in the release zip, `vnt app`, and a "Desktop app" guide.
 
 | Topic | Decision |
 |---|---|
 | Language | C# on .NET 10 (LTS) |
-| Distribution | One self-contained `vnt.exe` (single-file, trimmed). Users install nothing. From phase 9, the desktop app `vnt-app.exe` ships beside it in an `app\` folder, self-contained too. |
+| Distribution | One self-contained `vnt.exe` (single-file, trimmed). Users install nothing. From phase 9, the desktop app `vnt-app.exe` ships beside it in a `bin\` folder, self-contained too. |
 | Projects | Choose the game folder once with `vnt init`. It creates `projects/<name>/` next to `vnt.exe` and makes it the active project, so later commands need no paths. The game folder isn't touched until `vnt install`. |
 | Dependencies | No third-party packages in `vnt.exe` and the libraries, only the .NET standard library. The desktop app also uses the Windows App SDK, and nothing else. MSTest is used for tests only and never ships. |
 | Format code | Everything KiriKiri-specific is written from scratch. Existing projects are documentation only (see [References](#references)). |

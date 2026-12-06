@@ -13,7 +13,7 @@ public sealed class ToolFolderTests
     {
         using var temp = new TempDirectory();
         File.WriteAllText(Path.Combine(temp.Root, ToolFolder.CliFileName), "");
-        string app = temp.CreateDirectory("app");
+        string app = temp.CreateDirectory("bin");
 
         Assert.AreEqual(Path.TrimEndingDirectorySeparator(temp.Root), ToolFolder.Find(app + Path.DirectorySeparatorChar, null));
     }
@@ -22,7 +22,7 @@ public sealed class ToolFolderTests
     public void AppOnItsOwn_UsesItsOwnFolder()
     {
         using var temp = new TempDirectory();
-        string app = temp.CreateDirectory("app");
+        string app = temp.CreateDirectory("bin");
 
         Assert.AreEqual(app, ToolFolder.Find(app, null));
     }
@@ -32,7 +32,7 @@ public sealed class ToolFolderTests
     {
         using var temp = new TempDirectory();
         File.WriteAllText(Path.Combine(temp.Root, ToolFolder.CliFileName), "");
-        string app = temp.CreateDirectory("app");
+        string app = temp.CreateDirectory("bin");
         string given = temp.CreateDirectory("debug");
 
         Assert.AreEqual(given, ToolFolder.Find(app, given + Path.DirectorySeparatorChar));
