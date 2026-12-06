@@ -3,7 +3,7 @@ title: Home
 layout: home
 nav_order: 1
 permalink: /
-description: "User documentation for VNT, a command-line tool that translates Japanese visual novels into English."
+description: "User documentation for VNT, a desktop app and command-line tool that translates Japanese visual novels into English."
 ---
 
 <div class="vnt-hero">
@@ -12,11 +12,13 @@ description: "User documentation for VNT, a command-line tool that translates Ja
 
 # VNT
 
-`vnt` is a command-line tool for translating Japanese visual novels into English. It extracts a game's text
-into JSON files for translation, then builds the translated text into a patch that the game loads.
+VNT translates Japanese visual novels into English. It extracts a game's text into JSON files for translation,
+then builds the translated text into a patch that the game loads. Use it as a desktop app or as the `vnt`
+command-line tool; both work on the same projects.
 
 [Get started](getting-started.md){: .btn .btn-primary }
 [Download](https://github.com/zahichemaly/vn-translator/releases/latest){: .btn }
+[Desktop app](desktop-app.md){: .btn }
 [Commands](commands.md){: .btn }
 
 </div>
@@ -54,6 +56,9 @@ vnt install                  # put the patch into the game
 The game's own files are never lost: `vnt install` adds the patch, keeping any game file it replaces, and
 `vnt uninstall` puts everything back.
 
+The desktop app has the same steps as pages, with editors for the lines instead of a text editor. See
+[Desktop app](desktop-app.md).
+
 ## What it supports
 
 - **Engines**
@@ -90,9 +95,8 @@ The game's own files are never lost: `vnt install` adds the patch, keeping any g
 
 ## What you need
 
-- **Windows** and `vnt.exe`, from the zip in the
-  [latest release](https://github.com/zahichemaly/vn-translator/releases/latest). It's a single file: unzip it into
-  any folder; nothing else needs to be installed.
+- **Windows** and the zip from the [latest release](https://github.com/zahichemaly/vn-translator/releases/latest):
+  `vnt.exe`, and the desktop app in its `bin` folder. Unzip it into any folder; nothing else needs to be installed.
 - **The game,** installed in a folder you can point vnt at.
 
 ## Where to go next
@@ -100,9 +104,12 @@ The game's own files are never lost: `vnt install` adds the patch, keeping any g
 - **[Getting started](getting-started.md)**
 
   A first translation from start to finish, one step at a time.
+- **[Desktop app](desktop-app.md)**
+
+  The same steps with pages and buttons, and editors for the translations.
 - **[Guides](guides.md)**
 
-  The translation files, menus and pictures, word wrap, encrypted games and the project folder.
+  The desktop app, the translation files, menus and pictures, word wrap, encrypted games and the project folder.
 - **[Commands](commands.md)**
 
   Every command with its options and examples.

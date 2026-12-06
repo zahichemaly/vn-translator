@@ -7,6 +7,11 @@ nav_order: 2
 
 A first translation from start to finish. Each step links to the command's own page for the details.
 
+{: .tip }
+**Rather click than type?** The desktop app in the same zip does every step below with pages and buttons, and
+edits the translations for you. Install vnt as below, then open `bin\vnt-app.exe` and see
+[Desktop app](desktop-app.md).
+
 ## Install vnt
 
 Download `vnt-<version>-win-x64.zip` from the
@@ -23,8 +28,9 @@ Open a new PowerShell window and check that it runs:
 vnt --version
 ```
 
-- **Nothing else to install:** `vnt.exe` carries its own copy of .NET. The zip also holds its license and the
-  third-party notices.
+- **What's in the zip:** `vnt.exe`, the desktop app in the `bin` folder, the license and the third-party notices.
+  Keep them together.
+- **Nothing else to install:** both programs carry their own copy of .NET.
 - **Your projects** are kept in a `projects` folder next to `vnt.exe`, so choose a folder you can write to (not
   `Program Files`).
 - **If Windows warns** that it protected your PC, see [Troubleshooting](troubleshooting.md#installing).
@@ -135,7 +141,8 @@ Open the JSON files in any text editor and fill in each `"translation"`:
 - **Speaker names** are translated once, in `names.json`.
 
 More: [Translation files](translation-files.md). To have an AI model fill the lines first, see
-[translate](commands/translate.md).
+[translate](commands/translate.md). To edit the lines in a list instead, with the placeholders and problems shown,
+use the desktop app's Lines page ([Desktop app](desktop-app.md#editing-translations)).
 
 ## <span class="vnt-step-number">6</span> Read the translations back
 

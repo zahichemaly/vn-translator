@@ -9,6 +9,10 @@ has_toc: false
 
 The topics beyond the first translation, one page each. New to vnt? Start with [Getting started](getting-started.md).
 
+- **[Desktop app](desktop-app.md)**
+
+  VN Translator App: every step with pages and buttons instead of commands, and editors for the lines, names,
+  glossary, brief and pictures.
 - **[Translation files](translation-files.md)**
 
   What `vnt export` writes into the project's `translation` folder, and how to fill it in: the script files,

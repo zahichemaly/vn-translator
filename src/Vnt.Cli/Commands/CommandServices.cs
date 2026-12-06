@@ -44,6 +44,9 @@ public sealed record CommandServices(VntPaths Paths, EngineRegistry Engines, ISh
 public interface IShell
 {
     void OpenFolder(string path);
+
+    /// <summary>Starts a program with a window, such as the desktop app, without waiting for it.</summary>
+    void StartApp(string path, IReadOnlyList<string> arguments);
 }
 
 internal sealed class SystemShell : IShell
@@ -52,6 +55,34 @@ internal sealed class SystemShell : IShell
     {
         using Process? process = Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
     }
+
+    public void StartApp(string path, IReadOnlyList<string> arguments)
+    {
+        // Through the shell, so the app doesn't inherit vnt's output: a terminal or script reading it would otherwise
+        // wait until the app closes.
+        using Process? process = Process.Start(new ProcessStartInfo
+        {
+            FileName = path,
+            Arguments = CommandLine.Join(arguments),
+            WorkingDirectory = Path.GetDirectoryName(path),
+            UseShellExecute = true,
+        });
+    }
+}
+
+/// <summary>Arguments for a program started through the shell, which takes them as one string.</summary>
+public static class CommandLine
+{
+    /// <summary>
+    /// The arguments as Windows programs read them back: each quoted, with the backslashes before its closing quote
+    /// doubled, so "C:\" stays C:\. Paths and project names have no quotes of their own.
+    /// </summary>
+    public static string Join(IEnumerable<string> arguments) =>
+        string.Join(' ', arguments.Select(argument =>
+        {
+            int trailing = argument.Length - argument.TrimEnd('\\').Length;
+            return $"\"{argument}{new string('\\', trailing)}\"";
+        }));
 }
 
 /// <summary>Reads answers from the user.</summary>

@@ -67,6 +67,9 @@ vnt [--project <name>] <command> [arguments] [options]
 - **[projects, use, open](commands/projects.md)**
 
   Lists projects, switches the active one, opens its folder.
+- **[app](commands/app.md)**
+
+  Opens the desktop app on the active project.
 - **[config](commands/config.md)**
 
   Changes a setting: game folder, projects folder, word wrap.

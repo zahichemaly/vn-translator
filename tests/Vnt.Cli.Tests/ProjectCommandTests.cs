@@ -1,4 +1,5 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Vnt.Cli.Commands;
 using Vnt.Cli.Tests.Fakes;
 
 namespace Vnt.Cli.Tests;
@@ -206,6 +207,72 @@ public sealed class ProjectCommandTests
         await cli.RunOkAsync("open");
 
         CollectionAssert.AreEqual(new[] { cli.ProjectDirectory("Some Game") }, cli.Shell.OpenedFolders);
+    }
+
+    [TestMethod]
+    public async Task App_OpensTheDesktopAppOnTheActiveProject_WithVntsFolder()
+    {
+        using var cli = new TestCli();
+        string app = CreateApp(cli);
+        string tool = Path.TrimEndingDirectorySeparator(cli.Services.Paths.ToolDirectory);
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp));
+
+        AssertMentions((await cli.RunOkAsync("app")).Out, "Opened the desktop app on 'Some Game'.");
+
+        Assert.AreEqual(1, cli.Shell.StartedApps.Count);
+        Assert.AreEqual(app, cli.Shell.StartedApps[0].Path);
+        CollectionAssert.AreEqual(
+            new[] { "--tool-dir", tool, "--page", "overview", "--project", "Some Game" }, cli.Shell.StartedApps[0].Arguments);
+    }
+
+    [TestMethod]
+    public async Task App_WithoutAnActiveProject_OpensOnTheProjects_AndWithProject_OnThatOne()
+    {
+        using var cli = new TestCli();
+        CreateApp(cli);
+
+        AssertMentions((await cli.RunOkAsync("app")).Out, "Opened the desktop app.");
+        CollectionAssert.AreEqual(
+            new[] { "--tool-dir", Path.TrimEndingDirectorySeparator(cli.Services.Paths.ToolDirectory) }, cli.Shell.StartedApps[0].Arguments);
+
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp), "--name", "First");
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp, "Other Game"), "--name", "Second");
+        await cli.RunOkAsync("app", "--project", "First");
+        CollectionAssert.AreEqual(new[] { "--page", "overview", "--project", "First" }, cli.Shell.StartedApps[1].Arguments[2..]);
+
+        CliResult unknown = await cli.RunAsync("app", "--project", "Nothing");
+        Assert.AreEqual(ExitCodes.Error, unknown.Code);
+        Assert.AreEqual(2, cli.Shell.StartedApps.Count);
+    }
+
+    [TestMethod]
+    public async Task App_WithoutTheBinFolder_SaysWhereTheAppComesFrom()
+    {
+        using var cli = new TestCli();
+
+        CliResult result = await cli.RunAsync("app");
+
+        Assert.AreEqual(ExitCodes.Error, result.Code);
+        AssertMentions(result.Err, $"there's no {Path.Combine(cli.Services.Paths.ToolDirectory, "bin", "vnt-app.exe")}");
+        AssertMentions(result.Err, "It comes in the release zip, in the bin folder");
+        Assert.AreEqual(0, cli.Shell.StartedApps.Count);
+    }
+
+    [TestMethod]
+    public void CommandLine_QuotesEachArgument_KeepingTrailingBackslashes()
+    {
+        Assert.AreEqual(
+            "\"--tool-dir\" \"C:\\Tools\\vnt with space\" \"--project\" \"Some Game\"",
+            CommandLine.Join(["--tool-dir", @"C:\Tools\vnt with space", "--project", "Some Game"]));
+        Assert.AreEqual("\"C:\\\\\"", CommandLine.Join([@"C:\"]), "C:\\ is read back as C:\\, not as C: and a quote.");
+    }
+
+    private static string CreateApp(TestCli cli)
+    {
+        string app = Path.Combine(cli.Services.Paths.ToolDirectory, "bin", "vnt-app.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(app)!);
+        File.WriteAllBytes(app, []);
+        return app;
     }
 
     [TestMethod]

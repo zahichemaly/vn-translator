@@ -1,7 +1,7 @@
 ---
 title: Translation files
 parent: Guides
-nav_order: 1
+nav_order: 2
 ---
 
 <!-- {% raw %} -->
@@ -9,7 +9,8 @@ nav_order: 1
 # Translation files
 
 What `vnt export` writes into the project's `translation` folder, and how to fill it in. The files are plain
-JSON (UTF-8), so any text editor works.
+JSON (UTF-8), so any text editor works. The [desktop app](desktop-app.md) edits them too, line by line, with the
+placeholders and problems shown.
 
 ## One file per script
 

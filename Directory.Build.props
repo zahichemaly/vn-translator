@@ -7,7 +7,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AnalysisLevel>latest</AnalysisLevel>
-    <Version>0.6.2</Version>
+    <!-- One version for vnt.exe, the app and the libraries; release tags follow it. -->
+    <Version>0.7.0</Version>
     <!-- Debug symbols live inside each assembly, so publishing produces vnt.exe alone and stack traces keep line numbers. -->
     <DebugType>embedded</DebugType>
     <!-- All build output goes to /artifacts instead of bin/ and obj/ folders inside each project. -->

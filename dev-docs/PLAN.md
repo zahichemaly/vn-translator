@@ -286,8 +286,8 @@ other engines can be added later without changing the core.
   - **Tsukikage:** 173 names in 13 files, 40 different ones; `info_survey.py` gives the same. Beyond Clouds draws its
     names another way, so its counts don't change.
   - **Not checked in the game:** the sprite viewer's buttons.
-- **Phase 9 (desktop app): started** (2026-12-05), on the `desktop-app` branch; plan in
-  [PHASE-9-DESKTOP-APP.md](PHASE-9-DESKTOP-APP.md).
+- **Phase 9 (desktop app): done** (2026-12-06, version 0.7.0, the first release with the app). It was built on the
+  `desktop-app` branch, now merged into `main`; plan in [PHASE-9-DESKTOP-APP.md](PHASE-9-DESKTOP-APP.md).
   - **The app:** `vnt-app.exe`, built with WinUI 3, calls `Vnt.Workflows` directly and covers every command. It
     ships self-contained in a `bin\` folder beside `vnt.exe`, and both use the same projects.
   - **9.0, the spike: done.** An empty app lists the projects. It builds with the `dotnet` CLI alone and publishes
@@ -306,15 +306,18 @@ other engines can be added later without changing the core.
     estimate, check and prompt, batches, and a run that goes on when the page is left. A trial run was cancelled
     midway and resumed in the app, with a local server and with Anthropic. A rejected key or retired model now
     offers its own fix.
-  - **After 9.4** (2026-12-06): the app has its own version (0.0.1), shown in the title bar and beside the CLI's in
-    Settings, and a project can be deleted in the app: its patch is uninstalled first and its folder goes to the
-    Recycle Bin. The app's folder is now `bin\`, with WinUI's strings in English only: 136 files instead of 306.
+  - **After 9.4** (2026-12-06): a project can be deleted in the app: its patch is uninstalled first and its folder
+    goes to the Recycle Bin. The app's folder is now `bin\`, with WinUI's strings in English only: 136 files instead
+    of 306. The app also had its own version (0.0.1) until 9.5.
   - **9.6, the editors: done** (2026-12-06), before 9.5. Lines (a filtered list of every line, edited below it,
     with placeholders as chips and validate's problems as it's typed), speaker names, the glossary, the brief and
     context files, interface images and the test patch's cases. Changes are saved with a Save button, and the app
     asks before leaving them. Review's problems open their editor. Lines edited in the app were imported as
     `reviewed`, and Lines opens 32,741 lines in under 0.2 s.
-  - **Next:** 9.5: shipping and docs, the app in the release zip, `vnt app`, and a "Desktop app" guide.
+  - **9.5, shipping and docs: done** (2026-12-06). The app and `vnt.exe` share one version, 0.7.0. The release
+    zip has the app in `bin\`, and the release workflow checks that it starts. `vnt app` opens it on the active
+    project. The docs have a "Desktop app" guide and a page for `vnt app`, and the notices cover .NET, the Windows App
+    SDK and WebView2's loader. Double-clicking `vnt.exe` to open the app, and a Start menu offer, are left for later.
 
 | Topic | Decision |
 |---|---|
@@ -397,6 +400,7 @@ vnt install
 | `vnt projects` | Lists all projects and marks the active one |
 | `vnt use <name>` | Switches the active project |
 | `vnt open` | Opens the active project's folder in Explorer |
+| `vnt app` | Opens the desktop app (`bin\vnt-app.exe`) on the active project (phase 9) |
 | `vnt config game <path>` | Updates the game folder if the game moved |
 | `vnt config workspace <path>` | Changes where projects are stored |
 | `vnt config wrap auto\|off` | Detects word-wrap settings from the game again, or turns word wrap off |

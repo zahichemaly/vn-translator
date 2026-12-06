@@ -11,6 +11,14 @@ public static class ToolFolder
 {
     public const string CliFileName = "vnt.exe";
 
+    /// <summary>The app's folder beside <c>vnt.exe</c> in the release zip.</summary>
+    public const string AppFolderName = "bin";
+
+    public const string AppFileName = "vnt-app.exe";
+
+    /// <summary>Where the release puts the app: <c>bin\vnt-app.exe</c> in <c>vnt.exe</c>'s folder.</summary>
+    public static string AppPath(string toolDirectory) => Path.Combine(toolDirectory, AppFolderName, AppFileName);
+
     /// <param name="appDirectory">The folder holding <c>vnt-app.exe</c>.</param>
     /// <param name="given">A folder given with <c>--tool-dir</c>, which wins.</param>
     public static string Find(string appDirectory, string? given)

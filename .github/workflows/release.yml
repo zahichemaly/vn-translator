@@ -1,14 +1,20 @@
-# Release: publishes vnt.exe as a GitHub release when a version tag is pushed.
+# Release: publishes vnt.exe and the desktop app as a GitHub release when a version tag is pushed.
 #
-#   git tag v0.6.0
-#   git push origin v0.6.0
+#   git tag v0.7.0
+#   git push origin v0.7.0
 #
-# - The tag must match <Version> in Directory.Build.props: set the version there and commit it before tagging.
+# - The tag must match <Version> in Directory.Build.props, which vnt.exe and the app share: set the version there and
+#   commit it before tagging.
 # - A tag with a suffix, such as v0.7.0-beta.1, makes a pre-release.
 # - Tests aren't run here: run them locally before tagging.
-# - The release holds vnt-<version>-win-x64.zip and its SHA-256. The zip has vnt.exe, LICENSE and
-#   THIRD-PARTY-NOTICES.md, which ships with the exe because GARbro's license asks for its notice in every copy.
+# - The release holds vnt-<version>-win-x64.zip and its SHA-256. The zip has vnt.exe, the app in bin\, LICENSE and
+#   THIRD-PARTY-NOTICES.md, which ships with them because GARbro's and the Windows App SDK's licenses ask for their
+#   notices in every copy.
+# - Both programs are checked before anything is released: vnt.exe prints its version, and the app passes its smoke
+#   test in the unzipped layout, so it finds vnt.exe's folder.
 # - The release notes list the commits since the previous release.
+# - Run it by hand (Actions > Release > Run workflow) to rehearse: it publishes, packages and checks, and releases
+#   nothing.
 
 name: Release
 
@@ -16,6 +22,7 @@ on:
   push:
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+*'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -27,9 +34,9 @@ env:
 jobs:
   release:
     name: Publish and release
-    # vnt.exe is a win-x64 build, published on Windows like the games it patches.
+    # vnt.exe and the app are win-x64 builds, published on Windows like the games they patch.
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     defaults:
       run:
         shell: pwsh
@@ -48,11 +55,16 @@ jobs:
       - name: Check the tag against the version
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
+          $projectVersion = dotnet msbuild src/Vnt.Cli -getProperty:Version
+          if ($env:GITHUB_EVENT_NAME -ne 'push') {
+            # A rehearsal: the version the next tag will need.
+            Add-Content -Path $env:GITHUB_ENV -Value "VNT_VERSION=$projectVersion"
+            return
+          }
           if ($env:GITHUB_REF_NAME -notmatch '^v(?<version>\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?)$') {
             throw "The tag $env:GITHUB_REF_NAME isn't a version tag such as v0.6.0 or v0.7.0-beta.1."
           }
           $version = $Matches.version
-          $projectVersion = dotnet msbuild src/Vnt.Cli -getProperty:Version
           if ($projectVersion -ne $version) {
             throw "The tag is $env:GITHUB_REF_NAME but Directory.Build.props has <Version>$projectVersion</Version>. Set the version there, commit it and tag that commit."
           }
@@ -62,6 +74,9 @@ jobs:
         # ContinuousIntegrationBuild: file paths in the embedded symbols start at the repository, not the runner's folder.
         run: dotnet publish src/Vnt.Cli -c Release -r win-x64 -p:ContinuousIntegrationBuild=true
 
+      - name: Publish the app
+        run: dotnet publish src/Vnt.App -c Release -p:ContinuousIntegrationBuild=true
+
       - name: Check that vnt.exe runs
         run: |
           $printed = & artifacts/publish/Vnt.Cli/release_win-x64/vnt.exe --version
@@ -69,19 +84,55 @@ jobs:
             throw "vnt.exe --version printed '$printed', not $env:VNT_VERSION."
           }
 
+      - name: Lay out the release
+        run: |
+          $staging = Join-Path $env:RUNNER_TEMP "vnt-$env:VNT_VERSION-win-x64"
+          New-Item -ItemType Directory -Path $staging | Out-Null
+          Copy-Item -Path artifacts/publish/Vnt.Cli/release_win-x64/vnt.exe, LICENSE, THIRD-PARTY-NOTICES.md -Destination $staging
+          Copy-Item -Path artifacts/publish/Vnt.App/release_win-x64 -Destination (Join-Path $staging bin) -Recurse
+          Add-Content -Path $env:GITHUB_ENV -Value "VNT_STAGING=$staging"
+          $files = Get-ChildItem $staging -Recurse -File
+          "{0} files, {1:N0} MB" -f $files.Count, (($files | Measure-Object Length -Sum).Sum / 1MB)
+          Get-ChildItem $staging | Format-Table Name, Length
+
+      - name: Check that the app starts
+        # In a copy, so the settings it writes stay out of the zip.
+        run: |
+          $check = Join-Path $env:RUNNER_TEMP 'app-check'
+          Copy-Item -Path $env:VNT_STAGING -Destination $check -Recurse
+          $report = Join-Path $env:RUNNER_TEMP 'smoke-test.txt'
+          $app = Start-Process -FilePath (Join-Path $check 'bin/vnt-app.exe') -ArgumentList "--smoke-test `"$report`"" -PassThru
+          if (-not $app.WaitForExit(180000)) {
+            $app.Kill()
+            throw 'The app was still running after 3 minutes.'
+          }
+          if (-not (Test-Path $report)) {
+            throw "The app closed with exit code $($app.ExitCode) without writing its smoke-test report."
+          }
+          $lines = Get-Content $report
+          $lines
+          $expected = @('started: yes', "version: $env:VNT_VERSION", "vnt.exe version: $env:VNT_VERSION", "tool folder: $check")
+          foreach ($line in $expected) {
+            if ($lines -notcontains $line) {
+              throw "The smoke-test report doesn't say '$line'."
+            }
+          }
+          if ($lines -match '^problem: ') {
+            throw 'The smoke test found a problem.'
+          }
+
       - name: Package the zip
         run: |
           $name = "vnt-$env:VNT_VERSION-win-x64"
-          $staging = Join-Path $env:RUNNER_TEMP $name
-          New-Item -ItemType Directory -Path $staging, release | Out-Null
-          Copy-Item -Path artifacts/publish/Vnt.Cli/release_win-x64/vnt.exe, LICENSE, THIRD-PARTY-NOTICES.md -Destination $staging
-          Compress-Archive -Path "$staging/*" -DestinationPath "release/$name.zip"
+          New-Item -ItemType Directory -Path release | Out-Null
+          Compress-Archive -Path "$env:VNT_STAGING/*" -DestinationPath "release/$name.zip"
           $hash = (Get-FileHash "release/$name.zip" -Algorithm SHA256).Hash.ToLowerInvariant()
           # One line in the format "sha256sum -c" reads.
           [IO.File]::WriteAllText("$PWD/release/$name.zip.sha256", "$hash  $name.zip`n")
-          Get-ChildItem $staging, release | Format-Table Name, Length
+          Get-ChildItem release | Format-Table Name, Length
 
       - name: Write the release notes
+        if: github.event_name == 'push'
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
@@ -92,7 +143,12 @@ jobs:
             Where-Object { $prerelease -or -not $_.Contains('-') } |
             Select-Object -First 1
           $notes = @(
-            "Download **vnt-$env:VNT_VERSION-win-x64.zip**, unzip it into a folder of its own (such as ``C:\Tools\vnt``) and run ``vnt.exe`` from PowerShell in that folder. It needs no .NET install. Your projects are kept in a ``projects`` folder next to it."
+            "Download **vnt-$env:VNT_VERSION-win-x64.zip** and unzip all of it into a folder of its own, such as ``C:\Tools\vnt``. It needs no .NET install."
+            ''
+            "- **The desktop app:** open ``bin\vnt-app.exe``, or run ``vnt app`` in that folder."
+            '- **The command-line tool:** run ``vnt.exe`` from PowerShell in that folder.'
+            ''
+            'Both keep your projects in the ``projects`` folder next to ``vnt.exe``, so you can switch between them.'
             ''
             'New to vnt? Start with [Getting started](https://zahichemaly.github.io/vn-translator/getting-started.html).'
             ''
@@ -110,6 +166,7 @@ jobs:
           Get-Content "$env:RUNNER_TEMP/notes.md"
 
       - name: Create the release
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

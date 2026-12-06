@@ -109,12 +109,14 @@
                 </Grid>
             </Border>
 
-            <!-- The footer: the app's version, then the command-line tool's. -->
-            <StackPanel Margin="0,4,0,0" Orientation="Horizontal" Spacing="8" AutomationProperties.Name="Versions">
-                <TextBlock Text="{x:Bind ViewModel.AppVersionText}" Style="{StaticResource SecondaryTextStyle}" IsTextSelectionEnabled="True" />
-                <TextBlock Text="·" Style="{StaticResource SecondaryTextStyle}" />
-                <TextBlock Text="{x:Bind ViewModel.CliVersionText}" Style="{StaticResource SecondaryTextStyle}" IsTextSelectionEnabled="True" />
-            </StackPanel>
+            <!-- The footer: the version, which vnt.exe shares. -->
+            <TextBlock
+                Margin="0,4,0,0"
+                Text="{x:Bind ViewModel.VersionText}"
+                Style="{StaticResource SecondaryTextStyle}"
+                TextWrapping="Wrap"
+                IsTextSelectionEnabled="True"
+                AutomationProperties.Name="Version" />
         </StackPanel>
     </ScrollViewer>
 </Page>

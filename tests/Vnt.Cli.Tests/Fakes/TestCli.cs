@@ -25,6 +25,11 @@ internal sealed class FakeShell : IShell
     public List<string> OpenedFolders { get; } = [];
 
     public void OpenFolder(string path) => OpenedFolders.Add(path);
+
+    /// <summary>The programs started, each with its arguments.</summary>
+    public List<(string Path, string[] Arguments)> StartedApps { get; } = [];
+
+    public void StartApp(string path, IReadOnlyList<string> arguments) => StartedApps.Add((path, arguments.ToArray()));
 }
 
 /// <summary>Answers typed by the user, given in advance. Not interactive unless a test says so.</summary>

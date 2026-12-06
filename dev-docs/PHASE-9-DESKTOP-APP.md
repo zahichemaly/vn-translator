@@ -1,16 +1,60 @@
 # Phase 9 — Desktop app (plan)
 
-**Status:** 9.0, the spike, is done (2026-12-05); 9.1, `Vnt.Workflows`, 9.2, the shell, projects and settings,
-9.3, the pipeline pages, and 9.4, the AI pages, are done (2026-12-06), on the `desktop-app` branch; see
-[Spike results](#spike-results-90), [Workflows results](#workflows-results-91), [Shell results](#shell-results-92),
-[Pipeline results](#pipeline-results-93) and [AI results](#ai-results-94). Three enhancements followed: the app's
-own version, deleting a project, and a cleaner `bin\` folder; see [Enhancements after 9.4](#enhancements-after-94).
-9.6, the editors, came before 9.5 and is done (2026-12-06); see [Editor results](#editor-results-96).
+**Status:** done (2026-12-06). 0.7.0 is the first release with the app, and the `desktop-app` branch is merged into
+`main`.
+- **Milestones:** 9.0, the spike (2026-12-05); 9.1, `Vnt.Workflows`; 9.2, the shell, projects and settings; 9.3, the
+  pipeline pages; 9.4, the AI pages; 9.6, the editors, which came before 9.5; and 9.5, shipping and docs (all
+  2026-12-06). See [Spike results](#spike-results-90), [Workflows results](#workflows-results-91),
+  [Shell results](#shell-results-92), [Pipeline results](#pipeline-results-93), [AI results](#ai-results-94),
+  [Editor results](#editor-results-96) and [Shipping results](#shipping-results-95).
+- **Enhancements after 9.4:** deleting a project, and a cleaner `bin\` folder; see
+  [Enhancements after 9.4](#enhancements-after-94). The app's own version, also from then, gave way to one version
+  in 9.5.
 - **Settled:** every decision is made (see [Decisions](#decisions)). The app, `vnt-app.exe`, uses the Windows App
   SDK from NuGet and ships self-contained, as a folder of files beside `vnt.exe`.
 - **Mockups:** all five approved (2026-12-06); see [Mockups](#mockups).
-- **Next:** 9.5, shipping and docs: the app in the release zip, `vnt app`, and a "Desktop app" guide that covers the
-  editors too.
+- **Not in 0.7.0:** double-clicking `vnt.exe` to open the app, and the app's offer of a Start menu entry. Both are
+  still planned under [Starting the app](#starting-the-app).
+
+## Shipping results (9.5)
+
+The first release with the app, 0.7.0 (2026-12-06).
+
+- **One version:** the app no longer has its own. It takes `<Version>` from `Directory.Build.props`, like `vnt.exe`,
+  and both are 0.7.0.
+  - **The title bar** shows "VN Translator App" and the version.
+  - **Settings' footer** says "Version 0.7.0, the same as vnt.exe's.", or that the `vnt.exe` beside the app is
+    another version ("they come from different releases. Unzip one release for both."), or that there's none.
+- **`vnt app`:** a new command that starts `bin\vnt-app.exe` beside `vnt.exe`, on the active project's overview, or
+  on the one `--project` names, or on the projects when there's no active project.
+  - **It passes `--tool-dir`** with `vnt.exe`'s folder, so the app uses it even if `vnt.exe` is renamed.
+  - **Started through the shell,** so the app doesn't inherit `vnt`'s output handles: a script or terminal reading
+    that output would otherwise wait until the app closed. `CommandLine.Join` quotes the arguments, doubling the
+    backslashes before a closing quote ("C:\\").
+  - **Without the app:** "The desktop app isn't beside vnt.exe: there's no …\bin\vnt-app.exe. It comes in the release
+    zip, in the bin folder: unzip all of it into …"
+- **The release workflow** publishes both programs, lays out the zip (`vnt.exe`, `bin\`, `LICENSE`,
+  `THIRD-PARTY-NOTICES.md`), checks that `vnt.exe --version` prints the version, and runs the app's smoke test in a
+  copy of that layout. The report must say "started: yes", the version for both programs, and the copy as the tool
+  folder.
+  - **A rehearsal:** run by hand (`workflow_dispatch`), it does all that and releases nothing.
+  - **The release notes** say to open `bin\vnt-app.exe` or run `vnt app` for the app, and `vnt.exe` for the CLI.
+- **Notices:** `THIRD-PARTY-NOTICES.md` now covers .NET (both programs carry it), the Windows API projection
+  (C#/WinRT), the Windows App SDK and WebView2's loader, which WinUI brings.
+  - **The Windows App SDK** is under Microsoft's own license terms, not MIT: its files may be redistributed with an
+    app, and the terms must reach its users. The app's build copies the package's `license.txt` and `NOTICE.txt`
+    into `bin\` as `WindowsAppSDK-license.txt` and `WindowsAppSDK-NOTICE.txt`, so they match the version shipped.
+- **Docs:** a "Desktop app" guide (first under Guides), a page for `vnt app`, and the app in the home page, Getting
+  started, Troubleshooting (a new "Desktop app" section), the project folder guide and the README.
+- **Checked:**
+  - **A rehearsal of the workflow's steps on this PC,** on the published outputs: 141 files and 97 MB unzipped, a
+    43 MB zip, and the smoke test in the copy reported "started: yes", 0.7.0 for both, and "Version 0.7.0, the same
+    as vnt.exe's."
+  - **`vnt app` from that copy** returned in 0.3 s with its output captured, and the app was running with
+    `--tool-dir` and the copy's folder. An unknown `--project` and a missing `bin\` gave their errors.
+  - **Tests:** the CLI tests have 188 (four for `vnt app`), and the workflow tests 57.
+- **Dropped from 9.5 for now** (decided 2026-12-06): double-clicking `vnt.exe` to open the app, and the Start menu
+  offer. The guide says how to pin `bin\vnt-app.exe` to Start or the taskbar instead.
 
 ## Mockups
 
@@ -99,8 +143,8 @@ Done before 9.5 (2026-12-06), at the user's request, so the first release with t
 
 Asked for after 9.4 (2026-12-06), before 9.5.
 
-- **Two versions:** the app has its own, 0.0.1, in `Vnt.App.csproj`; `vnt.exe` and the libraries keep theirs (0.6.2)
-  in `Directory.Build.props`.
+- **Two versions** (replaced by one version in 9.5): the app has its own, 0.0.1, in `Vnt.App.csproj`; `vnt.exe` and
+  the libraries keep theirs (0.6.2) in `Directory.Build.props`.
   - **The title bar** shows "VN Translator App 0.0.1", and so do Task Manager and the taskbar.
   - **The Settings footer** shows the app's version, then the CLI's: "VN Translator App 0.0.1 · vnt CLI 0.6.2". The
     CLI's is read from the version resource of the `vnt.exe` in the tool folder, or says there's no `vnt.exe` there.
@@ -483,14 +527,15 @@ One zip, as today, with the app added in a folder of its own:
 ```
 vnt-<version>-win-x64.zip   unzipped into a folder of the user's choice, such as C:\Tools\vnt
   vnt.exe                   the CLI: one self-contained file, unchanged
-  bin\                      the app: 136 files, 83 MB
+  bin\                      the app: 138 files, 83 MB
     vnt-app.exe             the app
     vnt-app.pri             its compiled pages, styles and pictures
     Microsoft.UI.Xaml.dll   the Windows App SDK, carried along so nothing needs installing
     en-us\                  WinUI's own strings, in English only
+    WindowsAppSDK-license.txt, WindowsAppSDK-NOTICE.txt   its license terms and notices
     …                       the rest of the Windows App SDK and the .NET runtime
   LICENSE
-  THIRD-PARTY-NOTICES.md    GARbro's notice, and now the Windows App SDK's
+  THIRD-PARTY-NOTICES.md    GARbro's, .NET's, the Windows App SDK's and WebView2's notices
   vnt.settings.json         written on first use, by either program
   projects\                 shared by both
 ```
@@ -501,7 +546,7 @@ vnt-<version>-win-x64.zip   unzipped into a folder of the user's choice, such as
 - **Shared projects:** the app treats the folder above it as vnt's tool folder when `vnt.exe` is there, so both
   read the same `vnt.settings.json`, `projects\` and templates. Without `vnt.exe` above it, it uses its own folder,
   as `vnt.exe` does.
-- **Size:** the zip grows from about 9 MB to 41 MB, 95 MB unzipped (measured in 9.0).
+- **Size:** the zip grows from about 9 MB to 43 MB, 97 MB unzipped (measured for 0.7.0; 41 MB and 95 MB in 9.0).
 - **Removing it:** delete the folder, as today. Saved API keys stay in `%LOCALAPPDATA%\vnt`, as today.
 
 ### The executable's name: `vnt-app.exe`
@@ -513,11 +558,13 @@ vnt-<version>-win-x64.zip   unzipped into a folder of the user's choice, such as
 
 ### Starting the app
 
-- **The first time:** open `bin\vnt-app.exe`. The release notes and the getting-started guide say so.
-- **A Start menu entry:** on first start, the app offers to add "VN Translator App" to the Start menu, for this Windows
-  user only and without admin rights. Settings can remove it again.
-- **From a terminal:** `vnt app` opens the app on the active project. It's a small new command.
-- **Double-clicking `vnt.exe`:** today that only flashes the help, which is gone before anyone can read it. Instead,
+- **The first time:** open `bin\vnt-app.exe`. The release notes and the getting-started guide say so. *(In 0.7.0.)*
+- **From a terminal:** `vnt app` opens the app on the active project. It's a small new command. *(In 0.7.0.)*
+- **A Start menu entry** *(not in 0.7.0; the Desktop app guide says how to pin the app instead)*: on first start, the
+  app offers to add "VN Translator App" to the Start menu, for this Windows user only and without admin rights.
+  Settings can remove it again.
+- **Double-clicking `vnt.exe`** *(not in 0.7.0)*: today that only flashes the help, which is gone before anyone can
+  read it. Instead,
   `vnt.exe` started with no arguments outside a terminal opens the app and exits. Its console window still flashes
   briefly.
   - **In a terminal:** `vnt` with no arguments prints the help, as today.
@@ -576,6 +623,7 @@ vnt-<version>-win-x64.zip   unzipped into a folder of the user's choice, such as
 | `projects` | | Projects page |
 | `use <name>` | | Opening a project |
 | `open` | | Open project folder |
+| `app` (new in 9.5) | `--project` | Starts the app itself |
 | (all) | `--project` | Implied: the open project |
 | `config game` | | Project settings: game folder |
 | `config workspace` | | Settings: projects folder |
@@ -611,7 +659,7 @@ Sizes are relative: S, M, L. The first release with the app comes at 9.5, with e
 | 9.2 | **Shell, projects, settings** *(done)*: navigation, projects page, new project, project overview, project settings, app settings, API keys, about | M | A project can be created, opened and configured, and the CLI sees the same projects and settings |
 | 9.3 | **Pipeline pages** *(done)*: check, unpack, export, import, status, validate, build (with the test tools and the calibration wizard), install, uninstall | M | Both test games go from unpack to an installed patch, translated lines included, in the app |
 | 9.4 | **AI pages** *(done)*: model, game context, translate with every option, batch | M | A trial script is translated with each provider, cancelled midway and resumed |
-| 9.5 | **Shipping and docs:** the release workflow publishes the app into `bin\` of the same zip and checks that it starts; the Start menu offer; `vnt app`; double-clicking `vnt.exe` opens the app; `THIRD-PARTY-NOTICES.md`; a "Desktop app" guide in `docs/` and a page for `vnt app`; `CLAUDE.md` (layout, the amended rule, the app's paths) and `PLAN.md` | S | A tag builds one zip with both programs, and both see the same projects |
+| 9.5 | **Shipping and docs** *(done, as 0.7.0, without the Start menu offer and the double-click)*: the release workflow publishes the app into `bin\` of the same zip and checks that it starts; the Start menu offer; `vnt app`; double-clicking `vnt.exe` opens the app; `THIRD-PARTY-NOTICES.md`; a "Desktop app" guide in `docs/` and a page for `vnt app`; `CLAUDE.md` (layout, the amended rule, the app's paths) and `PLAN.md` | S | A tag builds one zip with both programs, and both see the same projects |
 | 9.6 | **Editors** *(done, before 9.5)*: translation lines (filters by script, speaker, status and text; placeholders highlighted; problems shown inline), names, glossary, `prompt.md`, images, `test-run.json` | L | A game is reviewed in the app, and `import` accepts the edits as `reviewed` |
 
 - **The long poles:** 9.1, because it changes code the CLI depends on, and 9.6, because the line editor must stay
@@ -686,6 +734,8 @@ Sizes are relative: S, M, L. The first release with the app comes at 9.5, with e
   [The executable's name](#the-executables-name-vnt-appexe)).
 - **Double-clicking `vnt.exe`** (2026-12-05): it opens the app; in a terminal, `vnt` still prints the help (see
   [Starting the app](#starting-the-app)).
+  - **Deferred** (2026-12-06): not in 0.7.0, nor the Start menu offer. `vnt app` is the only new way to start the
+    app; pinning `bin\vnt-app.exe` covers the Start menu.
 - **Editors after the first release** (2026-12-05): the first release with the app has every command (9.0 to 9.5),
   and the editors come next, in 9.6.
   - **Changed** (2026-12-06): 9.6 came first, so the first release has the editors too.
@@ -699,5 +749,8 @@ Sizes are relative: S, M, L. The first release with the app comes at 9.5, with e
     halfway state to keep.
 - **Two versions** (2026-12-06): the app has its own version, from 0.0.1, in `Vnt.App.csproj`. `vnt.exe` and the
   libraries keep theirs in `Directory.Build.props`, and release tags follow `vnt.exe`'s.
+  - **Changed to one version** (2026-12-06): both ship in one zip, so the app takes `Directory.Build.props`'s, and
+    both are 0.7.0. Settings says when the two differ.
+- **The first release with the app** (2026-12-06): 0.7.0, tagged on `main` after merging `desktop-app`.
 - **Deleting a project** (2026-12-06): in the app only, for now. Its patch is uninstalled first and its folder goes
   to the Recycle Bin; the game folder is never otherwise touched.

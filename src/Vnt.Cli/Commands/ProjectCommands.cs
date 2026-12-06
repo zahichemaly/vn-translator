@@ -7,7 +7,7 @@ using Vnt.Workflows.Projects;
 
 namespace Vnt.Cli.Commands;
 
-/// <summary>init, projects, use, open, config.</summary>
+/// <summary>init, projects, use, open, app, config.</summary>
 internal static class ProjectCommands
 {
     public static async Task<int> InitAsync(
@@ -127,6 +127,38 @@ internal static class ProjectCommands
         Project project = await ProjectWorkflow.OpenAsync(services.Workflows, invocation.Option("project"), ct);
         services.Shell.OpenFolder(project.Root);
         context.Out.WriteLine($"Opened {project.Root}");
+        return ExitCodes.Success;
+    }
+
+    /// <summary>
+    /// Starts the desktop app from the release's <c>bin\</c> folder, on the project's overview: the one named with
+    /// <c>--project</c>, or the active one. Without either, it opens on the projects.
+    /// </summary>
+    public static async Task<int> AppAsync(
+        CommandServices services, Invocation invocation, CommandContext context, CancellationToken ct)
+    {
+        string toolDirectory = Path.TrimEndingDirectorySeparator(services.Paths.ToolDirectory);
+        string app = ToolFolder.AppPath(toolDirectory);
+        if (!File.Exists(app))
+        {
+            throw new VntException(
+                $"The desktop app isn't beside vnt.exe: there's no {app}. It comes in the release zip, in the "
+                + $"{ToolFolder.AppFolderName} folder: unzip all of it into {toolDirectory}.");
+        }
+
+        string? name = invocation.Option("project");
+        Project? project = name is not null
+            ? await ProjectWorkflow.OpenAsync(services.Workflows, name, ct)
+            : (await ProjectWorkflow.ListAsync(services.Workflows, ct)).Projects.FirstOrDefault(p => p.IsActive)?.Project;
+
+        var arguments = new List<string> { "--tool-dir", toolDirectory };
+        if (project is not null)
+        {
+            arguments.AddRange(["--page", "overview", "--project", project.Name]);
+        }
+
+        services.Shell.StartApp(app, arguments);
+        context.Out.WriteLine(project is null ? "Opened the desktop app." : $"Opened the desktop app on '{project.Name}'.");
         return ExitCodes.Success;
     }
 

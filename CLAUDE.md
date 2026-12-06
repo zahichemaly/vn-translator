@@ -46,8 +46,8 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
     writes at once.
   - **`AppSession`:** the open project, and the gate that lets one change run at a time, off the UI thread.
   - **`Fixes.cs`:** the button and the page for each `VntFix` action.
-  - **Its own version:** `<Version>` in `Vnt.App.csproj`. `vnt.exe` and the libraries use `Directory.Build.props`'s,
-    which release tags follow.
+  - **One version:** the app, `vnt.exe` and the libraries share `<Version>` in `Directory.Build.props`, which release
+    tags follow. Settings says when the `vnt.exe` beside the app is another version.
 - **`tests/`:** MSTest projects. `tests/Shared/` is compiled into each of them. The game map (`tests/games.json`),
   read by `tests/Shared/TestGames.cs`, tells the real-game tests where each test game is. Fakes are in
   `tests/Vnt.Cli.Tests/Fakes`. The fake AI provider (`tests/Vnt.Translation.Tests/FakeTranslationProvider.cs`) is
@@ -79,8 +79,8 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
 
 - **Standard library only:** `vnt.exe` and the libraries use only the .NET standard library, with no NuGet packages.
   `Vnt.App` may also use the Windows App SDK (`Microsoft.WindowsAppSDK.WinUI`), and nothing else. Calling Windows
-  DLLs directly (P/Invoke) is fine. Third-party data and code that ship (GARbro's, so far) are credited in
-  `THIRD-PARTY-NOTICES.md`.
+  DLLs directly (P/Invoke) is fine. Third-party data and code that ship (GARbro's, .NET, the Windows App SDK and
+  WebView2's loader) are credited in `THIRD-PARTY-NOTICES.md`.
 - **Tests:** MSTest (`MSTest.Sdk`) is allowed in tests only.
 - **Errors that name a command take a fix:** `new VntException(problem, new VntFix(action, "Run 'vnt export'
   first."))`. The CLI prints the same sentence as before, and the app shows the fix as a button. `FixCoverageTests`
@@ -89,8 +89,8 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
   - warnings are errors
   - nullable is on
   - the trim analyzer runs on every `src/` project, because `vnt.exe` and `vnt-app.exe` are published trimmed
-- **Commits:** commit and push only when asked. Commits go straight to `main`, as so far, except the desktop app
-  (phase 9), whose work is on the `desktop-app` branch.
+- **Commits:** commit and push only when asked. Commits go straight to `main`; the desktop app's phase 9 work, first
+  on the `desktop-app` branch, was merged into it for 0.7.0.
 - **Docs:**
   - **Style:** plain sentences, short bullets with bold lead-ins.
   - **Findings:** record what a game teaches in its `dev-docs/games/<game>.md`.
@@ -109,12 +109,16 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
 
 - **Published exe:** `artifacts/publish/Vnt.Cli/release_win-x64/vnt.exe`.
 - **Published app:** the folder `artifacts/publish/Vnt.App/release_win-x64/`, which ships as `bin\` beside `vnt.exe`.
-  Its build keeps only WinUI's English strings (`KeepOnlyEnglishWinUIStrings` in `Vnt.App.csproj`).
+  Its build keeps only WinUI's English strings (`KeepOnlyEnglishWinUIStrings` in `Vnt.App.csproj`), and copies the
+  Windows App SDK's license terms and notice from its package (`WindowsAppSDK-license.txt`, `WindowsAppSDK-NOTICE.txt`).
   `vnt-app.exe --smoke-test <file>` writes what it found and how long it took to start, then closes.
-- **Releases:** pushing a tag such as `v0.6.0` runs `.github/workflows/release.yml`, which publishes `vnt.exe` and
-  creates the GitHub release: a zip of the exe, `LICENSE` and `THIRD-PARTY-NOTICES.md`, and its SHA-256.
+- **Releases:** pushing a tag such as `v0.7.0` runs `.github/workflows/release.yml`, which publishes `vnt.exe` and the
+  app, checks that `vnt.exe` prints the version and that the app passes its smoke test in the zip's layout, and
+  creates the GitHub release: a zip of `vnt.exe`, the app in `bin\`, `LICENSE` and `THIRD-PARTY-NOTICES.md`, and its
+  SHA-256.
   - **The tag must match `<Version>`** in `Directory.Build.props`, or the workflow stops: bump it and commit first.
   - **No tests run there:** run them before tagging.
+  - **A rehearsal:** run the workflow by hand (`workflow_dispatch`) to publish, lay out and check without releasing.
   - **Don't tag or push tags unless asked:** a tag publishes a release.
 - **Manual runs:** use the debug build where it is, `artifacts/bin/Vnt.Cli/debug/vnt.exe`, after `dotnet build`;
   don't copy it into a scratch folder. Its projects go to `projects/` next to it (one per game, named after its

@@ -42,6 +42,11 @@ public static class CommandCatalog
                 "open", "Open the active project's folder in Explorer", ProjectGroup, [], []),
             (invocation, context, ct) => ProjectCommands.OpenAsync(services, invocation, context, ct)),
         new(new CommandSpec(
+                "app", "Open the desktop app on the active project", ProjectGroup, [], [],
+                "The app is bin\\vnt-app.exe beside vnt.exe, from the same release zip. It uses the same projects and\n" +
+                "settings, so work can move between the two. With --project, it opens on that project instead."),
+            (invocation, context, ct) => ProjectCommands.AppAsync(services, invocation, context, ct)),
+        new(new CommandSpec(
                 "config", "Change a setting", ProjectGroup,
                 [
                     new("setting", "'game', 'workspace', 'wrap', 'wrap-width', 'wrap-min-scale', 'model' or 'api-key'"),

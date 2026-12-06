@@ -13,11 +13,7 @@
     <!-- What Task Manager, the taskbar and the Start menu show. -->
     <AssemblyTitle>VN Translator App</AssemblyTitle>
     <Product>VN Translator App</Product>
-    <!--
-      The app's own version, apart from vnt.exe's in Directory.Build.props (which release tags follow). The title bar
-      shows it, and Settings shows both.
-    -->
-    <Version>0.0.1</Version>
+    <!-- The version is vnt.exe's, from Directory.Build.props: both ship in one release. -->
     <ApplicationIcon>..\..\icon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
 
@@ -55,7 +51,16 @@
 
   <ItemGroup>
     <!-- Only WinUI and what it needs, not the whole Windows App SDK (its AI, ML, search and widget parts). -->
-    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.0" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.0" GeneratePathProperty="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      The Windows App SDK's license terms and notices, from the package itself, so they match the version that ships.
+      Its terms ask that they reach everyone the app is given to; THIRD-PARTY-NOTICES.md points here.
+    -->
+    <Content Include="$(PkgMicrosoft_WindowsAppSDK_WinUI)\license.txt" Link="WindowsAppSDK-license.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="$(PkgMicrosoft_WindowsAppSDK_WinUI)\NOTICE.txt" Link="WindowsAppSDK-NOTICE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

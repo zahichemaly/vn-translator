@@ -14,7 +14,7 @@
 # Pages whose text contains {{ or {% are wrapped in <!-- {% raw %} --> … <!-- {% endraw %} --> so Liquid leaves them alone.
 
 title: VNT
-description: User documentation for VNT, a command-line tool that translates Japanese visual novels into English.
+description: User documentation for VNT, a desktop app and command-line tool that translates Japanese visual novels into English.
 
 remote_theme: just-the-docs/just-the-docs@v0.10.1
 

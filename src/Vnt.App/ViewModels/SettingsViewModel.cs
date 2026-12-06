@@ -25,9 +25,13 @@ public sealed partial class SettingsViewModel : PageViewModel
         KeysFileText = $"Saved keys are kept in {ApiKeyWorkflow.KeysFile(session.Services)}, encrypted for your Windows account.";
         AboutText = $"Translates Japanese visual novels with an AI model or by hand. It shares its projects and settings with "
             + $"vnt.exe, the command-line tool, in {session.ToolDirectory}.";
-        CliVersionText = ToolFolder.CliVersion(session.ToolDirectory) is { } cli
-            ? $"vnt CLI {cli}"
-            : $"vnt CLI: no vnt.exe in {session.ToolDirectory}";
+        string app = SmokeTest.Version();
+        VersionText = ToolFolder.CliVersion(session.ToolDirectory) switch
+        {
+            null => $"Version {app}. There's no vnt.exe in {session.ToolDirectory}.",
+            string cli when cli == app => $"Version {app}, the same as vnt.exe's.",
+            string cli => $"Version {app}, but vnt.exe is {cli}: they come from different releases. Unzip one release for both.",
+        };
     }
 
     public string ProjectsFolder
@@ -50,11 +54,11 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     public string KeysFileText { get; }
 
-    /// <summary>"VN Translator App 0.0.1", the footer's first part.</summary>
-    public string AppVersionText { get; } = $"VN Translator App {SmokeTest.Version()}";
-
-    /// <summary>"vnt CLI 0.6.2", read from the vnt.exe the app shares its projects with.</summary>
-    public string CliVersionText { get; }
+    /// <summary>
+    /// The footer: "Version 0.7.0, the same as vnt.exe's.", or what's wrong when the vnt.exe the app shares its projects
+    /// with is missing or from another release.
+    /// </summary>
+    public string VersionText { get; }
 
     public string AboutText { get; }
 
@@ -85,7 +89,7 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     public override string Describe() =>
         $"projects in {ProjectsFolder}; API keys: {string.Join(", ", Keys.Select(k => $"{k.Name} {k.State.ToLowerInvariant()}"))}; "
-        + $"{AppVersionText}, {CliVersionText}";
+        + VersionText;
 
     private async Task ChangeProjectsFolderAsync()
     {

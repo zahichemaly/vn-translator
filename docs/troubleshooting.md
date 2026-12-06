@@ -12,8 +12,18 @@ Common messages and what to do about them. Errors start with `error:` and stop t
 
 | What you see | What to do |
 |---|---|
-| Windows says it protected your PC when `vnt.exe` starts | `vnt.exe` isn't code-signed, so Windows warns about an unknown publisher. Choose **More info**, then **Run anyway**. To stop the warning for good, right-click the downloaded zip, choose **Properties**, tick **Unblock**, and unzip it again |
+| Windows says it protected your PC when `vnt.exe` or `vnt-app.exe` starts | They aren't code-signed, so Windows warns about an unknown publisher. Choose **More info**, then **Run anyway**. To stop the warning for good, right-click the downloaded zip, choose **Properties**, tick **Unblock**, and unzip it again |
 | `vnt` isn't recognized as a command | Its folder isn't on your `PATH` yet: add it as in [Getting started](getting-started.md#install-vnt), then open a new PowerShell window. Or run it by its full path, such as `C:\Tools\vnt\vnt.exe` |
+
+## Desktop app
+
+| What you see | What to do |
+|---|---|
+| `The desktop app isn't beside vnt.exe: there's no …\bin\vnt-app.exe.` (`vnt app`) | Only `vnt.exe` was copied. Unzip the whole release into vnt's folder, `bin` folder included |
+| The app shows no projects, though `vnt projects` lists them | The `bin` folder isn't next to `vnt.exe`, so the app uses its own folder. Move `bin` back next to `vnt.exe` |
+| Settings says `vnt.exe` is another version: "they come from different releases" | Only one of them was updated. Unzip one release over the folder, so both are the same version |
+| **Save** is greyed out, with "Save waits for the translation to finish." | A translation is running. Save when it's done; your changes and its lines are both kept |
+| "A translation finished. Save your changes, then select Read again to see its lines." | Save first, then **Read again** shows the lines it translated |
 
 ## Projects
 
