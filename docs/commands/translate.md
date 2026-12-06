@@ -64,7 +64,8 @@ vnt translate [options]
 **Quotation marks:** a line that is one 「…」 or 『…』 quotation is sent without the brackets, and vnt puts
 quotation marks around the English itself. Every spoken line gets the same style, and the model never has to
 write them. Choose the style with `quotes` in the `translation` section of `project.json`: `straight` ("…", the
-default), `curly` (“…”, if the game's font has them) or `off`.
+default), `curly` (“…”, if the game's font has them) or `off`. A quote inside such a line gets single quotes
+('…' or ‘…’), so the marks never double up: when the model writes double ones there, vnt turns them into single.
 
 Each filled line gets the status `machine` and records which model wrote it. When you edit one and run
 `vnt import`, it becomes `reviewed`.

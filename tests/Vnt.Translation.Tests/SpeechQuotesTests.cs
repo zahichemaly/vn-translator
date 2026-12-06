@@ -49,6 +49,71 @@ public sealed class SpeechQuotesTests
         Assert.AreEqual("True.", quotes.Unwrap("\"True.\""));
     }
 
+    // From BLOODY RONDO: 「“[ルーツ]祖なる者”……」, 「アレとは？…」 and 「平和を望むなら闘いに備えよ……か」. The model
+    // quoted inside the words with double quotes, and the game showed ""Progenitor"...".
+    [TestMethod]
+    [DataRow("\"Progenitor\"...", "\"'Progenitor'...\"")]
+    [DataRow("\"That\"? Could it be...", "\"'That'? Could it be...\"")]
+    [DataRow("\"If you want peace, prepare for war,\" huh...", "\"'If you want peace, prepare for war,' huh...\"")]
+    public void DoubleQuotesInsideTheWords_BecomeSingleOnes(string answer, string expected)
+    {
+        Assert.AreEqual(expected, SpeechQuotes.For(null)!.Wrap(answer));
+    }
+
+    [TestMethod]
+    public void CurlyQuotesInsideTheWords_BecomeSingleOnes_InTheProjectsStyle()
+    {
+        SpeechQuotes straight = SpeechQuotes.For(null)!;
+        SpeechQuotes curly = SpeechQuotes.For(new TranslationSettings { Quotes = "curly" })!;
+
+        Assert.AreEqual("\"'Progenitor'...\"", straight.Wrap("“Progenitor”..."));
+        Assert.AreEqual("“‘Progenitor’...”", curly.Wrap("“Progenitor”..."));
+        Assert.AreEqual("“‘That’? Could it be...”", curly.Wrap("\"That\"? Could it be..."), "Straight ones open and close too.");
+        Assert.AreEqual("“‘If you want peace, prepare for war,’ huh...”", curly.Wrap("\"If you want peace, prepare for war,\" huh..."));
+    }
+
+    [TestMethod]
+    public void Apostrophes_AreLeftAsTheyAre()
+    {
+        Assert.AreEqual("\"Don't go.\"", SpeechQuotes.For(null)!.Wrap("Don't go."));
+        Assert.AreEqual("\"It's not 'fate,' it's a choice.\"", SpeechQuotes.For(null)!.Wrap("It's not \"fate,\" it's a choice."));
+        Assert.AreEqual(
+            "“It's not ‘fate,’ it's a choice.”",
+            SpeechQuotes.For(new TranslationSettings { Quotes = "curly" })!.Wrap("It's not \"fate,\" it's a choice."));
+    }
+
+    [TestMethod]
+    public void QuotesAtBothEnds_AreOnlyRemovedWhenTheyArePartners()
+    {
+        SpeechQuotes quotes = SpeechQuotes.For(null)!;
+
+        Assert.AreEqual("\"'Yes' and 'no'\"", quotes.Wrap("\"Yes\" and \"no\""), "Two quotations, not one around the line.");
+        Assert.AreEqual("\"He said 'stop' twice.\"", quotes.Wrap("\"He said \"stop\" twice.\""), "Around the line, with one inside.");
+        Assert.AreEqual("\"Wait—\"", quotes.Wrap("\"Wait—\""));
+        Assert.AreEqual("'Progenitor'...", quotes.Unwrap("\"'Progenitor'...\""));
+    }
+
+    [TestMethod]
+    [DataRow("straight", "\"'Progenitor'...\"")]
+    [DataRow("off", "\"Progenitor\"...")]
+    public async Task TheRun_TurnsDoubleQuotesInsideQuotedLinesIntoSingleOnes(string style, string expected)
+    {
+        using var temp = new TempDirectory();
+        Project project = await CreateAsync(temp);
+        WriteTranslationFile(project, Script, Unit("s#1", "「“[ルーツ]祖なる者”……」", "楓", order: 1));
+        var provider = new FakeTranslationProvider
+        {
+            Answer = (lines, _) => FakeTranslationProvider.Reply(lines.Select(l => (l.N, "\"Progenitor\"..."))),
+        };
+        var settings = new TranslationSettings { Provider = "fake", Model = "fake-model", Concurrency = 1, Quotes = style };
+        var prompt = new PromptBuilder(new PromptInputs("Brief.", null, null, [], []), [], null, 3, SpeechQuotes.For(settings));
+        var setup = new TranslateSetup(project, settings, "fake-model", provider, new ProviderConnection(null, "k"), prompt, _ => null, null);
+
+        await new TranslationRunner(setup, useCache: false).RunAsync(new TranslateOptions(), CancellationToken.None);
+
+        Assert.AreEqual(expected, ReadTranslationFile(project, Script).Units[0].Translation, "With quotes off, the model's own are kept.");
+    }
+
     [TestMethod]
     public void QuotedLines_AreSentWithoutBrackets_AndEarlierOnesWithoutQuotes()
     {
