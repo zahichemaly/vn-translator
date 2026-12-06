@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
+using Vnt.Core;
 using Vnt.Translation.Http;
 
 namespace Vnt.Translation.Providers;
@@ -275,9 +276,11 @@ public sealed class AnthropicProvider : ITranslationProvider, IBatchProvider
         throw status switch
         {
             401 => new ProviderException(
-                $"The API key was rejected ({answer.ErrorMessage}). Save a valid one with 'vnt config api-key anthropic'."),
+                $"The API key was rejected ({answer.ErrorMessage}).",
+                new VntFix(VntFixAction.SetApiKey, "Save a valid one with 'vnt config api-key anthropic'.") { Value = "anthropic" }),
             404 => new ProviderException(
-                $"The model {model} isn't available ({answer.ErrorMessage}). It may have been retired: choose another with 'vnt config model'."),
+                $"The model {model} isn't available ({answer.ErrorMessage}). It may have been retired.",
+                new VntFix(VntFixAction.ChooseModel, "Choose another with 'vnt config model'.")),
             429 when answer.RetryAfter is null => new ProviderException(
                 $"Anthropic refused more requests without saying when to retry ({answer.ErrorMessage}). A monthly spend limit may have been reached."),
             429 or 500 or 502 or 503 or 504 or 529 => new ProviderException(answer.ErrorMessage, retryable: true, answer.RetryAfter),

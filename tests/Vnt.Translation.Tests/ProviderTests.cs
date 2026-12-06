@@ -1,6 +1,7 @@
 using System.Net.Http;
 using System.Text.Json.Nodes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Vnt.Core;
 using Vnt.Testing;
 using Vnt.Translation.Http;
 using Vnt.Translation.Providers;
@@ -130,13 +131,20 @@ public sealed class ProviderTests
         ProviderException capped = await Fail(FakeHttpHandler.Json(429, Limited));
         ProviderException overloaded = await Fail(FakeHttpHandler.Json(529, """{"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}}"""));
         ProviderException badKey = await Fail(FakeHttpHandler.Json(401, """{"type": "error", "error": {"type": "authentication_error", "message": "invalid x-api-key"}}"""));
+        ProviderException retired = await Fail(FakeHttpHandler.Json(404, """{"type": "error", "error": {"type": "not_found_error", "message": "model: claude-old"}}"""));
 
         Assert.IsTrue(limited.Retryable);
         Assert.AreEqual(TimeSpan.FromSeconds(7), limited.RetryAfter);
         Assert.IsFalse(capped.Retryable, "A 429 without retry-after is a spend limit; retrying won't help.");
         StringAssert.Contains(capped.Message, "spend limit");
+        Assert.IsNull(capped.Fix);
         Assert.IsTrue(overloaded.Retryable);
         StringAssert.Contains(badKey.Message, "vnt config api-key anthropic");
+        Assert.AreEqual(VntFixAction.SetApiKey, badKey.Fix?.Action);
+        Assert.AreEqual("anthropic", badKey.Fix?.Value);
+        Assert.IsFalse(badKey.Problem.Contains("vnt ", StringComparison.Ordinal), badKey.Problem);
+        Assert.AreEqual(VntFixAction.ChooseModel, retired.Fix?.Action);
+        StringAssert.Contains(retired.Message, "vnt config model");
     }
 
     [TestMethod]

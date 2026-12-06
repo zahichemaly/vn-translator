@@ -12,6 +12,9 @@ public static class Ui
     /// <summary>Visible when the value is false.</summary>
     public static Visibility Hidden(bool value) => value ? Visibility.Collapsed : Visibility.Visible;
 
+    /// <summary>Visible when the value is true and there's text to show.</summary>
+    public static Visibility ShownWhen(bool value, string? text) => value ? Shown(text) : Visibility.Collapsed;
+
     public static bool Not(bool value) => !value;
 
     /// <summary>The accent button's style for the step to take now, the standard one otherwise.</summary>

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json.Nodes;
+using Vnt.Core;
 using Vnt.Translation.Http;
 
 namespace Vnt.Translation.Providers;
@@ -288,11 +289,14 @@ public sealed class OpenAICompatibleProvider : ITranslationProvider, IBatchProvi
         int status = (int)answer.Status;
         throw status switch
         {
-            401 => new ProviderException(IsLocal
-                ? $"The server wants an API key ({answer.ErrorMessage}). Name the environment variable that holds it as \"apiKeyEnv\" in the \"translation\" section of project.json."
-                : $"The API key was rejected ({answer.ErrorMessage}). Save a valid one with 'vnt config api-key {Id}'."),
+            401 when IsLocal => new ProviderException(
+                $"The server wants an API key ({answer.ErrorMessage}). Name the environment variable that holds it as \"apiKeyEnv\" in the \"translation\" section of project.json."),
+            401 => new ProviderException(
+                $"The API key was rejected ({answer.ErrorMessage}).",
+                new VntFix(VntFixAction.SetApiKey, $"Save a valid one with 'vnt config api-key {Id}'.") { Value = Id }),
             404 when model.Length > 0 => new ProviderException(
-                $"The model {model} isn't available ({answer.ErrorMessage}). Choose another with 'vnt config model'."),
+                $"The model {model} isn't available ({answer.ErrorMessage}).",
+                new VntFix(VntFixAction.ChooseModel, "Choose another with 'vnt config model'.")),
             429 or 500 or 502 or 503 or 504 => new ProviderException(answer.ErrorMessage, retryable: true, answer.RetryAfter),
             _ => new ProviderException(answer.ErrorMessage),
         };

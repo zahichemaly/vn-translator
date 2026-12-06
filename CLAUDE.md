@@ -114,7 +114,7 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
   map ID), and `vnt.settings.json` remembers the active project. Pass `--project <name>` to be sure which one runs.
   - **The app:** VS Code's "vnt-app" launch setting builds both and starts `artifacts/bin/Vnt.App/debug_win-x64/vnt-app.exe`
     with `--tool-dir artifacts/bin/Vnt.Cli/debug`, so it shows the debug `vnt.exe`'s projects.
-  - **Starting on a page:** `--page <projects|new-project|overview|check-game|unpack|review|build|project-settings|settings>`,
+  - **Starting on a page:** `--page <projects|new-project|overview|check-game|unpack|game-context|translate|review|build|project-settings|settings>`,
     with `--project <name>` or `--game <folder>`, for screenshots and UI Automation. The project pages show the
     project without making it active.
 - **Real-game tests:** the game map, `tests/games.json`, gives each game's folder (`path`) and its notes (`notes`,
@@ -154,6 +154,9 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
 - **Output lines end in "\r\n":** `WriteLine` on Windows. Assert on one output line at a time.
 - **API keys in manual runs:** `vnt config api-key` writes to the real `%LOCALAPPDATA%\vnt\keys.json`. Use an
   environment variable (`ANTHROPIC_API_KEY`) for a throwaway test instead.
+- **Trimmed deps.json:** the runtime loads only the framework assemblies a trimmed program's deps.json names, and
+  the SDK rewrote that list only when packages changed. `Directory.Build.props` deletes it before each publish; keep
+  that target, or new code fails in the published app alone ("Could not load file or assembly").
 - **WinUI and trimming (`Vnt.App`):**
   - **Keep `WindowsSdkPackageVersion` and `EnableMsixTooling`** in `Vnt.App.csproj`: without the first, publishing
     fails on trim warnings; without the second, the published app has no compiled pages and crashes at start.

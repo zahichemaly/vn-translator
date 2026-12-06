@@ -302,7 +302,11 @@ other engines can be added later without changing the core.
   - **9.3, the pipeline pages: done** (2026-12-06). Check the game, unpack and export, review (problems and
     status), and build and install, with "Build and install" in one click, uninstall and the test tools. Both test
     games went from a new project to an installed patch with a translated line in the app, then were uninstalled.
-  - **Next:** 9.4: the AI pages, the model, game context, translate with every option, and batches.
+  - **9.4, the AI pages: done** (2026-12-06). Game context (VNDB search and fetch) and Translate: every option, the
+    estimate, check and prompt, batches, and a run that goes on when the page is left. A trial run was cancelled
+    midway and resumed in the app, with a local server and with Anthropic. A rejected key or retired model now
+    offers its own fix.
+  - **Next:** 9.5: shipping and docs, the app in the release zip, `vnt app`, and a "Desktop app" guide.
 
 | Topic | Decision |
 |---|---|

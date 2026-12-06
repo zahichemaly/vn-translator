@@ -231,7 +231,7 @@ public sealed partial class TranslationRunner
         }
         catch (ProviderException ex)
         {
-            throw new VntException($"{setup.Provider.DisplayName}: {ex.Message}", ex);
+            throw Failed(setup.Provider, ex);
         }
 
         TimeSpan elapsed = TimeProvider.System.GetElapsedTime(started);
@@ -323,7 +323,7 @@ public sealed partial class TranslationRunner
         }
         catch (ProviderException ex)
         {
-            throw new VntException($"{_setup.Provider.DisplayName}: {ex.Message}", ex);
+            throw Failed(_setup.Provider, ex);
         }
 
         var job = new BatchJob(
@@ -348,7 +348,7 @@ public sealed partial class TranslationRunner
         }
         catch (ProviderException ex)
         {
-            throw new VntException($"{_setup.Provider.DisplayName}: {ex.Message}", ex);
+            throw Failed(_setup.Provider, ex);
         }
     }
 
@@ -689,12 +689,17 @@ public sealed partial class TranslationRunner
                 await Task.Delay(wait, _time, cancellationToken);
                 continue;
             }
-            catch (ProviderException ex)
+            catch (ProviderException ex) when (ex.Fix is null)
             {
                 throw new VntException(
                     $"{_setup.Provider.DisplayName}: {ex.Message} Everything translated so far is saved.",
                     new VntFix(VntFixAction.Translate, "Run 'vnt translate' again to continue."),
                     ex);
+            }
+            catch (ProviderException ex)
+            {
+                // A rejected key or a retired model: translating again won't help until it's fixed.
+                throw Failed(_setup.Provider, ex, " Everything translated so far is saved.");
             }
 
             lock (_tally)
@@ -719,6 +724,15 @@ public sealed partial class TranslationRunner
         return new RequestDone(
             done, total, batch.Script, batch.Label, result.TranslatedCount, result.RefusedCount, result.FailedCount, cost);
     }
+
+    /// <summary>
+    /// A provider's error as the user sees it: the provider's name, the problem, then <paramref name="after"/>, with
+    /// the provider's fix (another key, another model) when it has one.
+    /// </summary>
+    private static VntException Failed(ITranslationProvider provider, ProviderException ex, string after = "") =>
+        ex.Fix is { } fix
+            ? new VntException($"{provider.DisplayName}: {ex.Problem}{after}", fix, ex)
+            : new VntException($"{provider.DisplayName}: {ex.Message}{after}", ex);
 
     /// <summary>Answers are single paragraphs: vnt breaks lines itself.</summary>
     private static string OneLine(string text) => Whitespace().Replace(text.Replace('\r', ' ').Replace('\n', ' '), " ").Trim();

@@ -22,6 +22,7 @@ internal static class Fixes
         VntFixAction.UnpackFromFolder => "Unpack extracted files",
         VntFixAction.Export => "Export",
         VntFixAction.Import or VntFixAction.Repack => "Build and install",
+        VntFixAction.Translate => "Translate",
         _ => null,
     };
 
@@ -36,6 +37,7 @@ internal static class Fixes
         VntFixAction.Unpack or VntFixAction.Decrypt or VntFixAction.UnpackFromFolder => AppPage.Unpack,
         VntFixAction.Export => AppPage.Overview,
         VntFixAction.Import or VntFixAction.Repack => AppPage.Build,
+        VntFixAction.Translate => AppPage.Translate,
         _ => null,
     };
 }

@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Vnt.App.Views.GameContextPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:Vnt.App"
+    xmlns:controls="using:Vnt.App.Controls"
+    xmlns:vm="using:Vnt.App.ViewModels">
+
+    <ScrollViewer>
+        <StackPanel MaxWidth="900" Padding="{StaticResource PagePadding}" HorizontalAlignment="Left" Spacing="12">
+            <Grid Margin="0,0,0,12" ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="Game context" Style="{StaticResource TitleTextBlockStyle}" />
+                    <TextBlock
+                        Margin="0,4,0,0"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        TextWrapping="Wrap"
+                        Text="The game's story and characters, which go into every request to the AI model, so names, genders and relationships come out right." />
+                </StackPanel>
+                <Button
+                    Grid.Column="1"
+                    VerticalAlignment="Bottom"
+                    Command="{x:Bind ViewModel.OpenContextFolder}"
+                    ToolTipService.ToolTip="Open the project's context folder in File Explorer">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE8B7;" FontSize="14" />
+                        <TextBlock Text="Context folder" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+
+            <controls:NoticeBar Message="{x:Bind ViewModel.Message, Mode=OneWay}" />
+
+            <!-- What the project has now. -->
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="12">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Now" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Text="{x:Bind ViewModel.Current, Mode=OneWay}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="Open story.md" Command="{x:Bind ViewModel.OpenStory}" ToolTipService.ToolTip="The story, as the model reads it" />
+                        <Button Content="Open characters.md" Command="{x:Bind ViewModel.OpenCharacters}" ToolTipService.ToolTip="The characters, as the model reads them" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- vnt context search, and fetch by ID. -->
+            <Border Padding="0,0,0,8" Style="{StaticResource CardStyle}">
+                <StackPanel>
+                    <StackPanel Padding="20,16,20,12" Spacing="8">
+                        <TextBlock Text="Find the game on VNDB" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox
+                                x:Name="SearchBox"
+                                Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                PlaceholderText="A title, or a VNDB ID such as v17"
+                                KeyDown="OnSearchKeyDown"
+                                AutomationProperties.Name="Title or VNDB ID" />
+                            <Button Grid.Column="1" Content="Search" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.Search}" />
+                        </Grid>
+                        <TextBlock
+                            Style="{StaticResource SecondaryTextStyle}"
+                            TextWrapping="Wrap"
+                            Text="Only the title or the ID is sent to VNDB, a database of visual novels written by its users. An ID fetches that game at once." />
+                        <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsWorking, Mode=OneWay}" AutomationProperties.Name="Asking VNDB" />
+                        <controls:NoticeBar IsClosable="False" Message="{x:Bind ViewModel.SearchMessage, Mode=OneWay}" />
+                    </StackPanel>
+                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.Results, Mode=OneWay}">
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate x:DataType="vm:VndbResultViewModel">
+                                <Grid
+                                    Padding="20,10"
+                                    ColumnSpacing="12"
+                                    BorderThickness="0,1,0,0"
+                                    BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                                    AutomationProperties.Name="{x:Bind AccessibleName}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="{x:Bind Title}" FontWeight="SemiBold" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                        <TextBlock Text="{x:Bind Original}" TextWrapping="Wrap" IsTextSelectionEnabled="True" Visibility="{x:Bind app:Ui.Shown(Original)}" />
+                                        <TextBlock Text="{x:Bind Details}" Style="{StaticResource SecondaryTextStyle}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <Button
+                                        Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        Content="Use this"
+                                        Command="{x:Bind Use}"
+                                        ToolTipService.ToolTip="Fetch the story and characters of this game" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+                </StackPanel>
+            </Border>
+
+            <controls:NoticeBar Message="{x:Bind ViewModel.FetchMessage, Mode=OneWay}" />
+
+            <!-- The next step. -->
+            <Border Style="{StaticResource CardStyle}">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="Next: translate" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock
+                            Style="{StaticResource SecondaryTextStyle}"
+                            TextWrapping="Wrap"
+                            Text="The speaker names first, then the lines, with the story and characters in every request." />
+                    </StackPanel>
+                    <Button
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        Content="Translate"
+                        Style="{x:Bind app:Ui.ButtonStyle(ViewModel.JustFetched), Mode=OneWay}"
+                        Command="{x:Bind ViewModel.ShowTranslate}" />
+                </Grid>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

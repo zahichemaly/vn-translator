@@ -189,6 +189,64 @@ public sealed class TranslationWorkflowTests
     }
 
     [TestMethod]
+    public async Task Start_SetsUpARun_AndARunCancelledMidwayResumesWhereItStopped()
+    {
+        using var workspace = new TestWorkspace();
+        Project project = await workspace.ExportedAsync();
+        Assert.AreEqual(VntFixAction.ChooseModel, (await TestWorkspace.FixOfAsync(() =>
+            TranslateWorkflow.StartAsync(workspace.Services, project, null, requireKey: true, None))).Action);
+
+        // Requests of two lines, one at a time, so a run has several and stops between two of them.
+        await ModelWorkflow.SaveAsync(project, workspace.Provider, null, new ModelChoice("fake-small"), null, None);
+        await project.UpdateAsync(c => c with { Translation = c.Translation! with { BatchLines = 2, Concurrency = 1 } }, None);
+        Assert.AreEqual(VntFixAction.SetApiKey, (await TestWorkspace.FixOfAsync(() =>
+            TranslateWorkflow.StartAsync(workspace.Services, project, null, requireKey: true, None))).Action);
+        File.Delete(Path.Combine(project.Root, GoldenPrompt.FileName)); // Export wrote it; deleted by hand.
+        TranslateStart forEstimate = await TranslateWorkflow.StartAsync(workspace.Services, project, null, requireKey: false, None);
+        Assert.IsTrue(forEstimate.CreatedPrompt);
+        Assert.IsNull(forEstimate.Setup.Connection.ApiKey);
+
+        workspace.EnvironmentVariables["FAKE_API_KEY"] = TestWorkspace.Key;
+        TranslateStart start = await TranslateWorkflow.StartAsync(workspace.Services, project, null, requireKey: true, None);
+        Assert.IsFalse(start.CreatedPrompt);
+        var options = new TranslateOptions(UseCache: false);
+        int total = await TranslateWorkflow.CountLinesAsync(project, start.Prepared, options, None);
+        Assert.IsTrue(total > 4, $"{total} lines.");
+
+        // Cancelled while the second request is answered: the first one's lines are saved, the second's are not.
+        using var cancel = new CancellationTokenSource();
+        int answered = 0;
+        workspace.Provider.Answer = (_, _) =>
+        {
+            if (++answered == 2)
+            {
+                cancel.Cancel();
+            }
+
+            return null;
+        };
+        var reports = new List<RequestDone>();
+        TranslationRunner runner = TranslateWorkflow.CreateRunner(start.Setup, options, new SynchronousProgress<TranslationProgress>(p =>
+        {
+            if (p is RequestDone done)
+            {
+                reports.Add(done);
+            }
+        }));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => runner.RunAsync(options, cancel.Token));
+        RequestDone first = reports.Single();
+        int left = await TranslateWorkflow.CountLinesAsync(project, start.Prepared, options, None);
+        Assert.AreEqual(total - first.Translated, left);
+
+        workspace.Provider.Answer = null;
+        TranslateResult resumed = await TranslateWorkflow.CreateRunner(start.Setup, options, null).RunAsync(options, None);
+        Assert.AreEqual(left, resumed.Selected);
+        Assert.AreEqual(left, resumed.Translated);
+        Assert.AreEqual(0, await TranslateWorkflow.CountLinesAsync(project, start.Prepared, options, None));
+        Assert.IsNull(BatchWorkflow.Waiting(project));
+    }
+
+    [TestMethod]
     public async Task Batches_NeedABatchApi_AndOnlyTheModelThatSubmittedOneCollectsIt()
     {
         using var workspace = new TestWorkspace();
@@ -203,6 +261,7 @@ public sealed class TranslationWorkflowTests
         BatchJob? job = await new TranslationRunner(setup, useCache: false).SubmitBatchAsync(new TranslateOptions(), None);
         Assert.IsNotNull(job);
         Assert.AreEqual(job.BatchId, BatchWorkflow.FindWaiting(setup)?.BatchId);
+        Assert.AreEqual(job.BatchId, BatchWorkflow.Waiting(project)?.BatchId);
 
         TranslateSetup otherModel = TranslateWorkflow.CreateSetup(workspace.Services, project, settings, key, "claude-opus-5-5", prepared);
         VntException error = Assert.ThrowsExactly<VntException>(() => BatchWorkflow.FindWaiting(otherModel));

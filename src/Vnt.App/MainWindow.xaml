@@ -30,7 +30,7 @@
             <TitleBar.RightHeader>
                 <StackPanel x:Name="WorkingIndicator" Margin="0,0,12,0" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
                     <ProgressRing x:Name="WorkingRing" Width="16" Height="16" IsActive="False" />
-                    <TextBlock VerticalAlignment="Center" Text="Working…" Style="{StaticResource CaptionTextBlockStyle}" />
+                    <TextBlock x:Name="WorkingText" VerticalAlignment="Center" Text="Working…" Style="{StaticResource CaptionTextBlockStyle}" />
                 </StackPanel>
             </TitleBar.RightHeader>
         </TitleBar>
@@ -58,6 +58,16 @@
                 <NavigationViewItem x:Name="UnpackItem" Content="Unpack" Visibility="Collapsed">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE7B8;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Name="GameContextItem" Content="Game context" Visibility="Collapsed">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE736;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Name="TranslateItem" Content="Translate" Visibility="Collapsed">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xF2B7;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem x:Name="ReviewItem" Content="Review" Visibility="Collapsed">

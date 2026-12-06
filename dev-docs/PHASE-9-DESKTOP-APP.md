@@ -1,13 +1,13 @@
 # Phase 9 — Desktop app (plan)
 
 **Status:** 9.0, the spike, is done (2026-12-05); 9.1, `Vnt.Workflows`, 9.2, the shell, projects and settings,
-and 9.3, the pipeline pages, are done (2026-12-06), on the `desktop-app` branch; see
-[Spike results](#spike-results-90), [Workflows results](#workflows-results-91), [Shell results](#shell-results-92)
-and [Pipeline results](#pipeline-results-93).
+9.3, the pipeline pages, and 9.4, the AI pages, are done (2026-12-06), on the `desktop-app` branch; see
+[Spike results](#spike-results-90), [Workflows results](#workflows-results-91), [Shell results](#shell-results-92),
+[Pipeline results](#pipeline-results-93) and [AI results](#ai-results-94).
 - **Settled:** every decision is made (see [Decisions](#decisions)). The app, `vnt-app.exe`, uses the Windows App
   SDK from NuGet and ships self-contained, as a folder of files beside `vnt.exe`.
 - **Mockups:** all five approved (2026-12-06); see [Mockups](#mockups).
-- **Next:** 9.4, the AI pages: the model, game context, translate with every option, and batches.
+- **Next:** 9.5, shipping and docs: the app in the release zip, `vnt app`, and a "Desktop app" guide.
 
 ## Mockups
 
@@ -23,6 +23,58 @@ Five clickable screens, all approved (2026-12-06), which 9.2 to 9.4 build in XAM
   install".
 - **Not drawn:** check the game, unpack, game context, review, the settings pages and the editors. They reuse the
   same parts.
+
+## AI results (9.4)
+
+Trial scripts were translated in the app with a local server and with Anthropic, cancelled midway and resumed.
+
+- **Two new pages,** under Unpack in the pane:
+  - **Game context** (`context search` and `fetch`): the context now, a VNDB search by title or ID with "Use this"
+    on each result, and a question before VNDB's story and characters replace the project's (`--replace`).
+    Nothing goes to VNDB until Search is clicked.
+  - **Translate** (`translate`): the model, "Before you start" (model, key, game context, word wrap, and speaker
+    names with a "Translate names" button), what to translate (everything left, speaker names only, chosen
+    scripts from a searchable list, or at most a number of lines), the options (`--retranslate`,
+    `--include-reviewed`, `--no-cache`, and `--model` for one run), and the actions: Translate, Estimate, Check,
+    Show prompt, and one Batch button that follows the job (submit, check, collect results).
+- **The run:** the lines, requests, cost so far, time left and the log, with "Translating… N%" in the title bar.
+  - **It belongs to the session,** not the page, so it goes on when the page is left. Other changes wait for it.
+  - **Cancel** drops the requests in flight and keeps the answered ones; Translate again carries on.
+  - **Closing the window** during a run asks first, then cancels cleanly.
+- **The model** is still chosen on Project settings (9.2). The overview's step leads to Game context once a model
+  is chosen, and its translate step to the Translate page.
+- **Provider errors:** a rejected key now offers "Add the API key", and an unknown or retired model "Choose the
+  model", instead of "translate again". `ProviderException` has a `Fix` like `VntException`'s. The CLI prints the
+  same sentences, with the fix after "Everything translated so far is saved."
+- **Library additions:** `TranslateWorkflow.StartAsync`, `CountLinesAsync`, `CreateRunner`, `EstimateAsync` and
+  `CheckAsync`, and `BatchWorkflow.Waiting`. `Vnt.Workflows.Tests` has 40 tests, one of them a run cancelled
+  midway and resumed with the fake provider.
+- **Checked in the app:** UI Automation in a copy of beyond-clouds in a temporary tool folder: scripts chosen,
+  Translate, Cancel once the first answer was saved, then Translate again. Anthropic's model was chosen on Project
+  settings in the same run.
+
+  | Provider | Model | Lines | Cancelled after | Resumed | Took |
+  |---|---|---|---|---|---|
+  | Local (LM Studio) | qwen3.6-35b-a3b | 133 in 5 scripts | 7 lines | 126 of 126 | 4 min |
+  | Anthropic | claude-haiku-5-5 | 220 in 3 scripts | 17 lines | 203 of 203, about $0.01 | 44 s |
+
+  Game context: a search by title found the game, and a fetch by ID asked first; "Keep mine" left the files
+  unchanged. The published app did the same run with Anthropic: 161 lines, cancelled after 21, 140 of 140 resumed.
+- **Publishing bug found:** the published app's first HTTP request failed, because `System.Net.NetworkInformation`
+  wasn't in `vnt-app.deps.json`. That list names the framework assemblies trimming keeps, and the SDK rewrites it
+  only when packages or project files change, so it was still the list from before the app used HTTP.
+  `Directory.Build.props` now deletes it before every publish of a trimmed program, `vnt.exe` included. A clean
+  checkout, as in the release workflow, never had the problem.
+- **Tests:** all 699 passed. After the provider-error change, the suites it touches pass again: the translation
+  tests (70), the workflow tests (40) and the CLI's translation tests (50).
+- **Not tried:** OpenAI (no key saved), and a real batch job, which takes up to a day. The batch workflow's
+  submit, check and collect run in `Vnt.Workflows.Tests` with the fake provider.
+- **The smoke test** visits both new pages.
+- **WinUI lessons:**
+  - **Function bindings:** `x:Bind` calls a page's static method as if it belonged to the instance, and fails to
+    compile (CS0176). Put such helpers in `Ui`.
+  - **Star columns on a page sized to its content** (`HorizontalAlignment="Left"`) take their content's widths, so
+    two rows of cards don't line up. The Translate page fills its width, up to a maximum column width.
 
 ## Pipeline results (9.3)
 
@@ -138,7 +190,7 @@ The app creates, opens and configures projects, and the CLI sees the same projec
 - **Still text:** `FixCoverageTests` counts the 10 errors left in 8 files: validate hints, `--scripts` that match
   nothing, an unknown VNDB ID, and damaged key files.
 - **Provider errors:** a rejected key or a retired model is a `ProviderException`, which the run wraps with the
-  "translate again" fix. The translate page (9.4) should offer the key or the model instead.
+  "translate again" fix. Since 9.4 they carry their own fix: the key or the model.
 - **Tests:** `Vnt.Workflows.Tests` has 31, on the fake engine and the fake provider: every step from init to
   uninstall, the fixes, the preflight, progress order and `ToolFolder`.
 
@@ -432,7 +484,7 @@ follow in 9.6.
 | 9.1 | **`Vnt.Workflows`** *(done)*: move the orchestration out of `Vnt.Cli`; questions as inputs and preflights; progress records; fixes next to the most common errors | L | `Vnt.Cli.Tests` pass unchanged, and `Vnt.Workflows.Tests` cover what moved |
 | 9.2 | **Shell, projects, settings** *(done)*: navigation, projects page, new project, project overview, project settings, app settings, API keys, about | M | A project can be created, opened and configured, and the CLI sees the same projects and settings |
 | 9.3 | **Pipeline pages** *(done)*: check, unpack, export, import, status, validate, build (with the test tools and the calibration wizard), install, uninstall | M | Both test games go from unpack to an installed patch, translated lines included, in the app |
-| 9.4 | **AI pages:** model, game context, translate with every option, batch | M | A trial script is translated with each provider, cancelled midway and resumed |
+| 9.4 | **AI pages** *(done)*: model, game context, translate with every option, batch | M | A trial script is translated with each provider, cancelled midway and resumed |
 | 9.5 | **Shipping and docs:** the release workflow publishes the app into `app\` of the same zip and checks that it starts; the Start menu offer; `vnt app`; double-clicking `vnt.exe` opens the app; `THIRD-PARTY-NOTICES.md`; a "Desktop app" guide in `docs/` and a page for `vnt app`; `CLAUDE.md` (layout, the amended rule, the app's paths) and `PLAN.md` | S | A tag builds one zip with both programs, and both see the same projects |
 | 9.6 | **Editors:** translation lines (filters by script, speaker, status and text; placeholders highlighted; problems shown inline), names, glossary, `prompt.md`, images, `test-run.json` | L | A game is reviewed in the app, and `import` accepts the edits as `reviewed` |
 

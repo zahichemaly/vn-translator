@@ -38,6 +38,10 @@ public sealed record TranslatePreflight(
     public bool Ready => !NeedsModel && !NeedsKey;
 }
 
+/// <summary>Everything a run, an estimate or a check needs, set up from the project.</summary>
+/// <param name="CreatedPrompt">prompt.md was missing and was created from the template.</param>
+public sealed record TranslateStart(TranslateSetup Setup, PreparedPrompt Prepared, bool CreatedPrompt);
+
 /// <summary>What <c>vnt translate --show-prompt</c> shows: the instructions and the first request.</summary>
 /// <param name="Requests">The requests the run would send; null for speaker names, which go in one request per 100.</param>
 /// <param name="FirstRequest">The first request; null when nothing needs a translation.</param>
@@ -158,6 +162,45 @@ public static class TranslateWorkflow
             script => FormatFor(engine, script),
             prepared.Fits);
     }
+
+    /// <summary>
+    /// Sets up a run from the project's model and key, with prompt.md created when it's missing. For the app, which
+    /// has no questions to ask: the model must be chosen, and the key saved when <paramref name="requireKey"/>.
+    /// </summary>
+    /// <param name="model">Another model of the same provider for this run; null for the chosen one.</param>
+    /// <param name="requireKey">An error when the provider needs a key and has none; an estimate works without.</param>
+    public static async Task<TranslateStart> StartAsync(
+        VntServices services, Project project, string? model, bool requireKey, CancellationToken cancellationToken)
+    {
+        RequireTranslationFiles(project);
+        TranslationSettings settings = ModelWorkflow.Require(project);
+        ITranslationProvider provider = services.Providers.Get(settings.Provider!);
+        ApiKey? key = ApiKeyWorkflow.Find(services, provider, settings);
+        if (requireKey && key is null && provider.ApiKeyVariable is not null)
+        {
+            throw ApiKeyWorkflow.Missing(provider);
+        }
+
+        bool created = await EnsurePromptAsync(services, project, cancellationToken);
+        PreparedPrompt prepared = await PreparePromptAsync(services, project, cancellationToken);
+        return new TranslateStart(CreateSetup(services, project, settings, key, model, prepared), prepared, created);
+    }
+
+    /// <summary>The lines a run with these options would translate, for its progress; nothing is sent.</summary>
+    public static async Task<int> CountLinesAsync(Project project, PreparedPrompt prepared, TranslateOptions options, CancellationToken cancellationToken) =>
+        (await TranslationRunner.PlanAsync(project, project.Config.Translation, prepared.Prompt, options, cancellationToken)).Sum(b => b.Lines.Count);
+
+    /// <summary>The run itself (<see cref="TranslationRunner"/>): lines, speaker names and batches.</summary>
+    public static TranslationRunner CreateRunner(TranslateSetup setup, TranslateOptions options, IProgress<TranslationProgress>? progress) =>
+        new(setup, options.UseCache, progress);
+
+    /// <summary><c>vnt translate --estimate</c>: the tokens, cost and time of a run, without translating.</summary>
+    public static Task<CostEstimate> EstimateAsync(TranslateSetup setup, TranslateOptions options, CancellationToken cancellationToken) =>
+        CostEstimator.EstimateAsync(setup, options, cancellationToken);
+
+    /// <summary><c>vnt translate --check</c>: one request of two lines, to see whether the model answers in the format.</summary>
+    public static Task<CheckResult> CheckAsync(TranslateSetup setup, CancellationToken cancellationToken) =>
+        TranslationRunner.CheckAsync(setup, cancellationToken);
 
     private static IScriptFormat? FormatFor(IEngine engine, string script) =>
         engine.ScriptFormats.FirstOrDefault(f => f.CanHandle(script));

@@ -184,6 +184,24 @@ public sealed class TranslationRunnerTests
         TranslateResult resumed = await Runner(project, provider, settings).RunAsync(new TranslateOptions(), CancellationToken.None);
         Assert.AreEqual(2, resumed.Selected, "Running again resumes with the lines still empty.");
         Assert.IsTrue(ReadTranslationFile(project, Script).Units.All(u => u.Status == TranslationStatus.Machine));
+        Assert.AreEqual(VntFixAction.Translate, error.Fix?.Action);
+    }
+
+    [TestMethod]
+    public async Task ARejectedKey_OffersAnotherKey_NotTranslatingAgain()
+    {
+        using var temp = new TempDirectory();
+        Project project = await CreateAsync(temp);
+        WriteTranslationFile(project, Script, Unit("ch01#0", "一", order: 1));
+        var provider = new FakeTranslationProvider();
+        var fix = new VntFix(VntFixAction.SetApiKey, "Save a valid one with 'vnt config api-key fake'.") { Value = "fake" };
+        provider.Errors.Enqueue(new ProviderException("The API key was rejected.", fix));
+
+        VntException error = await Assert.ThrowsExactlyAsync<VntException>(() => Runner(project, provider).RunAsync(new TranslateOptions(), CancellationToken.None));
+
+        Assert.AreEqual(fix, error.Fix);
+        Assert.AreEqual("Fake AI (tests): The API key was rejected. Everything translated so far is saved.", error.Problem);
+        StringAssert.EndsWith(error.Message, "Save a valid one with 'vnt config api-key fake'.");
     }
 
     [TestMethod]

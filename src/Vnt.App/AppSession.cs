@@ -12,13 +12,27 @@ namespace Vnt.App;
 /// </summary>
 public sealed partial class AppSession : ObservableObject
 {
+    private const string Working = "Working…";
+
     private Project? _project;
     private bool _busy;
+    private string _busyText = Working;
 
     internal AppSession(VntServices services, string toolDirectory)
     {
         Services = services;
         ToolDirectory = toolDirectory;
+        Translation = new TranslationRun(this);
+    }
+
+    /// <summary>The AI translation running or last run: it goes on when its page is left.</summary>
+    public TranslationRun Translation { get; }
+
+    /// <summary>What the title bar says while a change runs: "Working…", or how far a translation is.</summary>
+    public string BusyText
+    {
+        get => _busyText;
+        internal set => Set(ref _busyText, value);
     }
 
     public VntServices Services { get; }
@@ -61,30 +75,41 @@ public sealed partial class AppSession : ObservableObject
     }
 
     /// <summary>Runs a change off the UI thread. An error when another change is still running.</summary>
-    public async Task<T> RunAsync<T>(Func<CancellationToken, Task<T>> work)
+    /// <param name="cancellationToken">Stops the change, for one with a Cancel button.</param>
+    public async Task<T> RunAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken = default)
     {
-        if (IsBusy)
-        {
-            throw new VntException("Another change is still being made. Wait for it to finish, then try again.");
-        }
-
+        RequireIdle();
         IsBusy = true;
         try
         {
-            return await Task.Run(() => work(CancellationToken.None));
+            return await Task.Run(() => work(cancellationToken), CancellationToken.None);
         }
         finally
         {
             IsBusy = false;
+            BusyText = Working;
+        }
+    }
+
+    /// <summary>An error when a change is running, since only one runs at a time.</summary>
+    public void RequireIdle()
+    {
+        if (IsBusy)
+        {
+            throw new VntException(Translation.IsRunning
+                ? "A translation is running. Wait for it to finish, or cancel it on the Translate page, then try again."
+                : "Another change is still being made. Wait for it to finish, then try again.");
         }
     }
 
     /// <summary>Runs a change off the UI thread. An error when another change is still running.</summary>
-    public Task RunAsync(Func<CancellationToken, Task> work) => RunAsync(async ct =>
-    {
-        await work(ct);
-        return true;
-    });
+    public Task RunAsync(Func<CancellationToken, Task> work, CancellationToken cancellationToken = default) => RunAsync(
+        async ct =>
+        {
+            await work(ct);
+            return true;
+        },
+        cancellationToken);
 
     /// <summary>Reads off the UI thread. Reading can go on while a change runs.</summary>
     public static Task<T> ReadAsync<T>(Func<CancellationToken, Task<T>> work) => Task.Run(() => work(CancellationToken.None));

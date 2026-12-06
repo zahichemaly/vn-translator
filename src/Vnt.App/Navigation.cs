@@ -8,6 +8,8 @@ internal enum AppPage
     Overview,
     CheckGame,
     Unpack,
+    GameContext,
+    Translate,
     Review,
     Build,
     ProjectSettings,
@@ -17,8 +19,7 @@ internal enum AppPage
 internal static class AppPages
 {
     /// <summary>The open project's pages, which need a project.</summary>
-    public static bool IsProjectPage(AppPage page) =>
-        page is AppPage.Overview or AppPage.CheckGame or AppPage.Unpack or AppPage.Review or AppPage.Build or AppPage.ProjectSettings;
+    public static bool IsProjectPage(AppPage page) => page is not (AppPage.Projects or AppPage.NewProject or AppPage.Settings);
 }
 
 /// <summary>What the shell and the smoke test need from a page.</summary>

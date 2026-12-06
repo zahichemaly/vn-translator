@@ -24,6 +24,7 @@ public sealed partial class MainWindow : Window
     private readonly AppSession _session;
     private readonly AppOptions _options;
     private string? _projectShown;
+    private bool _closing;
 
     internal MainWindow(AppSession session, AppOptions options)
     {
@@ -36,6 +37,7 @@ public sealed partial class MainWindow : Window
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "icon.ico"));
         PlaceWindow();
         session.PropertyChanged += OnSessionChanged;
+        AppWindow.Closing += OnClosing;
         _ = StartAsync();
     }
 
@@ -140,6 +142,12 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        if (e.PropertyName == nameof(AppSession.BusyText))
+        {
+            WorkingText.Text = _session.BusyText;
+            return;
+        }
+
         if (e.PropertyName != nameof(AppSession.Project))
         {
             return;
@@ -172,6 +180,56 @@ public sealed partial class MainWindow : Window
             _projectShown = name;
             AppTitleBar.IsBackButtonEnabled = ContentFrame.CanGoBack;
         }
+    }
+
+    /// <summary>
+    /// Closing while a translation runs asks first, then cancels it and waits for it to stop, so no translation file
+    /// is left half written.
+    /// </summary>
+    private async void OnClosing(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        TranslationRun run = _session.Translation;
+        if (_closing || !run.IsRunning)
+        {
+            return;
+        }
+
+        args.Cancel = true;
+        var dialog = new ContentDialog
+        {
+            XamlRoot = Content.XamlRoot,
+            Title = "A translation is running",
+            Content = new TextBlock
+            {
+                Text = "Closing cancels it. The lines translated so far are saved; translate again to carry on where it stopped.",
+                TextWrapping = TextWrapping.Wrap,
+            },
+            PrimaryButtonText = "Cancel it and close",
+            CloseButtonText = "Keep translating",
+            DefaultButton = ContentDialogButton.Close,
+        };
+        try
+        {
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+            {
+                return;
+            }
+        }
+        catch (COMException)
+        {
+            return; // Another dialog is open: the user answers that one first.
+        }
+
+        _closing = true;
+        if (run.IsRunning)
+        {
+            var stopped = new TaskCompletionSource();
+            run.Finished += (_, _) => stopped.TrySetResult();
+            run.CancelRun();
+            await Task.WhenAny(stopped.Task, Task.Delay(TimeSpan.FromSeconds(10)));
+        }
+
+        Close();
     }
 
     private void OnNavigated(object sender, NavigationEventArgs e)
@@ -210,6 +268,8 @@ public sealed partial class MainWindow : Window
         (AppPage.Overview, OverviewItem),
         (AppPage.CheckGame, CheckGameItem),
         (AppPage.Unpack, UnpackItem),
+        (AppPage.GameContext, GameContextItem),
+        (AppPage.Translate, TranslateItem),
         (AppPage.Review, ReviewItem),
         (AppPage.Build, BuildItem),
         (AppPage.ProjectSettings, ProjectSettingsItem),
@@ -286,6 +346,8 @@ public sealed partial class MainWindow : Window
         AppPage.Overview => typeof(OverviewPage),
         AppPage.CheckGame => typeof(CheckGamePage),
         AppPage.Unpack => typeof(UnpackPage),
+        AppPage.GameContext => typeof(GameContextPage),
+        AppPage.Translate => typeof(TranslatePage),
         AppPage.Review => typeof(ReviewPage),
         AppPage.Build => typeof(BuildPage),
         AppPage.ProjectSettings => typeof(ProjectSettingsPage),

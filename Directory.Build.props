@@ -23,4 +23,18 @@
   <PropertyGroup Condition="'$(MSBuildProjectName.EndsWith(`.Tests`))' != 'True'">
     <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
   </PropertyGroup>
+
+  <!--
+    A trimmed program's deps.json lists the framework assemblies trimming keeps, and the runtime loads no others. The
+    SDK writes it again only when packages or project files change, so code that starts using another framework
+    assembly left it out: the published app couldn't load System.Net.NetworkInformation for its first HTTP request.
+    Write it on every publish.
+  -->
+  <Target
+    Name="WriteTrimmedDepsFileAgain"
+    BeforeTargets="GeneratePublishDependencyFile"
+    DependsOnTargets="_ComputeIntermediateDepsFilePath"
+    Condition="'$(PublishTrimmed)' == 'true'">
+    <Delete Files="$(IntermediateDepsFilePath)" />
+  </Target>
 </Project>

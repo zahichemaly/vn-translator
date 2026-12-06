@@ -1,4 +1,5 @@
 using Vnt.Core;
+using Vnt.Core.Projects;
 using Vnt.Translation;
 
 namespace Vnt.Workflows.Translation;
@@ -19,6 +20,9 @@ public static class BatchWorkflow
                 new VntFix(VntFixAction.Translate, "Run 'vnt translate' without --batch."));
         }
     }
+
+    /// <summary>The batch waiting to be collected, whichever model submitted it; null when none is waiting.</summary>
+    public static BatchJob? Waiting(Project project) => BatchJobs.Load(project.Root);
 
     /// <summary>
     /// The batch waiting to be collected, or null. An error when it was submitted with another model, which must collect it.

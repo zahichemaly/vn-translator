@@ -35,9 +35,12 @@ public sealed partial class PageMessage
     /// which says what to do in the command line's words.
     /// </summary>
     public static PageMessage Error(Exception ex, InfoBarSeverity severity = InfoBarSeverity.Error) =>
-        ex is VntException { Fix: { } fix } vnt && Fixes.ButtonText(fix.Action) is not null
-            ? new PageMessage(severity, vnt.Problem, fix)
-            : new PageMessage(severity, ex.Message);
+        ex switch
+        {
+            VntException { Fix: { } fix } vnt when Fixes.ButtonText(fix.Action) is not null => new PageMessage(severity, vnt.Problem, fix),
+            ProviderException { Fix: { } fix } provider when Fixes.ButtonText(fix.Action) is not null => new PageMessage(severity, provider.Problem, fix),
+            _ => new PageMessage(severity, ex.Message),
+        };
 
     /// <summary>The errors a page shows instead of closing the app: problems with the user's files, game or settings.</summary>
     public static bool IsExpected(Exception ex) =>

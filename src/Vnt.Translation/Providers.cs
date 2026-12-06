@@ -71,6 +71,8 @@ public sealed record TokenUsage(long InputTokens = 0, long OutputTokens = 0, lon
 /// <summary>A provider error. <see cref="Retryable"/> errors (rate limits, overload) are retried after a delay.</summary>
 public sealed class ProviderException : Exception
 {
+    private readonly string? _problem;
+
     public ProviderException(string message, bool retryable = false, TimeSpan? retryAfter = null, Exception? innerException = null)
         : base(message, innerException)
     {
@@ -92,10 +94,24 @@ public sealed class ProviderException : Exception
     {
     }
 
+    /// <summary>An error the user fixes with a vnt command, such as a rejected key: the message is both, as for <see cref="VntException"/>.</summary>
+    public ProviderException(string problem, VntFix fix)
+        : base($"{problem} {fix.Text}")
+    {
+        _problem = problem;
+        Fix = fix;
+    }
+
     public bool Retryable { get; }
 
     /// <summary>How long the provider asked to wait, when it said.</summary>
     public TimeSpan? RetryAfter { get; }
+
+    /// <summary>The problem without the fix: the whole message when there's no fix.</summary>
+    public string Problem => _problem ?? Message;
+
+    /// <summary>What the user can do about it: save another key, or choose another model.</summary>
+    public VntFix? Fix { get; }
 }
 
 /// <summary>The providers this build of vnt offers.</summary>
