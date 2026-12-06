@@ -75,8 +75,7 @@ public sealed partial class VndbClient
         JsonObject vn = Results(vnAnswer).FirstOrDefault()
             ?? throw new VntException($"VNDB has no visual novel {id}. Find the right ID with 'vnt context search'.");
 
-        var game = new VndbGame(
-            id, Text(vn, "title") ?? id, Text(vn, "alttitle"), Strings(vn["aliases"]), Text(vn, "released"), Developers(vn), Text(vn, "description"));
+        VndbGame game = GameFrom(vn, id);
 
         var rawCharacters = new JsonArray();
         var characters = new List<VndbCharacter>();
@@ -106,6 +105,10 @@ public sealed partial class VndbClient
         var raw = new JsonObject { ["vn"] = vn.DeepClone(), ["characters"] = rawCharacters };
         return (game, characters, raw);
     }
+
+    /// <summary>The game in VNDB's answer, as <see cref="FetchAsync"/> returns it and context/vndb.json keeps it.</summary>
+    public static VndbGame GameFrom(JsonObject vn, string id) => new(
+        id, Text(vn, "title") ?? id, Text(vn, "alttitle"), Strings(vn["aliases"]), Text(vn, "released"), Developers(vn), Text(vn, "description"));
 
     private async Task<JsonObject> QueryAsync(string kind, JsonObject query, CancellationToken cancellationToken)
     {

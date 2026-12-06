@@ -39,6 +39,9 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
 - **`src/Vnt.App`:** `vnt-app.exe`, the desktop app (WinUI 3, phase 9), which calls `Vnt.Workflows` directly and
   never runs `vnt.exe`. It ships unpackaged and self-contained in an `app\` folder beside `vnt.exe`, and uses
   `vnt.exe`'s folder for settings and projects. Plan: [dev-docs/PHASE-9-DESKTOP-APP.md](dev-docs/PHASE-9-DESKTOP-APP.md).
+  - **Pages:** `Views/`, each with its view-model in `ViewModels/`, which calls only `Vnt.Workflows`.
+  - **`AppSession`:** the open project, and the gate that lets one change run at a time, off the UI thread.
+  - **`Fixes.cs`:** the button and the page for each `VntFix` action.
 - **`tests/`:** MSTest projects. `tests/Shared/` is compiled into each of them. The game map (`tests/games.json`),
   read by `tests/Shared/TestGames.cs`, tells the real-game tests where each test game is. Fakes are in
   `tests/Vnt.Cli.Tests/Fakes`. The fake AI provider (`tests/Vnt.Translation.Tests/FakeTranslationProvider.cs`) is
@@ -111,6 +114,9 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
   map ID), and `vnt.settings.json` remembers the active project. Pass `--project <name>` to be sure which one runs.
   - **The app:** VS Code's "vnt-app" launch setting builds both and starts `artifacts/bin/Vnt.App/debug_win-x64/vnt-app.exe`
     with `--tool-dir artifacts/bin/Vnt.Cli/debug`, so it shows the debug `vnt.exe`'s projects.
+  - **Starting on a page:** `--page <projects|new-project|overview|project-settings|settings>`, with `--project
+    <name>` or `--game <folder>`, for screenshots and UI Automation. The project pages show the project without
+    making it active.
 - **Real-game tests:** the game map, `tests/games.json`, gives each game's folder (`path`) and its notes (`notes`,
   `dev-docs/games/<id>.md`). Nothing to set: a game whose folder isn't on the PC is skipped. `dev-docs/GAMES.md`
   lists the games for people, without paths.
@@ -153,6 +159,10 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
     fails on trim warnings; without the second, the published app has no compiled pages and crashes at start.
   - **No collection expressions where WinUI expects `IEnumerable<T>`:** they fail the build (CsWinRT1032). Pass an
     array or a list.
+  - **No `ObservableCollection` as an `ItemsSource`:** the published app crashed on one, though the analyzer is
+    silent and the debug build runs. Bind a list, and give the property a new list when it changes.
+  - **Check the published app:** run `vnt-app.exe --smoke-test <file>` from the publish folder after changing pages;
+    trimming breaks only that build.
   - **Bindings:** `x:Bind` only, never `{Binding}`, which relies on reflection that trimming removes.
 
 ## Skills

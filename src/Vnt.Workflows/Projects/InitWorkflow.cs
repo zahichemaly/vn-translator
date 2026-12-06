@@ -10,7 +10,14 @@ namespace Vnt.Workflows.Projects;
 /// <param name="Engine">The game's engine: recognized, or the existing project's. Null only when vnt no longer has
 /// the existing project's engine.</param>
 /// <param name="SuggestedName">A name from the game folder's name, or the existing project's name.</param>
-public sealed record InitPlan(string GameDirectory, Project? Existing, IEngine? Engine, string SuggestedName);
+public sealed record InitPlan(string GameDirectory, Project? Existing, IEngine? Engine, string SuggestedName)
+{
+    /// <summary>A new project's game archives, by file name, in the order the game loads them.</summary>
+    public IReadOnlyList<string> Archives { get; init; } = [];
+
+    /// <summary>The engine's warning about a new project's game folder, such as a game that reads another folder.</summary>
+    public string? FolderWarning { get; init; }
+}
 
 /// <summary>A project name typed by the user, cleaned to one a folder can have.</summary>
 /// <param name="Changed">Characters a folder name can't have were replaced.</param>
@@ -46,7 +53,11 @@ public static class InitWorkflow
 
         IEngine engine = services.Engines.Detect(folder) ?? throw new VntException(
             $"No supported game engine found in {folder}. Supported engines: {services.Engines.DisplayNames}.");
-        return new InitPlan(folder, null, engine, ProjectNames.FromUserInput(Path.GetFileName(folder)));
+        return new InitPlan(folder, null, engine, ProjectNames.FromUserInput(Path.GetFileName(folder)))
+        {
+            Archives = engine.FindArchives(folder, null).Select(path => Path.GetFileName(path)).ToList(),
+            FolderWarning = engine.CheckGameFolder(folder),
+        };
     }
 
     /// <summary>Cleans a typed name and checks that no other project has it.</summary>

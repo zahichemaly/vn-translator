@@ -1,15 +1,16 @@
 # Phase 9 — Desktop app (plan)
 
-**Status:** 9.0, the spike, is done (2026-12-05), and 9.1, `Vnt.Workflows`, is done (2026-12-06), on the
-`desktop-app` branch; see [Spike results](#spike-results-90) and [Workflows results](#workflows-results-91).
+**Status:** 9.0, the spike, is done (2026-12-05); 9.1, `Vnt.Workflows`, and 9.2, the shell, projects and
+settings, are done (2026-12-06), on the `desktop-app` branch; see [Spike results](#spike-results-90),
+[Workflows results](#workflows-results-91) and [Shell results](#shell-results-92).
 - **Settled:** every decision is made (see [Decisions](#decisions)). The app, `vnt-app.exe`, uses the Windows App
   SDK from NuGet and ships self-contained, as a folder of files beside `vnt.exe`.
-- **Mockups:** ready for approval (2026-12-06); see [Mockups](#mockups).
-- **Next:** approval of the mockups, then 9.2, the first pages.
+- **Mockups:** all five approved (2026-12-06); see [Mockups](#mockups).
+- **Next:** 9.3, the pipeline pages: check, unpack, export, import, status, validate, build, install, uninstall.
 
 ## Mockups
 
-Five clickable screens, approved before 9.2 builds them in XAML:
+Five clickable screens, all approved (2026-12-06), which 9.2 to 9.4 build in XAML:
 [the design canvas on claude.ai](https://claude.ai/artifact/THJQDH4Pvd53VXrZkwNwkL) (private to its owner).
 
 - **Screens:** Projects, New project, Project overview, Translate, and Build and install.
@@ -21,6 +22,52 @@ Five clickable screens, approved before 9.2 builds them in XAML:
   install".
 - **Not drawn:** check the game, unpack, game context, review, the settings pages and the editors. They reuse the
   same parts.
+
+## Shell results (9.2)
+
+The app creates, opens and configures projects, and the CLI sees the same projects and settings.
+
+- **The window:** Mica, light or dark as Windows is, and the Windows accent. A title bar with the back button, and
+  a navigation pane: Projects, then the open project's Overview and Project settings under its name, and Settings
+  at the bottom. It opens at 1200 × 800, centered, and goes down to 800 × 500.
+- **Projects:** a card per project with its game, engine, folder and progress, a search box, and a dashed card
+  for a new project. A game folder dropped anywhere on the window starts a new project for it (a dropped file, such
+  as the game's exe, uses its folder).
+- **New project:** the folder (browse, type or drop), checked as it's chosen: the engine and its archives, a game
+  that already has a project, or the engine's warning. The name is filled in from the folder and cleaned as it's
+  typed, as `vnt init` cleans it.
+- **Overview:** the steps from checking the game to installing the patch, each done, next, waiting or a problem;
+  the project's facts (game folder, word wrap, model and price, game context, created); the status per script, the
+  first 8 and then "Show all". A progress bar shows while it's read: about 1.5 s for a 50,000-line game.
+- **Project settings:** the game folder; word wrap (detect, turn off, width and smallest size); the AI model, from
+  the provider's list or typed, with the local server's address and context size.
+- **Settings:** the projects folder, the API keys (saved, from an environment variable, or none; save and
+  remove), and about (version, documentation, license and notices).
+- **Fixes as buttons:** an error with a fix the app can make shows a button that opens the page for it: the game
+  folder, word wrap, the model, the API key, a new project, the projects.
+- **The CLI's active project:** opening a project in the app makes it active: `vnt projects` then starred it.
+  Starting the app on a project page (`--page overview`) shows the active project without changing it.
+- **Never freezes:** reads run off the UI thread, and changes go through one gate, so a second change while one
+  runs gets "Another change is still being made".
+- **Library additions:** `OverviewWorkflow` (the steps and the progress), the archives and the warning in
+  `InitWorkflow.PlanAsync`, `ContextWorkflow.LoadGameAsync`, and `ProjectNames.ReplaceInvalidChars`.
+  `Vnt.Workflows.Tests` has 38 tests (7 for the overview).
+- **Checked in the app:** a UI Automation run created a project in a temporary tool folder, made it active,
+  detected word wrap, and saved a smallest size to `project.json`.
+- **Not tried:** "Get the model list" against the real providers, which sends the saved key.
+- **Options for checks:** `--page <projects|new-project|overview|project-settings|settings>`, `--project <name>`
+  and `--game <folder>` start on a page, for screenshots and UI Automation.
+- **The smoke test** visits every page and the active project's pages, without changing anything. On the published
+  app: the first page in 2 s (the first start after publishing), the overview in 1.4 s, the others in under 0.25 s.
+  A crash now leaves a report with the exception.
+- **A trimming trap the analyzer misses:** an `ObservableCollection<object>` bound to an `ItemsRepeater` crashed
+  the published app (a `NullReferenceException` in CsWinRT's `GetAbiToProjectionVftblPtr`), while the debug build
+  and the untrimmed Release build ran. Binding a new list each time works.
+- **WinUI lessons:**
+  - **`SelectedItem`:** x:Bind can't bind it two-way to a typed property; the view-model's property is `object?`.
+  - **Adaptive layouts:** visual states with an `AdaptiveTrigger` work only on the page's root element.
+  - **The pane's Settings item:** exists only once the pane has loaded.
+  - **Grid sizes:** a `ColumnDefinition` width can't come from an `x:Double` resource.
 
 ## Workflows results (9.1)
 

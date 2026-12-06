@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Vnt.App.Views.ProjectSettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:Vnt.App"
+    xmlns:controls="using:Vnt.App.Controls"
+    xmlns:vm="using:Vnt.App.ViewModels">
+
+    <ScrollViewer>
+        <StackPanel MaxWidth="900" Padding="{StaticResource PagePadding}" HorizontalAlignment="Left" Spacing="12">
+            <StackPanel Margin="0,0,0,12">
+                <TextBlock Text="Project settings" Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock
+                    Margin="0,4,0,0"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    TextWrapping="Wrap"
+                    Text="Saved in the project's project.json, which vnt.exe reads too." />
+            </StackPanel>
+
+            <controls:NoticeBar Message="{x:Bind ViewModel.Message, Mode=OneWay}" />
+
+            <!-- The game folder (vnt config game). -->
+            <Border x:Name="GameSection" Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Game folder" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock
+                        Text="{x:Bind ViewModel.GameFolder, Mode=OneWay}"
+                        TextWrapping="Wrap"
+                        IsTextSelectionEnabled="True" />
+                    <TextBlock
+                        Text="Change it when the game has moved to another folder."
+                        Style="{StaticResource SecondaryTextStyle}"
+                        TextWrapping="Wrap" />
+                    <StackPanel Margin="0,4,0,0" Orientation="Horizontal" Spacing="8">
+                        <Button Content="Change…" Command="{x:Bind ViewModel.ChangeGameFolder}" />
+                        <Button Content="Open" Command="{x:Bind ViewModel.OpenGameFolder}" ToolTipService.ToolTip="Open the game's folder in File Explorer" />
+                    </StackPanel>
+                    <controls:NoticeBar Message="{x:Bind ViewModel.GameMessage, Mode=OneWay}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Word wrap (vnt config wrap, wrap-width, wrap-min-scale). -->
+            <Border x:Name="WrapSection" Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Word wrap" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock
+                        Text="How translations are broken into lines to fit the game's message window, when the patch is built."
+                        Style="{StaticResource SecondaryTextStyle}"
+                        TextWrapping="Wrap" />
+                    <TextBlock Margin="0,4,0,0" Text="{x:Bind ViewModel.WrapDescription, Mode=OneWay}" TextWrapping="Wrap" />
+                    <TextBlock Text="{x:Bind ViewModel.WrapNote, Mode=OneWay}" Style="{StaticResource SecondaryTextStyle}" TextWrapping="Wrap" />
+                    <StackPanel Margin="0,4,0,0" Orientation="Horizontal" Spacing="8">
+                        <Button Content="Detect again" Command="{x:Bind ViewModel.DetectWrap}" ToolTipService.ToolTip="Read the settings from the game again" />
+                        <Button Content="Turn off" Command="{x:Bind ViewModel.TurnWrapOff}" />
+                    </StackPanel>
+                    <StackPanel Margin="0,8,0,0" Orientation="Horizontal" Spacing="16">
+                        <NumberBox
+                            Width="220"
+                            Header="{x:Bind ViewModel.WidthHeader, Mode=OneWay}"
+                            Value="{x:Bind ViewModel.WrapWidth, Mode=TwoWay}"
+                            Minimum="1"
+                            SmallChange="1"
+                            LargeChange="10"
+                            SpinButtonPlacementMode="Compact"
+                            ValidationMode="InvalidInputOverwritten"
+                            IsEnabled="{x:Bind ViewModel.IsWrapOn, Mode=OneWay}" />
+                        <NumberBox
+                            Width="220"
+                            Header="Smallest size, in percent"
+                            Value="{x:Bind ViewModel.MinScale, Mode=TwoWay}"
+                            Minimum="{x:Bind ViewModel.SmallestScale}"
+                            Maximum="100"
+                            SmallChange="5"
+                            LargeChange="10"
+                            SpinButtonPlacementMode="Compact"
+                            ValidationMode="InvalidInputOverwritten"
+                            IsEnabled="{x:Bind ViewModel.IsWrapOn, Mode=OneWay}" />
+                    </StackPanel>
+                    <TextBlock
+                        Style="{StaticResource SecondaryTextStyle}"
+                        TextWrapping="Wrap"
+                        Text="The width is the message window's, as measured in the game; a width typed here counts as checked. Lines too long for the window are drawn smaller, down to the smallest size, when the game's scripts allow it; 100 never shrinks them." />
+                    <Button
+                        Margin="0,4,0,0"
+                        Content="Save"
+                        Style="{StaticResource AccentButtonStyle}"
+                        Command="{x:Bind ViewModel.SaveWrap}" />
+                    <controls:NoticeBar Message="{x:Bind ViewModel.WrapMessage, Mode=OneWay}" />
+                </StackPanel>
+            </Border>
+
+            <!-- The AI model (vnt config model). -->
+            <Border x:Name="ModelSection" Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="AI model" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Text="{x:Bind ViewModel.CurrentModel, Mode=OneWay}" TextWrapping="Wrap" />
+                    <ComboBox
+                        Width="300"
+                        Margin="0,8,0,0"
+                        Header="Provider"
+                        ItemsSource="{x:Bind ViewModel.ProviderNames}"
+                        SelectedIndex="{x:Bind ViewModel.ProviderIndex, Mode=TwoWay}" />
+                    <TextBox
+                        Width="360"
+                        HorizontalAlignment="Left"
+                        Header="Server address"
+                        Text="{x:Bind ViewModel.ServerAddress, Mode=TwoWay}"
+                        Visibility="{x:Bind ViewModel.IsLocal, Mode=OneWay}" />
+                    <controls:NoticeBar IsClosable="False" Message="{x:Bind ViewModel.KeyMessage, Mode=OneWay}" />
+
+                    <StackPanel Margin="0,8,0,0" Orientation="Horizontal" Spacing="12">
+                        <Button Content="Get the model list" Command="{x:Bind ViewModel.LoadModels}" />
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            Text="{x:Bind ViewModel.ModelsNote, Mode=OneWay}"
+                            Style="{StaticResource SecondaryTextStyle}"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ListView
+                        MaxHeight="360"
+                        BorderThickness="1"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        CornerRadius="4"
+                        SelectionMode="Single"
+                        ItemsSource="{x:Bind ViewModel.Models, Mode=OneWay}"
+                        SelectedItem="{x:Bind ViewModel.SelectedModel, Mode=TwoWay}"
+                        Visibility="{x:Bind ViewModel.HasModels, Mode=OneWay}"
+                        AutomationProperties.Name="Models">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ModelRowViewModel">
+                                <Grid Padding="0,6" ColumnSpacing="16">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock
+                                            Text="{x:Bind Id}"
+                                            Style="{StaticResource SecondaryTextStyle}"
+                                            Visibility="{x:Bind app:Ui.Shown(Id)}" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{x:Bind Context}" Style="{StaticResource SecondaryTextStyle}" />
+                                    <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{x:Bind Price}" Style="{StaticResource SecondaryTextStyle}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <CheckBox
+                        Content="{x:Bind ViewModel.ShowAllText, Mode=OneWay}"
+                        IsChecked="{x:Bind ViewModel.ShowAllModels, Mode=TwoWay}"
+                        Visibility="{x:Bind ViewModel.HasHiddenModels, Mode=OneWay}" />
+                    <TextBox
+                        Width="360"
+                        HorizontalAlignment="Left"
+                        Header="Or type the model's ID"
+                        Text="{x:Bind ViewModel.TypedModel, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <NumberBox
+                        Width="220"
+                        HorizontalAlignment="Left"
+                        Header="Context size, in tokens"
+                        Value="{x:Bind ViewModel.ContextTokens, Mode=TwoWay}"
+                        Minimum="512"
+                        SmallChange="1024"
+                        LargeChange="8192"
+                        SpinButtonPlacementMode="Compact"
+                        ValidationMode="InvalidInputOverwritten"
+                        Visibility="{x:Bind ViewModel.IsLocal, Mode=OneWay}" />
+                    <Button
+                        Margin="0,4,0,0"
+                        Content="Save the model"
+                        Style="{StaticResource AccentButtonStyle}"
+                        Command="{x:Bind ViewModel.SaveModel}" />
+                    <controls:NoticeBar Message="{x:Bind ViewModel.ModelMessage, Mode=OneWay}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

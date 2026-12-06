@@ -21,6 +21,9 @@ public sealed record ContextSaved(bool WroteFiles, NameFill? Names);
 /// </summary>
 public static class ContextWorkflow
 {
+    /// <summary>VNDB's answer, kept in the context folder.</summary>
+    public const string VndbFile = "vndb.json";
+
     /// <summary>The title to search for when none is given: the game folder's name.</summary>
     public static string DefaultTitle(Project project) => Path.GetFileName(project.Config.GameDirectory.TrimEnd('\\', '/'));
 
@@ -52,7 +55,7 @@ public static class ContextWorkflow
         string folder = Path.Combine(project.Root, PromptInputs.ContextFolder);
         bool exists = HasContextFiles(project);
         Directory.CreateDirectory(folder);
-        await WriteAsync(Path.Combine(folder, "vndb.json"), Indented(fetch.Raw), cancellationToken);
+        await WriteAsync(Path.Combine(folder, VndbFile), Indented(fetch.Raw), cancellationToken);
 
         bool write = !exists || replace;
         if (write)
@@ -65,6 +68,29 @@ public static class ContextWorkflow
         await project.UpdateAsync(c => c with { VndbId = fetch.Id }, cancellationToken);
         NameFill? names = await GameContextWriter.FillNamesAsync(project, fetch.Characters, cancellationToken);
         return new ContextSaved(write, names);
+    }
+
+    /// <summary>The game as fetched from VNDB, read back from context/vndb.json; null before a fetch, or when it can't be read.</summary>
+    public static async Task<VndbGame?> LoadGameAsync(Project project, CancellationToken cancellationToken)
+    {
+        string path = Path.Combine(project.Root, PromptInputs.ContextFolder, VndbFile);
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            await using FileStream stream = File.OpenRead(path);
+            JsonNode? root = await JsonNode.ParseAsync(stream, cancellationToken: cancellationToken);
+            return root?["vn"] is JsonObject vn
+                ? VndbClient.GameFrom(vn, project.Config.VndbId ?? (vn["id"] as JsonValue)?.ToString() ?? "")
+                : null;
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        {
+            return null; // Edited by hand into something else: the overview just shows no title.
+        }
     }
 
     /// <summary>VNDB's answer as readable JSON, with Japanese written as it is.</summary>

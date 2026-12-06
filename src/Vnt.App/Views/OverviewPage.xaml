@@ -1,0 +1,258 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Vnt.App.Views.OverviewPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:Vnt.App"
+    xmlns:controls="using:Vnt.App.Controls"
+    xmlns:vm="using:Vnt.App.ViewModels">
+
+    <ScrollViewer>
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup>
+                <!-- Wide windows put the project's facts beside the steps; narrow ones put them below. -->
+                <VisualState x:Name="Wide">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="1100" />
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="FactsCard.(Grid.Column)" Value="1" />
+                        <Setter Target="FactsCard.(Grid.Row)" Value="0" />
+                        <Setter Target="FactsCard.Margin" Value="16,0,0,0" />
+                        <Setter Target="FactsColumn.Width" Value="*" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Narrow">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="0" />
+                    </VisualState.StateTriggers>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
+
+        <StackPanel Padding="{StaticResource PagePadding}">
+            <!-- The project's name, the game, and its folders. -->
+            <Grid ColumnSpacing="16" RowSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="{x:Bind ViewModel.Name, Mode=OneWay}" Style="{StaticResource TitleTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock
+                        Margin="0,4,0,0"
+                        Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        TextWrapping="Wrap"
+                        IsTextSelectionEnabled="True" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Orientation="Horizontal" Spacing="8">
+                    <Button Command="{x:Bind ViewModel.OpenProjectFolder}" ToolTipService.ToolTip="Open the project's folder in File Explorer">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE8B7;" FontSize="14" />
+                            <TextBlock Text="Project folder" />
+                        </StackPanel>
+                    </Button>
+                    <Button Command="{x:Bind ViewModel.OpenTranslationFolder}" ToolTipService.ToolTip="Open the files to translate in File Explorer">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE8B7;" FontSize="14" />
+                            <TextBlock Text="Translation" />
+                        </StackPanel>
+                    </Button>
+                    <Button Command="{x:Bind ViewModel.OpenGameFolder}" ToolTipService.ToolTip="Open the game's folder in File Explorer">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE8B7;" FontSize="14" />
+                            <TextBlock Text="Game folder" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <!-- Counting a large game's lines takes a moment. -->
+            <ProgressBar
+                Margin="0,16,0,0"
+                IsIndeterminate="True"
+                Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+                AutomationProperties.Name="Reading the project" />
+
+            <controls:NoticeBar Margin="0,16,0,0" Message="{x:Bind ViewModel.Message, Mode=OneWay}" />
+
+            <Grid Margin="0,24,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="2*" />
+                    <ColumnDefinition x:Name="FactsColumn" Width="0" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- The steps, each with where it stands. -->
+                <Border Padding="0,0,0,6" VerticalAlignment="Top" Style="{StaticResource CardStyle}">
+                    <StackPanel>
+                        <TextBlock Margin="20,16,20,8" Text="Steps" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <ItemsRepeater ItemsSource="{x:Bind ViewModel.Steps, Mode=OneWay}">
+                            <ItemsRepeater.ItemTemplate>
+                                <DataTemplate x:DataType="vm:StepViewModel">
+                                    <Grid
+                                        MinHeight="52"
+                                        BorderThickness="0,1,0,0"
+                                        BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                                        AutomationProperties.Name="{x:Bind AccessibleName}">
+                                        <Rectangle Fill="{ThemeResource AccentFillColorDefaultBrush}" Opacity="0.06" Visibility="{x:Bind IsNext}" />
+                                        <Grid Padding="20,6" ColumnSpacing="14">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <!-- The step's circle: a tick when done, its number otherwise, ! when there's a problem. -->
+                                            <Grid Width="22" Height="22" VerticalAlignment="Center">
+                                                <Grid Visibility="{x:Bind IsDone}">
+                                                    <Ellipse Fill="{ThemeResource SystemFillColorSuccessBrush}" />
+                                                    <FontIcon Glyph="&#xE73E;" FontSize="12" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                                                </Grid>
+                                                <Grid Visibility="{x:Bind IsNext}">
+                                                    <Ellipse Fill="{ThemeResource AccentFillColorDefaultBrush}" />
+                                                    <TextBlock
+                                                        HorizontalAlignment="Center"
+                                                        VerticalAlignment="Center"
+                                                        Text="{x:Bind Number}"
+                                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                                        FontWeight="SemiBold"
+                                                        Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                                                </Grid>
+                                                <Grid Visibility="{x:Bind IsWaiting}">
+                                                    <Ellipse Stroke="{ThemeResource ControlStrongStrokeColorDefaultBrush}" StrokeThickness="1.5" />
+                                                    <TextBlock
+                                                        HorizontalAlignment="Center"
+                                                        VerticalAlignment="Center"
+                                                        Text="{x:Bind Number}"
+                                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                                        FontWeight="SemiBold"
+                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                                </Grid>
+                                                <Grid Visibility="{x:Bind IsProblem}">
+                                                    <Ellipse Fill="{ThemeResource SystemFillColorCriticalBrush}" />
+                                                    <TextBlock
+                                                        HorizontalAlignment="Center"
+                                                        VerticalAlignment="Center"
+                                                        Text="!"
+                                                        FontWeight="Bold"
+                                                        Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                                                </Grid>
+                                            </Grid>
+
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="{x:Bind Title}" FontWeight="SemiBold" />
+                                                <TextBlock Text="{x:Bind Summary}" Style="{StaticResource SecondaryTextStyle}" TextWrapping="Wrap" />
+                                            </StackPanel>
+
+                                            <Button
+                                                Grid.Column="2"
+                                                VerticalAlignment="Center"
+                                                Content="{x:Bind ActionText}"
+                                                Command="{x:Bind Action}"
+                                                Style="{StaticResource AccentButtonStyle}"
+                                                Visibility="{x:Bind HasMainAction}" />
+                                            <Button
+                                                Grid.Column="2"
+                                                VerticalAlignment="Center"
+                                                Content="{x:Bind ActionText}"
+                                                Command="{x:Bind Action}"
+                                                Visibility="{x:Bind HasOtherAction}" />
+                                        </Grid>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsRepeater.ItemTemplate>
+                        </ItemsRepeater>
+                    </StackPanel>
+                </Border>
+
+                <!-- The project's facts. -->
+                <Border
+                    x:Name="FactsCard"
+                    Grid.Row="1"
+                    Margin="0,16,0,0"
+                    VerticalAlignment="Top"
+                    Style="{StaticResource CardStyle}">
+                    <StackPanel>
+                        <TextBlock Text="Project" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <ItemsRepeater ItemsSource="{x:Bind ViewModel.Facts, Mode=OneWay}">
+                            <ItemsRepeater.ItemTemplate>
+                                <DataTemplate x:DataType="vm:FactViewModel">
+                                    <StackPanel Margin="0,12,0,0" Spacing="2">
+                                        <TextBlock Text="{x:Bind Label}" Style="{StaticResource SecondaryTextStyle}" />
+                                        <TextBlock Text="{x:Bind Value}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsRepeater.ItemTemplate>
+                        </ItemsRepeater>
+                        <Button Margin="0,16,0,0" Content="Project settings" Command="{x:Bind ViewModel.OpenSettings}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- The status per script. -->
+            <Border Margin="0,16,0,0" Padding="0" Style="{StaticResource CardStyle}">
+                <StackPanel>
+                    <StackPanel Padding="20,16,20,8" Orientation="Horizontal" Spacing="16">
+                        <TextBlock Text="Status" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock VerticalAlignment="Center" Text="{x:Bind ViewModel.StatusSummary, Mode=OneWay}" Style="{StaticResource SecondaryTextStyle}" />
+                    </StackPanel>
+                    <TextBlock
+                        Margin="20,0,20,16"
+                        Text="The status shows once the game is unpacked."
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Visibility="{x:Bind app:Ui.Hidden(ViewModel.HasStatus), Mode=OneWay}" />
+                    <StackPanel Visibility="{x:Bind ViewModel.HasStatus, Mode=OneWay}">
+                        <Grid Padding="20,8" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="96" />
+                                <ColumnDefinition Width="96" />
+                                <ColumnDefinition Width="96" />
+                                <ColumnDefinition Width="96" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Script" Style="{StaticResource SecondaryTextStyle}" FontWeight="SemiBold" />
+                            <TextBlock Grid.Column="1" HorizontalAlignment="Right" Text="Lines" Style="{StaticResource SecondaryTextStyle}" FontWeight="SemiBold" />
+                            <TextBlock Grid.Column="2" HorizontalAlignment="Right" Text="Translated" Style="{StaticResource SecondaryTextStyle}" FontWeight="SemiBold" />
+                            <TextBlock Grid.Column="3" HorizontalAlignment="Right" Text="Reviewed" Style="{StaticResource SecondaryTextStyle}" FontWeight="SemiBold" />
+                            <TextBlock Grid.Column="4" HorizontalAlignment="Right" Text="Machine" Style="{StaticResource SecondaryTextStyle}" FontWeight="SemiBold" />
+                        </Grid>
+                        <ItemsRepeater ItemsSource="{x:Bind ViewModel.Rows, Mode=OneWay}">
+                            <ItemsRepeater.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ScriptRowViewModel">
+                                    <Grid
+                                        Padding="20,8"
+                                        ColumnSpacing="12"
+                                        BorderThickness="0,1,0,0"
+                                        BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="96" />
+                                            <ColumnDefinition Width="96" />
+                                            <ColumnDefinition Width="96" />
+                                            <ColumnDefinition Width="96" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{x:Bind Script}" TextTrimming="CharacterEllipsis" IsTextSelectionEnabled="True" />
+                                        <TextBlock Grid.Column="1" HorizontalAlignment="Right" Text="{x:Bind Lines}" />
+                                        <TextBlock Grid.Column="2" HorizontalAlignment="Right" Text="{x:Bind Translated}" />
+                                        <TextBlock Grid.Column="3" HorizontalAlignment="Right" Text="{x:Bind Reviewed}" />
+                                        <TextBlock Grid.Column="4" HorizontalAlignment="Right" Text="{x:Bind Machine}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsRepeater.ItemTemplate>
+                        </ItemsRepeater>
+                        <HyperlinkButton
+                            Margin="8,4,8,10"
+                            Content="{x:Bind ViewModel.ShowAllText, Mode=OneWay}"
+                            Command="{x:Bind ViewModel.ShowAllRows}"
+                            Visibility="{x:Bind ViewModel.HasMoreRows, Mode=OneWay}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

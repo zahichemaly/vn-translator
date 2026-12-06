@@ -292,11 +292,14 @@ other engines can be added later without changing the core.
     ships self-contained in an `app\` folder beside `vnt.exe`, and both use the same projects.
   - **9.0, the spike: done.** An empty app lists the projects. It builds with the `dotnet` CLI alone and publishes
     trimmed, and the release zip (41 MB) started in a clean Windows Sandbox.
-  - **Mockups:** five clickable screens, ready for approval (2026-12-06).
+  - **Mockups:** five clickable screens, all approved (2026-12-06).
   - **9.1, `Vnt.Workflows`: done** (2026-12-06). Each command's work moved out of `Vnt.Cli` into a library both
     programs call. It returns decisions instead of asking, reports progress as records, and the common errors carry
     a fix the app can show as a button. The CLI prints what it printed.
-  - **Next:** approval of the mockups, then 9.2: navigation, the projects pages and the settings.
+  - **9.2, the shell, projects and settings: done** (2026-12-06). The app lists, creates, opens and configures
+    projects: the projects page, new project, the overview, project settings and app settings with the API keys.
+    Opening a project makes it the CLI's active project, and the published app passes its smoke test.
+  - **Next:** 9.3: the pipeline pages, from checking the game to installing the patch.
 
 | Topic | Decision |
 |---|---|

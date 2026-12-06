@@ -9,14 +9,29 @@ namespace Vnt.App;
 /// <c>vnt.exe</c>'s folder in development. By default, <see cref="Workflows.ToolFolder.Find"/> decides.
 /// </param>
 /// <param name="SmokeTestReport">
-/// <c>--smoke-test &lt;file&gt;</c>: once the projects are shown, write a short report to this file and close.
+/// <c>--smoke-test &lt;file&gt;</c>: once the first page shows, visit every page, write a short report to this file
+/// and close. The active project's pages are visited without changing the active project.
 /// </param>
-internal sealed record AppOptions(string? ToolDirectory, string? SmokeTestReport)
+/// <param name="Page">
+/// <c>--page &lt;name&gt;</c>: the page to start on: <c>projects</c> (the default), <c>new-project</c>,
+/// <c>overview</c>, <c>project-settings</c> or <c>settings</c>.
+/// </param>
+/// <param name="Project">
+/// <c>--project &lt;name&gt;</c>: the project the overview and project settings show at start, without making it the
+/// active project; by default, the active one.
+/// </param>
+/// <param name="Game">
+/// <c>--game &lt;folder&gt;</c>: the game folder the new project page starts with.
+/// </param>
+internal sealed record AppOptions(string? ToolDirectory, string? SmokeTestReport, AppPage Page, string? Project, string? Game)
 {
     public static AppOptions Parse(IReadOnlyList<string> args)
     {
         string? toolDirectory = null;
         string? smokeTestReport = null;
+        AppPage page = AppPage.Projects;
+        string? project = null;
+        string? game = null;
         for (int i = 0; i < args.Count; i++)
         {
             switch (args[i])
@@ -27,9 +42,29 @@ internal sealed record AppOptions(string? ToolDirectory, string? SmokeTestReport
                 case "--smoke-test" when i + 1 < args.Count:
                     smokeTestReport = args[++i];
                     break;
+                case "--page" when i + 1 < args.Count:
+                    page = PageNamed(args[++i]) ?? page;
+                    break;
+                case "--project" when i + 1 < args.Count:
+                    project = args[++i];
+                    break;
+                case "--game" when i + 1 < args.Count:
+                    game = args[++i];
+                    break;
             }
         }
 
-        return new AppOptions(toolDirectory, smokeTestReport);
+        return new AppOptions(toolDirectory, smokeTestReport, page, project, game);
     }
+
+    /// <summary>The page's name on the command line and in the smoke test's report.</summary>
+    public static string NameOf(AppPage page) => page switch
+    {
+        AppPage.NewProject => "new-project",
+        AppPage.ProjectSettings => "project-settings",
+        _ => page.ToString().ToLowerInvariant(),
+    };
+
+    private static AppPage? PageNamed(string name) =>
+        Enum.GetValues<AppPage>().Select(p => (AppPage?)p).FirstOrDefault(p => NameOf(p!.Value) == name);
 }
