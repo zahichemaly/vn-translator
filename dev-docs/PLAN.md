@@ -309,6 +309,11 @@ other engines can be added later without changing the core.
   - **After 9.4** (2026-12-06): the app has its own version (0.0.1), shown in the title bar and beside the CLI's in
     Settings, and a project can be deleted in the app: its patch is uninstalled first and its folder goes to the
     Recycle Bin. The app's folder is now `bin\`, with WinUI's strings in English only: 136 files instead of 306.
+  - **9.6, the editors: done** (2026-12-06), before 9.5. Lines (a filtered list of every line, edited below it,
+    with placeholders as chips and validate's problems as it's typed), speaker names, the glossary, the brief and
+    context files, interface images and the test patch's cases. Changes are saved with a Save button, and the app
+    asks before leaving them. Review's problems open their editor. Lines edited in the app were imported as
+    `reviewed`, and Lines opens 32,741 lines in under 0.2 s.
   - **Next:** 9.5: shipping and docs, the app in the release zip, `vnt app`, and a "Desktop app" guide.
 
 | Topic | Decision |

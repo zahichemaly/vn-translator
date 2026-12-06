@@ -3,6 +3,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Vnt.Core.Tests" />
     <InternalsVisibleTo Include="Vnt.Translation" />
+    <!-- The editors read and write the project's JSON files as vnt does, and run validate's checks one line at a time. -->
+    <InternalsVisibleTo Include="Vnt.Workflows" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Pipeline\TestRun.json" LogicalName="Vnt.Core.TestRun.json" />

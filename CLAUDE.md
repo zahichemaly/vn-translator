@@ -29,7 +29,8 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
   - API keys, the price table, the golden prompt, batching, answer checks, the cache, batch jobs and the runner
 - **`src/Vnt.Workflows`:** what each command does, shared by `vnt.exe` and the app (phase 9.1), with no console code:
   - `Projects/`: init, projects, use and the settings; `Pipeline/`: inspect to uninstall; `Context/`: VNDB;
-    `Translation/`: the model, API keys, translate and batches
+    `Translation/`: the model, API keys, translate and batches; `Editing/`: the app's editors (lines, names,
+    glossary, the brief and context files, images, test cases)
   - **No questions:** a decision comes back as a result (unpack's `NeedsKeys`, translate's preflight), and progress
     as `IProgress<T>` records. The CLI asks and prints; the app shows dialogs and progress bars.
   - **`VntServices`:** what the workflows depend on (folders, engines, providers, VNDB); `ToolFolder` finds the
@@ -40,6 +41,9 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
   never runs `vnt.exe`. It ships unpackaged and self-contained in a `bin\` folder beside `vnt.exe`, and uses
   `vnt.exe`'s folder for settings and projects. Plan: [dev-docs/PHASE-9-DESKTOP-APP.md](dev-docs/PHASE-9-DESKTOP-APP.md).
   - **Pages:** `Views/`, each with its view-model in `ViewModels/`, which calls only `Vnt.Workflows`.
+  - **Editors:** their view-models derive from `EditorViewModel`: changes wait for Save, and leaving the page or
+    closing the window asks first (`Views/UnsavedChanges.cs`). Interface images is the exception: each action
+    writes at once.
   - **`AppSession`:** the open project, and the gate that lets one change run at a time, off the UI thread.
   - **`Fixes.cs`:** the button and the page for each `VntFix` action.
   - **Its own version:** `<Version>` in `Vnt.App.csproj`. `vnt.exe` and the libraries use `Directory.Build.props`'s,
@@ -117,7 +121,7 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
   map ID), and `vnt.settings.json` remembers the active project. Pass `--project <name>` to be sure which one runs.
   - **The app:** VS Code's "vnt-app" launch setting builds both and starts `artifacts/bin/Vnt.App/debug_win-x64/vnt-app.exe`
     with `--tool-dir artifacts/bin/Vnt.Cli/debug`, so it shows the debug `vnt.exe`'s projects.
-  - **Starting on a page:** `--page <projects|new-project|overview|check-game|unpack|game-context|translate|review|build|project-settings|settings>`,
+  - **Starting on a page:** `--page <projects|new-project|overview|check-game|unpack|game-context|translate|lines|names|glossary|brief|images|test-run|review|build|project-settings|settings>`,
     with `--project <name>` or `--game <folder>`, for screenshots and UI Automation. The project pages show the
     project without making it active.
 - **Real-game tests:** the game map, `tests/games.json`, gives each game's folder (`path`) and its notes (`notes`,

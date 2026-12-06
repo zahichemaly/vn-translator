@@ -3,7 +3,6 @@ using Vnt.Core.Images;
 using Vnt.Core.Models;
 using Vnt.Core.Projects;
 using Vnt.Core.Storage;
-using Vnt.Core.Text;
 
 namespace Vnt.Core.Pipeline;
 
@@ -57,12 +56,8 @@ public sealed class Validator
         }
 
         IEngine engine = _engines.Get(project.Config.Engine);
-        WrapSettings wrap = project.Config.Wrap ?? new WrapSettings();
-        TextFitter? fitter = wrap.Mode == WrapMode.Off ? null : new TextFitter(wrap, project.Root, engine.LoadFont);
+        LineChecker checker = await LineChecker.CreateAsync(engine, project, cancellationToken);
         int shrunk = 0, split = 0;
-        GlossaryFile? glossary = await StatusReporter.ReadOptionalAsync(
-            Path.Combine(project.Root, GlossaryFile.FileName), VntJson.Context.GlossaryFile, cancellationToken);
-        IReadOnlyList<GlossaryTerm> terms = glossary?.Terms.Where(t => t.Source.Length > 0 && t.Translation.Length > 0).ToList() ?? new List<GlossaryTerm>();
 
         var issues = new List<ValidationIssue>();
         var shownKeys = new List<(string Script, TextUnit Unit)>();
@@ -70,7 +65,7 @@ public sealed class Validator
         foreach (string path in paths)
         {
             TranslationFile file = await JsonFiles.ReadAsync(path, VntJson.Context.TranslationFile, cancellationToken);
-            IScriptFormat? format = await FindFormatAsync(project, engine, file.Script, cancellationToken);
+            IScriptFormat? format = checker.FormatOf(file.Script);
 
             foreach (TextUnit unit in file.Units)
             {
@@ -81,51 +76,15 @@ public sealed class Validator
                 }
 
                 checkedLines++;
-                void Add(IssueSeverity severity, string message) => issues.Add(new ValidationIssue(severity, file.Script, unit.Id, message));
                 if (format is { HasShownKeys: true })
                 {
                     shownKeys.Add((file.Script, unit));
                 }
 
-                if (!Placeholders.Match(unit.Source, unit.Translation))
-                {
-                    Add(IssueSeverity.Error, $"placeholders don't match the Japanese: {Placeholders.DescribeDifference(unit.Source, unit.Translation)}");
-                }
-
-                foreach (string problem in format?.CheckTranslation(unit, unit.Translation) ?? Array.Empty<string>())
-                {
-                    Add(IssueSeverity.Error, problem);
-                }
-
-                if (fitter is not null && wrap.Applies(unit.Kind))
-                {
-                    bool canShrink = Repacker.CanShrink(fitter, format);
-                    TextFit fit = fitter.Fit(format?.PrepareTranslation(unit.Translation) ?? unit.Translation, canShrink);
-                    if (fit.Lines > wrap.MaxLines && format is { CanSplitMessages: true })
-                    {
-                        split++;
-                    }
-                    else if (fit.Lines > wrap.MaxLines)
-                    {
-                        string size = canShrink ? $" even drawn at {fitter.MinScale}%" : "";
-                        Add(IssueSeverity.Warning, $"needs {fit.Lines} lines{size}, but the message window shows {wrap.MaxLines}");
-                    }
-                    else if (fit.Scale < 100)
-                    {
-                        shrunk++;
-                    }
-                }
-
-                // A line break between a term's words (a pre-broken summary, say) still counts as using it.
-                string flat = terms.Count == 0 ? unit.Translation : unit.Translation.ReplaceLineEndings(" ");
-                foreach (GlossaryTerm term in terms)
-                {
-                    if (unit.Source.Contains(term.Source, StringComparison.Ordinal)
-                        && !flat.Contains(term.Translation, StringComparison.OrdinalIgnoreCase))
-                    {
-                        Add(IssueSeverity.Warning, $"the Japanese has '{term.Source}', but the translation doesn't use '{term.Translation}'");
-                    }
-                }
+                LineCheck check = checker.Check(format, unit, unit.Translation);
+                issues.AddRange(check.Problems.Select(p => new ValidationIssue(p.Severity, file.Script, unit.Id, p.Message)));
+                split += check.Split ? 1 : 0;
+                shrunk += check.Shrunk ? 1 : 0;
             }
         }
 
@@ -144,28 +103,47 @@ public sealed class Validator
         NamesFile? names = await StatusReporter.ReadOptionalAsync(
             Path.Combine(project.TranslationDirectory, NamesFile.FileName), VntJson.Context.NamesFile, cancellationToken);
         int namesUntranslated = names?.Names.Count(n => n.Lines > 0 && string.IsNullOrEmpty(n.Translation)) ?? 0;
-        foreach (NameEntry name in names?.Names.Where(n => !string.IsNullOrEmpty(n.Translation)) ?? [])
+        foreach ((string source, string translation, string problem) in await CheckNamesAsync(engine, project, names?.Names ?? [], cancellationToken))
         {
-            foreach (string problem in engine.ScriptFormats.SelectMany(f => f.CheckName(name.Translation)).Distinct(StringComparer.Ordinal))
-            {
-                issues.Add(new ValidationIssue(IssueSeverity.Error, NamesFile.FileName, name.Source, $"the name '{name.Translation}': {problem}"));
-            }
-        }
-
-        // Names the game also looks speakers up by must fit the tables it looks them up in.
-        Dictionary<string, string> translatedNames = names?.Translations() ?? new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach ((string path, IScriptFormat format) in translatedNames.Count == 0 ? [] : Repacker.FindNameTables(project, engine))
-        {
-            byte[] table = await File.ReadAllBytesAsync(SafePaths.Combine(project.RawDirectory, path), cancellationToken);
-            foreach ((string source, string problem) in format.CheckNames(path, table, translatedNames))
-            {
-                issues.Add(new ValidationIssue(IssueSeverity.Error, NamesFile.FileName, source, $"the name '{translatedNames[source]}': {problem}"));
-            }
+            issues.Add(new ValidationIssue(IssueSeverity.Error, NamesFile.FileName, source, $"the name '{translation}': {problem}"));
         }
 
         int checkedImages = CheckImages(project, images, issues);
         return new ValidationResult(issues, checkedLines, untranslated, namesUntranslated, shrunk, split, checkedImages);
     }
+
+    /// <summary>
+    /// The problems with translated speaker names: characters the game can't show, then names that don't fit the tables
+    /// the game also looks speakers up by.
+    /// </summary>
+    internal static async Task<List<(string Source, string Translation, string Problem)>> CheckNamesAsync(
+        IEngine engine, Project project, IReadOnlyList<NameEntry> names, CancellationToken cancellationToken)
+    {
+        var problems = new List<(string, string, string)>();
+        foreach (NameEntry name in names.Where(n => !string.IsNullOrEmpty(n.Translation)))
+        {
+            foreach (string problem in CheckName(engine, name.Translation))
+            {
+                problems.Add((name.Source, name.Translation, problem));
+            }
+        }
+
+        Dictionary<string, string> translatedNames = new NamesFile { Names = names }.Translations();
+        foreach ((string path, IScriptFormat format) in translatedNames.Count == 0 ? [] : Repacker.FindNameTables(project, engine))
+        {
+            byte[] table = await File.ReadAllBytesAsync(SafePaths.Combine(project.RawDirectory, path), cancellationToken);
+            foreach ((string source, string problem) in format.CheckNames(path, table, translatedNames))
+            {
+                problems.Add((source, translatedNames[source], problem));
+            }
+        }
+
+        return problems;
+    }
+
+    /// <summary>The characters in a speaker name's translation that the game can't show.</summary>
+    internal static IReadOnlyList<string> CheckName(IEngine engine, string translation) =>
+        engine.ScriptFormats.SelectMany(f => f.CheckName(translation)).Distinct(StringComparer.Ordinal).ToList();
 
     /// <summary>
     /// Checks the edited copies in translation/images: an error when the game can't read one as the original's format,
@@ -205,19 +183,5 @@ public sealed class Validator
         }
 
         return checkedImages;
-    }
-
-    /// <summary>The script's format, taken from the project's own copy of the script.</summary>
-    private static async Task<IScriptFormat?> FindFormatAsync(Project project, IEngine engine, string script, CancellationToken cancellationToken)
-    {
-        string? normalized = SafePaths.Normalize(script);
-        string? storePath = normalized is null ? null : ScriptFiles.PathFor(project.StoreDirectory, normalized);
-        if (storePath is null || !File.Exists(storePath))
-        {
-            return null;
-        }
-
-        StoreFile store = await JsonFiles.ReadAsync(storePath, VntJson.Context.StoreFile, cancellationToken);
-        return engine.ScriptFormats.FirstOrDefault(f => f.Id == store.Format);
     }
 }

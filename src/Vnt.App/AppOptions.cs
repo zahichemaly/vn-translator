@@ -14,7 +14,8 @@ namespace Vnt.App;
 /// </param>
 /// <param name="Page">
 /// <c>--page &lt;name&gt;</c>: the page to start on: <c>projects</c> (the default), <c>new-project</c>,
-/// <c>overview</c>, <c>check-game</c>, <c>unpack</c>, <c>game-context</c>, <c>translate</c>, <c>review</c>,
+/// <c>overview</c>, <c>check-game</c>, <c>unpack</c>, <c>game-context</c>, <c>translate</c>, the editors
+/// (<c>lines</c>, <c>names</c>, <c>glossary</c>, <c>brief</c>, <c>images</c>, <c>test-run</c>), <c>review</c>,
 /// <c>build</c>, <c>project-settings</c> or <c>settings</c>.
 /// </param>
 /// <param name="Project">
@@ -65,6 +66,7 @@ internal sealed record AppOptions(string? ToolDirectory, string? SmokeTestReport
         AppPage.CheckGame => "check-game",
         AppPage.GameContext => "game-context",
         AppPage.ProjectSettings => "project-settings",
+        AppPage.TestRun => "test-run",
         _ => page.ToString().ToLowerInvariant(),
     };
 

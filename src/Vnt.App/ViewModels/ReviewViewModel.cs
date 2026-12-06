@@ -245,7 +245,36 @@ public sealed partial class IssueViewModel
                 Ui.OpenFile(file);
             }
         });
+        (AppPage page, object? parameter, string text)? editor = EditorOf(issue);
+        ShowText = editor?.text ?? "";
+        CanShow = editor is not null;
+        Show = new RelayCommand(() => App.Shell.Navigate(editor!.Value.page, editor.Value.parameter), () => CanShow);
         AccessibleName = $"{(IsError ? "Error" : "Warning")}, {Where}: {Text}";
+    }
+
+    /// <summary>Opens the editor at the problem: the line, the name or the image.</summary>
+    public RelayCommand Show { get; }
+
+    /// <summary>"Edit the line", or what else the editor shows.</summary>
+    public string ShowText { get; }
+
+    public bool CanShow { get; }
+
+    /// <summary>The editor page for the problem, and what it opens on.</summary>
+    private static (AppPage, object?, string)? EditorOf(ValidationIssue issue)
+    {
+        if (issue.Script == NamesFile.FileName)
+        {
+            return (AppPage.Names, issue.UnitId is { } name ? new NamesTarget(name) : null, "Edit the name");
+        }
+
+        string images = ImageFiles.FolderName + "/";
+        if (issue.Script.StartsWith(images, StringComparison.Ordinal))
+        {
+            return (AppPage.Images, new ImagesTarget(issue.Script[images.Length..]), "Show the image");
+        }
+
+        return issue.UnitId is { } id ? (AppPage.Lines, new LinesTarget(issue.Script, id), "Edit the line") : null;
     }
 
     public bool IsError { get; }

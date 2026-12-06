@@ -76,12 +76,17 @@
                                         <TextBlock Text="{x:Bind Where}" FontWeight="SemiBold" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                                         <TextBlock Text="{x:Bind Text}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                                     </StackPanel>
-                                    <Button
-                                        Grid.Column="2"
-                                        VerticalAlignment="Top"
-                                        Content="Open file"
-                                        Command="{x:Bind OpenFile}"
-                                        ToolTipService.ToolTip="Open the file the problem is in" />
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Top" Orientation="Horizontal" Spacing="8">
+                                        <Button
+                                            Content="{x:Bind ShowText}"
+                                            Command="{x:Bind Show}"
+                                            Visibility="{x:Bind CanShow}"
+                                            ToolTipService.ToolTip="Open the editor at the problem" />
+                                        <Button
+                                            Content="Open file"
+                                            Command="{x:Bind OpenFile}"
+                                            ToolTipService.ToolTip="Open the file the problem is in" />
+                                    </StackPanel>
                                 </Grid>
                             </DataTemplate>
                         </ItemsRepeater.ItemTemplate>

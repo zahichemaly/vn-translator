@@ -26,6 +26,42 @@ public static class Placeholders
         return found;
     }
 
+    /// <summary>
+    /// The text cut into its placeholders and the text between them, in order, for showing placeholders apart. Joined
+    /// again, the pieces give the text back.
+    /// </summary>
+    public static List<(string Text, bool IsPlaceholder)> Split(string text)
+    {
+        var pieces = new List<(string, bool)>();
+        int plain = 0;
+        for (int i = 0; i < text.Length; i++)
+        {
+            char c = text[i];
+            if ((c == '{' || c == '}') && i + 1 < text.Length && text[i + 1] == c)
+            {
+                i++;
+            }
+            else if (c == '{' && text.IndexOf('}', i + 1) is int end and > 0)
+            {
+                if (i > plain)
+                {
+                    pieces.Add((text[plain..i], false));
+                }
+
+                pieces.Add((text[i..(end + 1)], true));
+                i = end;
+                plain = end + 1;
+            }
+        }
+
+        if (plain < text.Length)
+        {
+            pieces.Add((text[plain..], false));
+        }
+
+        return pieces;
+    }
+
     /// <summary>Whether both texts contain the same placeholders, in any order.</summary>
     public static bool Match(string source, string translation) =>
         Find(source).Order(StringComparer.Ordinal).SequenceEqual(Find(translation).Order(StringComparer.Ordinal), StringComparer.Ordinal);

@@ -5,10 +5,12 @@
 [Spike results](#spike-results-90), [Workflows results](#workflows-results-91), [Shell results](#shell-results-92),
 [Pipeline results](#pipeline-results-93) and [AI results](#ai-results-94). Three enhancements followed: the app's
 own version, deleting a project, and a cleaner `bin\` folder; see [Enhancements after 9.4](#enhancements-after-94).
+9.6, the editors, came before 9.5 and is done (2026-12-06); see [Editor results](#editor-results-96).
 - **Settled:** every decision is made (see [Decisions](#decisions)). The app, `vnt-app.exe`, uses the Windows App
   SDK from NuGet and ships self-contained, as a folder of files beside `vnt.exe`.
 - **Mockups:** all five approved (2026-12-06); see [Mockups](#mockups).
-- **Next:** 9.5, shipping and docs: the app in the release zip, `vnt app`, and a "Desktop app" guide.
+- **Next:** 9.5, shipping and docs: the app in the release zip, `vnt app`, and a "Desktop app" guide that covers the
+  editors too.
 
 ## Mockups
 
@@ -24,6 +26,74 @@ Five clickable screens, all approved (2026-12-06), which 9.2 to 9.4 build in XAM
   install".
 - **Not drawn:** check the game, unpack, game context, review, the settings pages and the editors. They reuse the
   same parts.
+
+## Editor results (9.6)
+
+Done before 9.5 (2026-12-06), at the user's request, so the first release with the app has the editors too.
+
+- **Six new pages,** under "Edit" in the pane, between Translate and Review:
+  - **Lines:** every translation file in one virtualized list, with the selected line edited below it.
+    - **Filters:** script, speaker, status (machine, reviewed, untranslated, refused or failed, with problems, not
+      saved) and text, which searches the Japanese, the English, the line's ID and the speaker's names.
+    - **The editor:** the Japanese with its placeholders as chips (a click inserts one), the English box, and
+      validate's problems for the line, checked again as it's typed.
+    - **Keys:** Ctrl+Enter approves the line and moves to the next, Ctrl+Up and Ctrl+Down move without approving,
+      Enter in the list goes to the English box, and Ctrl+S saves.
+    - **Status:** a line typed or changed by hand becomes `reviewed`, and so does an approved one; emptied, it's
+      `untranslated`; typed back to what's saved, it isn't a change at all.
+  - **Speaker names** (`names.json`): each name with its line count, the English, its problems, and a "Lines" button
+    that opens Lines filtered to that speaker.
+  - **Glossary** (`glossary.json`): terms with their English and note, added and removed, and "In N lines" for each,
+    which opens Lines searching for the term. Terms the English misses are counted too.
+  - **Brief and context:** `prompt.md`, `story.md` and `characters.md` in three tabs, "Start from the template" for
+    the brief, and "Fill from VNDB" for the context files, which leads to Game context.
+  - **Interface images:** a grid of the copies in `translation/images` beside the selected one and the game's
+    picture, with filters (edited, not edited, with problems). Replace (with import's checks first), Restore the
+    original, Open the copy in an image editor, and Check again after editing it outside.
+  - **Test patch** (`test-run.json`): a card per case with its kind, speaker or note, text and word wrap; added,
+    moved and removed. Until the file exists, the built-in cases show, and Save creates it.
+- **Saving:** changes stay in the app until Save or Ctrl+S, and the header counts them ("2 lines not saved").
+  - **Asking first:** leaving the page or closing the window with changes asks Save, Don't save or Cancel.
+  - **While a change runs,** Save waits and says why. A translation that finishes reloads the page when nothing is
+    unsaved, and otherwise says to save, then read again.
+  - **Merged by line:** saving lines reads each file again and writes only the edited lines, so lines an AI run
+    translated meanwhile stay. A line whose Japanese changed since it was read is skipped and reported.
+  - **Images act at once:** Replace and Restore write the copy straight away; there's nothing to save.
+- **Links into the editors:**
+  - **Review:** each problem has a button for its editor: "Edit the line" opens Lines at the line with its script
+    chosen, "Edit the name" opens Speaker names, and "Show the image" opens Interface images.
+  - **Translate's summary:** "Show the empty lines" (refused and failed) or "Review the lines" (machine), and "Check
+    the names" after translating names.
+  - **Game context and Build** open Brief and context and Test patch instead of the files.
+- **Library additions:** `Vnt.Workflows/Editing/`: `LinesWorkflow` and `LineFilter`, `NamesWorkflow`,
+  `GlossaryWorkflow`, `TextFilesWorkflow`, `ImagesWorkflow` and `TestRunWorkflow`.
+  - **`LineChecker`** in `Vnt.Core`: validate's checks of one line (placeholders, text the game would misread, length,
+    glossary terms), which `Validator` now calls and the editor runs on each change. Validate's output is unchanged.
+  - **Smaller ones:** `Placeholders.Split` for the chips, and `GoldenPrompt.ReadTemplateAsync` and
+    `TestRunFile.ReadTemplateAsync` for the templates.
+- **Checked in the app:** UI Automation on a copy of the SINCLIENT project (33,855 lines in 267 files), on the debug
+  and the published app.
+  - **Each editor:** two lines edited (one approved and moved past), Cancel and then Don't save when leaving, and
+    Save; a name, a glossary term (counted in 274 lines), `story.md` (saved with the file's CRLF line endings), a
+    test case (refused while empty, then saved), the images grid (406 images), and the question when closing.
+  - **The done criterion:** `vnt import` on that project printed "Imported 267 files: 5 of 33,855 lines translated.",
+    and the store had both edited lines as `reviewed`.
+  - **Review to Lines:** a glossary warning's "Edit the line" opened the line with its script chosen: "Showing 51 of
+    33,855 lines".
+  - **Speed:** the published app's smoke test opened Lines on Bloody Rondo (32,741 lines in 81 scripts) in 163 ms,
+    and every other editor in under 310 ms.
+- **Tests:** `Vnt.Workflows.Tests` has 57, 11 of them for the editors: loading and filtering lines, settling a line's
+  status, saved lines imported as `reviewed`, saving next to an AI run, names, the glossary, line endings kept,
+  test cases and images.
+- **WinUI lessons:**
+  - **A TextBox answers at once:** setting a TwoWay-bound text makes the box write its own version back (with "\r"
+    line breaks) before the setter returns. Set the view-model's state first, then raise PropertyChanged; otherwise
+    a file read from disk shows as changed.
+  - **A ComboBox keeps its index across new items:** given a new ItemsSource, it applies its old SelectedIndex and
+    pushes it back through the binding, undoing a filter set just before. Ignore index changes while the options
+    are replaced, then raise the index.
+  - **UI Automation tests share the keyboard:** keys typed on the desktop while the app is in front reach the app.
+    The checks read each box back after setting it.
 
 ## Enhancements after 9.4
 
@@ -531,8 +601,8 @@ vnt-<version>-win-x64.zip   unzipped into a folder of the user's choice, such as
 
 ## Milestones
 
-Sizes are relative: S, M, L. The first release with the app comes at 9.5, with every command in it; the editors
-follow in 9.6.
+Sizes are relative: S, M, L. The first release with the app comes at 9.5, with every command in it. The editors,
+9.6, were first planned after it, and were done before it (2026-12-06), so that release has them too.
 
 | # | Milestone | Size | Done when |
 |---|---|---|---|
@@ -542,7 +612,7 @@ follow in 9.6.
 | 9.3 | **Pipeline pages** *(done)*: check, unpack, export, import, status, validate, build (with the test tools and the calibration wizard), install, uninstall | M | Both test games go from unpack to an installed patch, translated lines included, in the app |
 | 9.4 | **AI pages** *(done)*: model, game context, translate with every option, batch | M | A trial script is translated with each provider, cancelled midway and resumed |
 | 9.5 | **Shipping and docs:** the release workflow publishes the app into `bin\` of the same zip and checks that it starts; the Start menu offer; `vnt app`; double-clicking `vnt.exe` opens the app; `THIRD-PARTY-NOTICES.md`; a "Desktop app" guide in `docs/` and a page for `vnt app`; `CLAUDE.md` (layout, the amended rule, the app's paths) and `PLAN.md` | S | A tag builds one zip with both programs, and both see the same projects |
-| 9.6 | **Editors:** translation lines (filters by script, speaker, status and text; placeholders highlighted; problems shown inline), names, glossary, `prompt.md`, images, `test-run.json` | L | A game is reviewed in the app, and `import` accepts the edits as `reviewed` |
+| 9.6 | **Editors** *(done, before 9.5)*: translation lines (filters by script, speaker, status and text; placeholders highlighted; problems shown inline), names, glossary, `prompt.md`, images, `test-run.json` | L | A game is reviewed in the app, and `import` accepts the edits as `reviewed` |
 
 - **The long poles:** 9.1, because it changes code the CLI depends on, and 9.6, because the line editor must stay
   fast at 50,000 lines.
@@ -618,6 +688,15 @@ follow in 9.6.
   [Starting the app](#starting-the-app)).
 - **Editors after the first release** (2026-12-05): the first release with the app has every command (9.0 to 9.5),
   and the editors come next, in 9.6.
+  - **Changed** (2026-12-06): 9.6 came first, so the first release has the editors too.
+- **The line editor** (2026-12-06): a list with the selected line edited below it, rather than a grid edited in
+  place. Ctrl+Enter approves the line and moves to the next.
+- **Saving the editors** (2026-12-06): with a Save button (and Ctrl+S), rather than saving each change at once.
+  - **Leaving or closing** with changes asks first.
+  - **While a translation or another change runs,** Save waits; lines are saved into their files line by line, so
+    an AI run's lines stay.
+  - **Interface images** are the exception: Replace and Restore write the copy at once, since a picture has no
+    halfway state to keep.
 - **Two versions** (2026-12-06): the app has its own version, from 0.0.1, in `Vnt.App.csproj`. `vnt.exe` and the
   libraries keep theirs in `Directory.Build.props`, and release tags follow `vnt.exe`'s.
 - **Deleting a project** (2026-12-06): in the app only, for now. Its patch is uninstalled first and its folder goes

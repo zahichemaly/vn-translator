@@ -24,6 +24,13 @@ public sealed partial class PageMessage
     /// <summary>What the user can do about it, shown as a button when the app has a page for it.</summary>
     public VntFix? Fix { get; }
 
+    /// <summary>A page to go to next, shown as a button when there's no fix: the lines a translation left for review, say.</summary>
+    internal PageLink? Link { get; private init; }
+
+    /// <summary>The same message with a button that opens a page.</summary>
+    internal PageMessage WithLink(string text, AppPage page, object? parameter = null) =>
+        new(Severity, Text, Fix) { Link = new PageLink(text, page, parameter) };
+
     public static PageMessage Success(string text) => new(InfoBarSeverity.Success, text);
 
     public static PageMessage Warning(string text) => new(InfoBarSeverity.Warning, text);
@@ -46,3 +53,6 @@ public sealed partial class PageMessage
     public static bool IsExpected(Exception ex) =>
         ex is VntException or IOException or UnauthorizedAccessException or ProviderException or ArgumentException;
 }
+
+/// <summary>A button on a message that opens a page, with what the page needs to show, such as the lines to review.</summary>
+internal sealed record PageLink(string Text, AppPage Page, object? Parameter);

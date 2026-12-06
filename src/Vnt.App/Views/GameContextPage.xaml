@@ -44,8 +44,8 @@
                         <TextBlock Text="{x:Bind ViewModel.Current, Mode=OneWay}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Content="Open story.md" Command="{x:Bind ViewModel.OpenStory}" ToolTipService.ToolTip="The story, as the model reads it" />
-                        <Button Content="Open characters.md" Command="{x:Bind ViewModel.OpenCharacters}" ToolTipService.ToolTip="The characters, as the model reads them" />
+                        <Button Content="Edit the story" Command="{x:Bind ViewModel.OpenStory}" ToolTipService.ToolTip="story.md, as the model reads it" />
+                        <Button Content="Edit the characters" Command="{x:Bind ViewModel.OpenCharacters}" ToolTipService.ToolTip="characters.md, as the model reads them" />
                     </StackPanel>
                 </StackPanel>
             </Border>

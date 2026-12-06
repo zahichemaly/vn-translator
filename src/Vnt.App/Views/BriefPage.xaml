@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Vnt.App.Views.BriefPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:Vnt.App"
+    xmlns:controls="using:Vnt.App.Controls">
+
+    <Page.KeyboardAccelerators>
+        <KeyboardAccelerator Modifiers="Control" Key="S" Invoked="OnSaveInvoked" />
+    </Page.KeyboardAccelerators>
+
+    <Grid Padding="{StaticResource PagePadding}" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" MinHeight="160" />
+        </Grid.RowDefinitions>
+
+        <Grid ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="Brief and context" Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock
+                    Margin="0,4,0,0"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    TextWrapping="Wrap"
+                    Text="What the AI model reads before every request, besides the lines and the glossary." />
+            </StackPanel>
+            <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Orientation="Horizontal" Spacing="8">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock
+                        HorizontalAlignment="Right"
+                        Text="{x:Bind ViewModel.UnsavedText, Mode=OneWay}"
+                        Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                        Visibility="{x:Bind app:Ui.Shown(ViewModel.UnsavedText), Mode=OneWay}" />
+                    <TextBlock
+                        HorizontalAlignment="Right"
+                        Text="{x:Bind ViewModel.SaveWaitText, Mode=OneWay}"
+                        Style="{StaticResource SecondaryTextStyle}"
+                        Visibility="{x:Bind app:Ui.Shown(ViewModel.SaveWaitText), Mode=OneWay}" />
+                </StackPanel>
+                <Button Content="Read again" Command="{x:Bind ViewModel.Reload}" ToolTipService.ToolTip="Read the files again, for changes made outside the app" />
+                <Button Command="{x:Bind ViewModel.Save}" Style="{StaticResource AccentButtonStyle}" ToolTipService.ToolTip="Save (Ctrl+S)" AutomationProperties.Name="Save">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE74E;" FontSize="14" />
+                        <TextBlock Text="Save" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <SelectorBar x:Name="FileBar" Grid.Row="1" SelectionChanged="OnFileChanged">
+            <SelectorBarItem Text="{x:Bind ViewModel.Prompt.TabText, Mode=OneWay}" ToolTipService.ToolTip="prompt.md" />
+            <SelectorBarItem Text="{x:Bind ViewModel.Story.TabText, Mode=OneWay}" ToolTipService.ToolTip="context\story.md" />
+            <SelectorBarItem Text="{x:Bind ViewModel.Characters.TabText, Mode=OneWay}" ToolTipService.ToolTip="context\characters.md" />
+        </SelectorBar>
+
+        <StackPanel Grid.Row="2" Spacing="8">
+            <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}" AutomationProperties.Name="Reading the files" />
+            <controls:NoticeBar Message="{x:Bind ViewModel.Message, Mode=OneWay}" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="3" Spacing="8">
+            <StackPanel Spacing="2">
+                <TextBlock Text="{x:Bind ViewModel.Current.Description, Mode=OneWay}" TextWrapping="Wrap" />
+                <TextBlock Text="{x:Bind ViewModel.Current.PathText, Mode=OneWay}" Style="{StaticResource SecondaryTextStyle}" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Content="Start from the template" Command="{x:Bind ViewModel.UseTemplate}" Visibility="{x:Bind ViewModel.IsPrompt, Mode=OneWay}" ToolTipService.ToolTip="Replace the brief with the template new projects get" />
+                <Button Content="Fill from VNDB" Click="OnGameContext" Visibility="{x:Bind ViewModel.IsContext, Mode=OneWay}" ToolTipService.ToolTip="Search VNDB for the game on the Game context page" />
+                <Button Content="Undo changes" Command="{x:Bind ViewModel.UndoFile}" ToolTipService.ToolTip="Put the file back as it's saved" />
+                <Button Content="Open in your editor" Command="{x:Bind ViewModel.OpenFile}" ToolTipService.ToolTip="Open the saved file in the app Windows uses for it" />
+            </StackPanel>
+        </StackPanel>
+
+        <TextBox
+            Grid.Row="4"
+            AcceptsReturn="True"
+            TextWrapping="Wrap"
+            IsSpellCheckEnabled="True"
+            FontFamily="Cascadia Mono, Consolas"
+            FontSize="13"
+            ScrollViewer.VerticalScrollBarVisibility="Auto"
+            Text="{x:Bind ViewModel.Current.EditorText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+            AutomationProperties.Name="{x:Bind ViewModel.Current.FileName, Mode=OneWay}" />
+    </Grid>
+</Page>

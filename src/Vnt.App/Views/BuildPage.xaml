@@ -218,7 +218,7 @@
                             SelectedIndex="{x:Bind ViewModel.ScriptIndex, Mode=TwoWay}" />
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <Button Content="Install test patch" Command="{x:Bind ViewModel.InstallTestPatch}" />
-                            <Button Content="Edit test-run.json" Command="{x:Bind ViewModel.EditTestRun}" />
+                            <Button Content="Edit the test lines" Command="{x:Bind ViewModel.EditTestRun}" ToolTipService.ToolTip="test-run.json, the test patch's cases" />
                         </StackPanel>
                     </StackPanel>
                 </Border>

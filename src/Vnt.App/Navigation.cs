@@ -10,6 +10,15 @@ internal enum AppPage
     Unpack,
     GameContext,
     Translate,
+
+    // The editors, under Edit in the pane.
+    Lines,
+    Names,
+    Glossary,
+    Brief,
+    Images,
+    TestRun,
+
     Review,
     Build,
     ProjectSettings,
@@ -20,6 +29,12 @@ internal static class AppPages
 {
     /// <summary>The open project's pages, which need a project.</summary>
     public static bool IsProjectPage(AppPage page) => page is not (AppPage.Projects or AppPage.NewProject or AppPage.Settings);
+}
+
+/// <summary>A page whose changes are saved with a Save button: leaving it, or closing the window, asks about unsaved ones.</summary>
+internal interface IEditorPage
+{
+    ViewModels.EditorViewModel Editor { get; }
 }
 
 /// <summary>What the shell and the smoke test need from a page.</summary>

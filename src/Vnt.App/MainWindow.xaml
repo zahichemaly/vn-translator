@@ -71,6 +71,44 @@
                         <FontIcon Glyph="&#xF2B7;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
+                <!-- The editors, for the files to translate and the project's other files. -->
+                <NavigationViewItem x:Name="EditItem" Content="Edit" Visibility="Collapsed" SelectsOnInvoked="False" IsExpanded="True">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE70F;" />
+                    </NavigationViewItem.Icon>
+                    <NavigationViewItem.MenuItems>
+                        <NavigationViewItem x:Name="LinesItem" Content="Lines">
+                            <NavigationViewItem.Icon>
+                                <FontIcon Glyph="&#xE8FD;" />
+                            </NavigationViewItem.Icon>
+                        </NavigationViewItem>
+                        <NavigationViewItem x:Name="NamesItem" Content="Speaker names">
+                            <NavigationViewItem.Icon>
+                                <FontIcon Glyph="&#xE77B;" />
+                            </NavigationViewItem.Icon>
+                        </NavigationViewItem>
+                        <NavigationViewItem x:Name="GlossaryItem" Content="Glossary">
+                            <NavigationViewItem.Icon>
+                                <FontIcon Glyph="&#xE82D;" />
+                            </NavigationViewItem.Icon>
+                        </NavigationViewItem>
+                        <NavigationViewItem x:Name="BriefItem" Content="Brief and context">
+                            <NavigationViewItem.Icon>
+                                <FontIcon Glyph="&#xE8F1;" />
+                            </NavigationViewItem.Icon>
+                        </NavigationViewItem>
+                        <NavigationViewItem x:Name="ImagesItem" Content="Interface images">
+                            <NavigationViewItem.Icon>
+                                <FontIcon Glyph="&#xE91B;" />
+                            </NavigationViewItem.Icon>
+                        </NavigationViewItem>
+                        <NavigationViewItem x:Name="TestRunItem" Content="Test patch">
+                            <NavigationViewItem.Icon>
+                                <FontIcon Glyph="&#xE9D9;" />
+                            </NavigationViewItem.Icon>
+                        </NavigationViewItem>
+                    </NavigationViewItem.MenuItems>
+                </NavigationViewItem>
                 <NavigationViewItem x:Name="ReviewItem" Content="Review" Visibility="Collapsed">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE9D5;" />

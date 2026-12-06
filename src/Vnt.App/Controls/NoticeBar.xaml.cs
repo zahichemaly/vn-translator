@@ -48,7 +48,9 @@ public sealed partial class NoticeBar : UserControl
 
         Bar.Severity = message.Severity;
         Bar.Message = message.Text;
-        Bar.ActionButton = message.Fix is { } fix && Fixes.ButtonText(fix.Action) is { } text ? FixButton(fix, text) : null;
+        Bar.ActionButton = message.Fix is { } fix && Fixes.ButtonText(fix.Action) is { } text ? FixButton(fix, text)
+            : message.Link is { } link ? LinkButton(link)
+            : null;
         Bar.IsOpen = true;
         Visibility = Visibility.Visible;
     }
@@ -57,6 +59,13 @@ public sealed partial class NoticeBar : UserControl
     {
         var button = new Button { Content = text };
         button.Click += (_, _) => App.Shell.Fix(fix);
+        return button;
+    }
+
+    private static Button LinkButton(PageLink link)
+    {
+        var button = new Button { Content = link.Text };
+        button.Click += (_, _) => App.Shell.Navigate(link.Page, link.Parameter);
         return button;
     }
 

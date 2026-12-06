@@ -106,12 +106,18 @@ public sealed record TestRunFile : IVersionedFile
             return false;
         }
 
-        string personal = Path.Combine(toolDirectory, TemplateFileName);
-        string template = File.Exists(personal)
-            ? await File.ReadAllTextAsync(personal, cancellationToken)
-            : BuiltInTemplate;
+        string template = await ReadTemplateAsync(toolDirectory, cancellationToken);
         await File.WriteAllTextAsync(path, template.ReplaceLineEndings("\r\n"), new UTF8Encoding(false), cancellationToken);
         return true;
+    }
+
+    /// <summary>The template new projects get: the personal one in the tool folder, otherwise the built-in one.</summary>
+    public static async Task<string> ReadTemplateAsync(string toolDirectory, CancellationToken cancellationToken)
+    {
+        string personal = Path.Combine(toolDirectory, TemplateFileName);
+        return File.Exists(personal)
+            ? await File.ReadAllTextAsync(personal, cancellationToken)
+            : BuiltInTemplate;
     }
 
     public static async Task<TestRunFile> ReadAsync(string projectRoot, CancellationToken cancellationToken)

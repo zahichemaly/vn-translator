@@ -41,8 +41,9 @@ internal static class SmokeTest
             // These pages only read when they open: the game folder, and the project's files.
             tour.AddRange(new[]
             {
-                AppPage.Overview, AppPage.CheckGame, AppPage.Unpack, AppPage.GameContext, AppPage.Translate, AppPage.Review, AppPage.Build,
-                AppPage.ProjectSettings,
+                AppPage.Overview, AppPage.CheckGame, AppPage.Unpack, AppPage.GameContext, AppPage.Translate,
+                AppPage.Lines, AppPage.Names, AppPage.Glossary, AppPage.Brief, AppPage.Images, AppPage.TestRun,
+                AppPage.Review, AppPage.Build, AppPage.ProjectSettings,
             });
         }
 

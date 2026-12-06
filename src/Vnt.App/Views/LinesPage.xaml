@@ -1,0 +1,259 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Vnt.App.Views.LinesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:Vnt.App"
+    xmlns:controls="using:Vnt.App.Controls"
+    xmlns:vm="using:Vnt.App.ViewModels">
+
+    <Page.KeyboardAccelerators>
+        <KeyboardAccelerator Modifiers="Control" Key="S" Invoked="OnSaveInvoked" />
+    </Page.KeyboardAccelerators>
+
+    <Grid Padding="{StaticResource PagePadding}" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" MinHeight="160" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- The title, and what's not saved yet. -->
+        <Grid ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="Lines" Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock
+                    Margin="0,4,0,0"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    TextWrapping="Wrap"
+                    Text="Pick a line to edit it below. A line you change or approve becomes reviewed when you save." />
+            </StackPanel>
+            <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Orientation="Horizontal" Spacing="8">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock
+                        HorizontalAlignment="Right"
+                        Text="{x:Bind ViewModel.UnsavedText, Mode=OneWay}"
+                        Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                        Visibility="{x:Bind app:Ui.Shown(ViewModel.UnsavedText), Mode=OneWay}" />
+                    <TextBlock
+                        HorizontalAlignment="Right"
+                        Text="{x:Bind ViewModel.SaveWaitText, Mode=OneWay}"
+                        Style="{StaticResource SecondaryTextStyle}"
+                        Visibility="{x:Bind app:Ui.Shown(ViewModel.SaveWaitText), Mode=OneWay}" />
+                </StackPanel>
+                <Button Content="Read again" Command="{x:Bind ViewModel.Reload}" ToolTipService.ToolTip="Read the files to translate again, for changes made outside the app" />
+                <Button Command="{x:Bind ViewModel.Save}" Style="{StaticResource AccentButtonStyle}" ToolTipService.ToolTip="Save (Ctrl+S)" AutomationProperties.Name="Save">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE74E;" FontSize="14" />
+                        <TextBlock Text="Save" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- The filters. -->
+        <Grid Grid.Row="1" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="100" />
+                <ColumnDefinition Width="*" MinWidth="100" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="1.4*" MinWidth="120" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <ComboBox
+                HorizontalAlignment="Stretch"
+                ItemsSource="{x:Bind ViewModel.ScriptOptions, Mode=OneWay}"
+                SelectedIndex="{x:Bind ViewModel.ScriptIndex, Mode=TwoWay}"
+                AutomationProperties.Name="Script" />
+            <ComboBox
+                Grid.Column="1"
+                HorizontalAlignment="Stretch"
+                ItemsSource="{x:Bind ViewModel.SpeakerOptions, Mode=OneWay}"
+                SelectedIndex="{x:Bind ViewModel.SpeakerIndex, Mode=TwoWay}"
+                AutomationProperties.Name="Speaker" />
+            <ComboBox
+                Grid.Column="2"
+                HorizontalAlignment="Stretch"
+                ItemsSource="{x:Bind vm:LinesViewModel.StatusOptions}"
+                SelectedIndex="{x:Bind ViewModel.StatusIndex, Mode=TwoWay}"
+                AutomationProperties.Name="Status" />
+            <TextBox
+                Grid.Column="3"
+                PlaceholderText="Search"
+                ToolTipService.ToolTip="Searches the Japanese, the English, the speakers and the line IDs"
+                Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                AutomationProperties.Name="Search the lines" />
+            <Button Grid.Column="4" Content="Clear" Command="{x:Bind ViewModel.ClearFilters}" ToolTipService.ToolTip="Show every line" />
+        </Grid>
+
+        <StackPanel Grid.Row="2" Spacing="8">
+            <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}" AutomationProperties.Name="Reading the lines" />
+            <controls:NoticeBar Message="{x:Bind ViewModel.Message, Mode=OneWay}" />
+            <TextBlock Text="{x:Bind ViewModel.ShownText, Mode=OneWay}" Style="{StaticResource SecondaryTextStyle}" Visibility="{x:Bind app:Ui.Shown(ViewModel.ShownText), Mode=OneWay}" />
+        </StackPanel>
+
+        <!-- The lines: virtualized, so a game of 50,000 lines scrolls as quickly as one of 50. -->
+        <Border Grid.Row="3" Padding="0" Style="{StaticResource CardStyle}">
+            <Grid>
+                <ListView
+                    x:Name="LineList"
+                    Padding="0,4"
+                    ItemsSource="{x:Bind ViewModel.Lines, Mode=OneWay}"
+                    SelectedItem="{x:Bind ViewModel.SelectedItem, Mode=TwoWay}"
+                    SelectionMode="Single"
+                    KeyDown="OnListKeyDown"
+                    AutomationProperties.Name="Lines">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="vm:LineViewModel">
+                            <Grid Padding="0,6" ColumnSpacing="12" AutomationProperties.Name="{x:Bind AccessibleName, Mode=OneWay}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="16" />
+                                    <ColumnDefinition Width="120" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="36" />
+                                </Grid.ColumnDefinitions>
+                                <Grid Margin="0,2,0,0" VerticalAlignment="Top">
+                                    <FontIcon Glyph="&#xE99A;" FontSize="14" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Visibility="{x:Bind IsMachine, Mode=OneWay}" />
+                                    <FontIcon Glyph="&#xE73E;" FontSize="14" Foreground="{ThemeResource SystemFillColorSuccessBrush}" Visibility="{x:Bind IsReviewed, Mode=OneWay}" />
+                                    <FontIcon Glyph="&#xE711;" FontSize="14" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Visibility="{x:Bind IsRefusedOrFailed, Mode=OneWay}" />
+                                </Grid>
+                                <TextBlock Grid.Column="1" Text="{x:Bind Who}" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBlock Grid.Column="2" controls:PlaceholderText.Text="{x:Bind Source}" MaxLines="2" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="3" controls:PlaceholderText.Text="{x:Bind Translation, Mode=OneWay}" MaxLines="2" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
+                                <StackPanel Grid.Column="4" Margin="0,2,0,0" VerticalAlignment="Top" Orientation="Horizontal" Spacing="4">
+                                    <FontIcon Glyph="&#xE70F;" FontSize="13" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Visibility="{x:Bind IsUnsaved, Mode=OneWay}" />
+                                    <FontIcon Glyph="&#xEB90;" FontSize="14" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Visibility="{x:Bind HasError, Mode=OneWay}" />
+                                    <FontIcon Glyph="&#xE7BA;" FontSize="14" Foreground="{ThemeResource SystemFillColorCautionBrush}" Visibility="{x:Bind HasWarningOnly, Mode=OneWay}" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+                <TextBlock
+                    Margin="20"
+                    Text="{x:Bind ViewModel.NoLinesText, Mode=OneWay}"
+                    Style="{StaticResource SecondaryTextStyle}"
+                    Visibility="{x:Bind app:Ui.Shown(ViewModel.NoLinesText), Mode=OneWay}" />
+            </Grid>
+        </Border>
+
+        <!-- The line being edited. -->
+        <Border Grid.Row="4" Style="{StaticResource CardStyle}" Visibility="{x:Bind ViewModel.HasCurrent, Mode=OneWay}">
+            <Grid RowSpacing="8">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <TextBlock Text="{x:Bind ViewModel.Current.Speaker, Mode=OneWay}" FontWeight="SemiBold" Visibility="{x:Bind app:Ui.Shown(ViewModel.Current.Speaker), Mode=OneWay}" />
+                        <TextBlock Text="{x:Bind ViewModel.Current.Where, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{x:Bind ViewModel.Current.Id, Mode=OneWay}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" IsTextSelectionEnabled="True" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
+                        <TextBlock Text="{x:Bind ViewModel.Current.OriginText, Mode=OneWay}" Style="{StaticResource SecondaryTextStyle}" VerticalAlignment="Center" Visibility="{x:Bind app:Ui.Shown(ViewModel.Current.OriginText), Mode=OneWay}" />
+                        <TextBlock Text="{x:Bind ViewModel.Current.StatusText, Mode=OneWay}" FontWeight="SemiBold" />
+                    </StackPanel>
+                </Grid>
+
+                <ScrollViewer Grid.Row="1" MaxHeight="96" VerticalScrollBarVisibility="Auto">
+                    <TextBlock
+                        controls:PlaceholderText.Text="{x:Bind ViewModel.Current.Source, Mode=OneWay}"
+                        FontSize="16"
+                        TextWrapping="Wrap"
+                        IsTextSelectionEnabled="True"
+                        AutomationProperties.Name="Japanese" />
+                </ScrollViewer>
+
+                <TextBox
+                    x:Name="EnglishBox"
+                    Grid.Row="2"
+                    MinHeight="64"
+                    MaxHeight="140"
+                    AcceptsReturn="True"
+                    TextWrapping="Wrap"
+                    ScrollViewer.VerticalScrollBarVisibility="Auto"
+                    FontSize="16"
+                    PlaceholderText="The English. Leave it empty to keep the line in Japanese."
+                    Text="{x:Bind ViewModel.Current.EditorText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                    PreviewKeyDown="OnEnglishKeyDown"
+                    AutomationProperties.Name="English"
+                    AutomationProperties.HelpText="Ctrl+Enter approves the line and goes to the next one; Ctrl+Up and Ctrl+Down go to the line before or after." />
+
+                <StackPanel Grid.Row="3" Spacing="6">
+                    <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind ViewModel.Current.HasPlaceholders, Mode=OneWay}">
+                        <TextBlock VerticalAlignment="Center" Text="Placeholders:" Style="{StaticResource SecondaryTextStyle}" />
+                        <ItemsRepeater ItemsSource="{x:Bind ViewModel.Current.Placeholders, Mode=OneWay}">
+                            <ItemsRepeater.Layout>
+                                <StackLayout Orientation="Horizontal" Spacing="6" />
+                            </ItemsRepeater.Layout>
+                            <ItemsRepeater.ItemTemplate>
+                                <DataTemplate x:DataType="vm:PlaceholderChip">
+                                    <Button
+                                        Padding="8,2"
+                                        Tag="{x:Bind Text}"
+                                        Click="OnPlaceholderClick"
+                                        ToolTipService.ToolTip="{x:Bind ToolTip}"
+                                        AutomationProperties.Name="{x:Bind AccessibleName}">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <TextBlock Text="{x:Bind Text}" FontFamily="Consolas" />
+                                            <FontIcon Glyph="&#xE7BA;" FontSize="12" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Visibility="{x:Bind IsMissing}" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsRepeater.ItemTemplate>
+                        </ItemsRepeater>
+                    </StackPanel>
+                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.Current.Problems, Mode=OneWay}">
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ProblemViewModel">
+                                <StackPanel Orientation="Horizontal" Spacing="8" AutomationProperties.Name="{x:Bind AccessibleName}">
+                                    <Grid Margin="0,2,0,0" VerticalAlignment="Top">
+                                        <FontIcon Glyph="&#xEB90;" FontSize="14" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Visibility="{x:Bind IsError}" />
+                                        <FontIcon Glyph="&#xE7BA;" FontSize="14" Foreground="{ThemeResource SystemFillColorCautionBrush}" Visibility="{x:Bind app:Ui.Hidden(IsError)}" />
+                                    </Grid>
+                                    <TextBlock Text="{x:Bind Text}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+                </StackPanel>
+
+                <Grid Grid.Row="4" ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Button Content="Undo changes" Command="{x:Bind ViewModel.UndoLine}" ToolTipService.ToolTip="Put the line back as it's saved" />
+                    <Button Grid.Column="1" Content="Mark reviewed" Command="{x:Bind ViewModel.Approve}" ToolTipService.ToolTip="The English is right as it is" />
+                    <Button Grid.Column="3" Command="{x:Bind ViewModel.Previous}" ToolTipService.ToolTip="The line before (Ctrl+Up)" AutomationProperties.Name="Previous line">
+                        <FontIcon Glyph="&#xE70E;" FontSize="14" />
+                    </Button>
+                    <Button Grid.Column="4" Command="{x:Bind ViewModel.Next}" ToolTipService.ToolTip="The line after (Ctrl+Down)" AutomationProperties.Name="Next line">
+                        <FontIcon Glyph="&#xE70D;" FontSize="14" />
+                    </Button>
+                    <Button Grid.Column="5" Content="Approve and next" Click="OnApproveAndNext" ToolTipService.ToolTip="Mark it reviewed and go to the next line (Ctrl+Enter)" />
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</Page>

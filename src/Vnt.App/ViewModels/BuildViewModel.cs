@@ -59,7 +59,7 @@ public sealed partial class BuildViewModel : PageViewModel
         InstallRuler = Change(InstallRulerAsync, () => IsWrapOn);
         SaveWidth = Change(SaveWidthAsync, () => IsWrapOn && RulerCount >= 1);
         InstallTestPatch = Change(InstallTestPatchAsync, () => Scripts.Count > 0);
-        EditTestRun = Change(EditTestRunAsync);
+        EditTestRun = new RelayCommand(() => App.Shell.Navigate(AppPage.TestRun));
         InstallFlagged = Change(InstallFlaggedAsync, () => Scripts.Count > 0);
         ShowProblems = new RelayCommand(() => App.Shell.Navigate(AppPage.Review));
         OpenGameFolder = new RelayCommand(
@@ -222,7 +222,7 @@ public sealed partial class BuildViewModel : PageViewModel
 
     public AsyncCommand InstallTestPatch { get; }
 
-    public AsyncCommand EditTestRun { get; }
+    public RelayCommand EditTestRun { get; }
 
     public AsyncCommand InstallFlagged { get; }
 
@@ -588,24 +588,6 @@ public sealed partial class BuildViewModel : PageViewModel
         finally
         {
             await ShowPatchAsync();
-        }
-    }
-
-    private async Task EditTestRunAsync()
-    {
-        Project project = _project!;
-        try
-        {
-            TestRun run = await Session.RunAsync(ct => PipelineWorkflow.LoadTestRunAsync(Services, project, ct));
-            Ui.OpenFile(Path.Combine(project.Root, TestRunFile.FileName));
-            if (run.Created)
-            {
-                TestMessage = PageMessage.Info($"Created {TestRunFile.FileName} with the default cases. Each case's text goes into the test patch exactly as written.");
-            }
-        }
-        catch (Exception ex) when (PageMessage.IsExpected(ex))
-        {
-            TestMessage = PageMessage.Error(ex);
         }
     }
 

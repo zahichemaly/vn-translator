@@ -26,8 +26,8 @@ public sealed partial class GameContextViewModel : PageViewModel
         : base(session)
     {
         Search = new AsyncCommand(SearchAsync, () => !IsWorking && _project is not null && SearchText.Trim().Length > 0);
-        OpenStory = new RelayCommand(() => Ui.OpenFile(ContextFile(PromptInputs.StoryFile)), () => HasStory);
-        OpenCharacters = new RelayCommand(() => Ui.OpenFile(ContextFile(PromptInputs.CharactersFile)), () => HasCharacters);
+        OpenStory = new RelayCommand(() => App.Shell.Navigate(AppPage.Brief, new BriefTarget(Workflows.Editing.ProjectTextFile.Story)));
+        OpenCharacters = new RelayCommand(() => App.Shell.Navigate(AppPage.Brief, new BriefTarget(Workflows.Editing.ProjectTextFile.Characters)));
         OpenContextFolder = new RelayCommand(
             () => Ui.OpenFolder(ContextFolder()),
             () => _project is not null && Directory.Exists(ContextFolder()));

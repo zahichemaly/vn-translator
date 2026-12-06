@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Vnt.App.Views.GlossaryPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:Vnt.App"
+    xmlns:controls="using:Vnt.App.Controls"
+    xmlns:vm="using:Vnt.App.ViewModels">
+
+    <Page.KeyboardAccelerators>
+        <KeyboardAccelerator Modifiers="Control" Key="S" Invoked="OnSaveInvoked" />
+    </Page.KeyboardAccelerators>
+
+    <Grid Padding="{StaticResource PagePadding}" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="Glossary" Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock
+                    Margin="0,4,0,0"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    TextWrapping="Wrap"
+                    Text="Terms whose English is always the same. Review warns about translated lines that don't use it, and the AI step follows it." />
+            </StackPanel>
+            <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Orientation="Horizontal" Spacing="8">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock
+                        HorizontalAlignment="Right"
+                        Text="{x:Bind ViewModel.UnsavedText, Mode=OneWay}"
+                        Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                        Visibility="{x:Bind app:Ui.Shown(ViewModel.UnsavedText), Mode=OneWay}" />
+                    <TextBlock
+                        HorizontalAlignment="Right"
+                        Text="{x:Bind ViewModel.SaveWaitText, Mode=OneWay}"
+                        Style="{StaticResource SecondaryTextStyle}"
+                        Visibility="{x:Bind app:Ui.Shown(ViewModel.SaveWaitText), Mode=OneWay}" />
+                </StackPanel>
+                <Button Content="Read again" Command="{x:Bind ViewModel.Reload}" ToolTipService.ToolTip="Read glossary.json again, for changes made outside the app" />
+                <Button Command="{x:Bind ViewModel.Save}" Style="{StaticResource AccentButtonStyle}" ToolTipService.ToolTip="Save (Ctrl+S)" AutomationProperties.Name="Save">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE74E;" FontSize="14" />
+                        <TextBlock Text="Save" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="1" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Button Command="{x:Bind ViewModel.AddTerm}" AutomationProperties.Name="Add a term">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon Glyph="&#xE710;" FontSize="14" />
+                    <TextBlock Text="Add a term" />
+                </StackPanel>
+            </Button>
+            <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{x:Bind ViewModel.CountText, Mode=OneWay}" Style="{StaticResource SecondaryTextStyle}" />
+        </Grid>
+
+        <StackPanel Grid.Row="2" Spacing="8">
+            <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}" AutomationProperties.Name="Reading the glossary" />
+            <controls:NoticeBar Message="{x:Bind ViewModel.Message, Mode=OneWay}" />
+            <TextBlock Text="{x:Bind ViewModel.EmptyText, Mode=OneWay}" Style="{StaticResource SecondaryTextStyle}" TextWrapping="Wrap" Visibility="{x:Bind app:Ui.Shown(ViewModel.EmptyText), Mode=OneWay}" />
+        </StackPanel>
+
+        <Grid Grid.Row="3" RowSpacing="4" Visibility="{x:Bind ViewModel.HasTerms, Mode=OneWay}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- The column headings, lined up with the rows below. -->
+            <Grid Padding="12,0,28,0" ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="2*" />
+                    <ColumnDefinition Width="2*" />
+                    <ColumnDefinition Width="3*" />
+                    <ColumnDefinition Width="150" />
+                    <ColumnDefinition Width="40" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Japanese" Style="{StaticResource SecondaryTextStyle}" />
+                <TextBlock Grid.Column="1" Text="English" Style="{StaticResource SecondaryTextStyle}" />
+                <TextBlock Grid.Column="2" Text="Note for the translator" Style="{StaticResource SecondaryTextStyle}" />
+                <TextBlock Grid.Column="3" Text="In the game" Style="{StaticResource SecondaryTextStyle}" />
+            </Grid>
+
+            <ScrollViewer x:Name="TermScroller" Grid.Row="1" Padding="0,0,16,0" VerticalScrollBarVisibility="Auto">
+                <ItemsRepeater x:Name="TermList" ItemsSource="{x:Bind ViewModel.Terms, Mode=OneWay}">
+                    <ItemsRepeater.Layout>
+                        <StackLayout Spacing="4" />
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="vm:TermViewModel">
+                            <Grid Padding="12,8" ColumnSpacing="8" RowSpacing="4" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="2*" />
+                                    <ColumnDefinition Width="2*" />
+                                    <ColumnDefinition Width="3*" />
+                                    <ColumnDefinition Width="150" />
+                                    <ColumnDefinition Width="40" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBox Text="{x:Bind Source, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="ハル" AutomationProperties.Name="{x:Bind SourceName, Mode=OneWay}" />
+                                <TextBox Grid.Column="1" Text="{x:Bind Translation, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Haru" AutomationProperties.Name="{x:Bind TranslationName, Mode=OneWay}" />
+                                <TextBox Grid.Column="2" Text="{x:Bind Note, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Optional" AutomationProperties.Name="{x:Bind NoteName, Mode=OneWay}" />
+                                <StackPanel Grid.Column="3" VerticalAlignment="Center">
+                                    <HyperlinkButton
+                                        Padding="0"
+                                        Content="{x:Bind UseText, Mode=OneWay}"
+                                        Tag="{x:Bind Source, Mode=OneWay}"
+                                        Click="OnShowLines"
+                                        Visibility="{x:Bind HasUses, Mode=OneWay}"
+                                        ToolTipService.ToolTip="Show the lines with this term" />
+                                    <TextBlock Text="{x:Bind UseText, Mode=OneWay}" Style="{StaticResource SecondaryTextStyle}" Visibility="{x:Bind HasNoUses, Mode=OneWay}" />
+                                    <TextBlock
+                                        Text="{x:Bind MissingText, Mode=OneWay}"
+                                        Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                        TextWrapping="Wrap"
+                                        FontSize="12"
+                                        Visibility="{x:Bind app:Ui.Shown(MissingText), Mode=OneWay}" />
+                                </StackPanel>
+                                <Button
+                                    Grid.Column="4"
+                                    VerticalAlignment="Center"
+                                    Padding="8,6"
+                                    Click="OnRemove"
+                                    ToolTipService.ToolTip="Remove this term"
+                                    AutomationProperties.Name="{x:Bind RemoveName, Mode=OneWay}">
+                                    <FontIcon Glyph="&#xE74D;" FontSize="14" />
+                                </Button>
+                                <TextBlock
+                                    Grid.Row="1"
+                                    Grid.ColumnSpan="4"
+                                    Text="{x:Bind ProblemText, Mode=OneWay}"
+                                    Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                    TextWrapping="Wrap"
+                                    Visibility="{x:Bind HasProblems, Mode=OneWay}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</Page>

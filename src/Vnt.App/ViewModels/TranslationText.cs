@@ -53,9 +53,15 @@ internal static class TranslationText
             lines.Add($"Stopped before going over the maximum cost of ${settings.MaxCost:0.00} (maxCost in project.json). Translate again to continue.");
         }
 
-        lines.Add("Next: read the results in the translation folder, then build and install the patch to see them in the game.");
+        bool leftEmpty = result.Refused.Count + result.Failed.Count > 0;
+        lines.Add(leftEmpty
+            ? "Next: translate the lines left empty by hand, then build and install the patch to see them in the game."
+            : "Next: read the lines and correct them, then build and install the patch to see them in the game.");
         string text = PipelineText.Lines(lines);
-        return result.Refused.Count + result.Failed.Count > 0 || result.StoppedAtMaxCost ? PageMessage.Warning(text) : PageMessage.Success(text);
+        PageMessage message = leftEmpty || result.StoppedAtMaxCost ? PageMessage.Warning(text) : PageMessage.Success(text);
+        return leftEmpty
+            ? message.WithLink("Show the empty lines", AppPage.Lines, new LinesTarget(Status: Workflows.Editing.LineStatusFilter.RefusedOrFailed))
+            : message.WithLink("Review the lines", AppPage.Lines, new LinesTarget(Status: Workflows.Editing.LineStatusFilter.Machine));
     }
 
     /// <summary>What a run of speaker names did.</summary>
@@ -77,8 +83,9 @@ internal static class TranslationText
             lines.Add(usage);
         }
 
-        lines.Add("Next: check the names in names.json in the translation folder, then translate the lines.");
-        return result.Left.Count > 0 ? PageMessage.Warning(PipelineText.Lines(lines)) : PageMessage.Success(PipelineText.Lines(lines));
+        lines.Add("Next: check the names, then translate the lines.");
+        PageMessage message = result.Left.Count > 0 ? PageMessage.Warning(PipelineText.Lines(lines)) : PageMessage.Success(PipelineText.Lines(lines));
+        return message.WithLink("Check the names", AppPage.Names);
     }
 
     public const string NothingToTranslate =

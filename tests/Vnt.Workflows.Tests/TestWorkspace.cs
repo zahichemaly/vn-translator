@@ -20,8 +20,10 @@ internal sealed class TestWorkspace : IDisposable
 {
     public const string Key = "sk-fake-key-1234";
 
-    public TestWorkspace()
+    /// <param name="engine">The fake engine with other options, such as interface images; by default, the plain one.</param>
+    public TestWorkspace(FakeEngine? engine = null)
     {
+        Engine = engine ?? new FakeEngine();
         Temp = new TempDirectory();
         Services = new VntServices(
             new VntPaths(
@@ -37,7 +39,7 @@ internal sealed class TestWorkspace : IDisposable
 
     public TempDirectory Temp { get; }
 
-    public FakeEngine Engine { get; } = new();
+    public FakeEngine Engine { get; }
 
     public FakeTranslationProvider Provider { get; } = new();
 

@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Vnt.App.Views.TestRunPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:Vnt.App"
+    xmlns:controls="using:Vnt.App.Controls"
+    xmlns:vm="using:Vnt.App.ViewModels">
+
+    <Page.KeyboardAccelerators>
+        <KeyboardAccelerator Modifiers="Control" Key="S" Invoked="OnSaveInvoked" />
+    </Page.KeyboardAccelerators>
+
+    <Grid Padding="{StaticResource PagePadding}" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="Test patch" Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock
+                    Margin="0,4,0,0"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    TextWrapping="Wrap"
+                    Text="Fixed English the test patch puts into the game, to see how text looks there before translating. Dialogue cases replace the first lines of the test script, in this order." />
+            </StackPanel>
+            <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Orientation="Horizontal" Spacing="8">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock
+                        HorizontalAlignment="Right"
+                        Text="{x:Bind ViewModel.UnsavedText, Mode=OneWay}"
+                        Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                        Visibility="{x:Bind app:Ui.Shown(ViewModel.UnsavedText), Mode=OneWay}" />
+                    <TextBlock
+                        HorizontalAlignment="Right"
+                        Text="{x:Bind ViewModel.SaveWaitText, Mode=OneWay}"
+                        Style="{StaticResource SecondaryTextStyle}"
+                        Visibility="{x:Bind app:Ui.Shown(ViewModel.SaveWaitText), Mode=OneWay}" />
+                </StackPanel>
+                <Button Content="Read again" Command="{x:Bind ViewModel.Reload}" ToolTipService.ToolTip="Read test-run.json again, for changes made outside the app" />
+                <Button Command="{x:Bind ViewModel.Save}" Style="{StaticResource AccentButtonStyle}" ToolTipService.ToolTip="Save (Ctrl+S)" AutomationProperties.Name="Save">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE74E;" FontSize="14" />
+                        <TextBlock Text="Save" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="1" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Button Command="{x:Bind ViewModel.AddCase}" AutomationProperties.Name="Add a case">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon Glyph="&#xE710;" FontSize="14" />
+                    <TextBlock Text="Add a case" />
+                </StackPanel>
+            </Button>
+            <Button Grid.Column="1" Content="Start from the template" Command="{x:Bind ViewModel.UseTemplate}" ToolTipService.ToolTip="Replace the cases with the ones new projects get" />
+            <TextBlock Grid.Column="2" Margin="8,0,0,0" VerticalAlignment="Center" Text="{x:Bind ViewModel.CountText, Mode=OneWay}" Style="{StaticResource SecondaryTextStyle}" TextWrapping="Wrap" />
+        </Grid>
+
+        <StackPanel Grid.Row="2" Spacing="8">
+            <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}" AutomationProperties.Name="Reading the test cases" />
+            <controls:NoticeBar Message="{x:Bind ViewModel.Message, Mode=OneWay}" />
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="3" Padding="0,0,16,0" VerticalScrollBarVisibility="Auto">
+            <ItemsRepeater x:Name="CaseList" ItemsSource="{x:Bind ViewModel.Cases, Mode=OneWay}">
+                <ItemsRepeater.Layout>
+                    <StackLayout Spacing="8" />
+                </ItemsRepeater.Layout>
+                <ItemsRepeater.ItemTemplate>
+                    <DataTemplate x:DataType="vm:TestCaseViewModel">
+                        <Grid Padding="12" ColumnSpacing="8" RowSpacing="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="4">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" MaxWidth="200" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" MaxWidth="220" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock VerticalAlignment="Center" MinWidth="56" Text="{x:Bind Title, Mode=OneWay}" FontWeight="SemiBold" />
+                                <TextBox Grid.Column="1" Text="{x:Bind Id, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="ID" ToolTipService.ToolTip="The case's name in the test patch's report" AutomationProperties.Name="ID" />
+                                <ComboBox Grid.Column="2" MinWidth="150" ItemsSource="{x:Bind vm:TestCaseViewModel.KindOptions}" SelectedIndex="{x:Bind KindIndex, Mode=TwoWay}" AutomationProperties.Name="Kind" />
+                                <TextBox Grid.Column="3" Text="{x:Bind Speaker, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Speaker; empty for narration" Visibility="{x:Bind IsDialogue, Mode=OneWay}" AutomationProperties.Name="Speaker" />
+                                <TextBox Grid.Column="3" Text="{x:Bind Note, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Prefer a line whose note has" ToolTipService.ToolTip="Interface text: use a line whose note contains this, such as menu" Visibility="{x:Bind IsInterface, Mode=OneWay}" AutomationProperties.Name="Note" />
+                                <CheckBox Grid.Column="4" Content="Word-wrap" IsChecked="{x:Bind Wrap, Mode=TwoWay}" ToolTipService.ToolTip="Off: the game breaks the text where its window ends, as for a ruler of digits" />
+                                <StackPanel Grid.Column="6" Orientation="Horizontal" Spacing="4">
+                                    <Button Padding="8,6" Click="OnMoveUp" IsEnabled="{x:Bind CanMoveUp, Mode=OneWay}" ToolTipService.ToolTip="Move up" AutomationProperties.Name="Move up">
+                                        <FontIcon Glyph="&#xE70E;" FontSize="14" />
+                                    </Button>
+                                    <Button Padding="8,6" Click="OnMoveDown" IsEnabled="{x:Bind CanMoveDown, Mode=OneWay}" ToolTipService.ToolTip="Move down" AutomationProperties.Name="Move down">
+                                        <FontIcon Glyph="&#xE70D;" FontSize="14" />
+                                    </Button>
+                                    <Button Padding="8,6" Click="OnRemove" ToolTipService.ToolTip="Remove this case" AutomationProperties.Name="{x:Bind RemoveName, Mode=OneWay}">
+                                        <FontIcon Glyph="&#xE74D;" FontSize="14" />
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                            <TextBox
+                                Grid.Row="1"
+                                MinHeight="56"
+                                AcceptsReturn="True"
+                                TextWrapping="Wrap"
+                                PlaceholderText="The English, put into the game exactly as written"
+                                Text="{x:Bind EditorText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                AutomationProperties.Name="Text" />
+                            <TextBlock
+                                Grid.Row="2"
+                                Text="{x:Bind ProblemText, Mode=OneWay}"
+                                Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                TextWrapping="Wrap"
+                                Visibility="{x:Bind HasProblems, Mode=OneWay}" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
+        </ScrollViewer>
+    </Grid>
+</Page>

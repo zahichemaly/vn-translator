@@ -56,7 +56,13 @@ public sealed partial class MainWindow : Window
             page = AppPage.Projects;
         }
 
-        ContentFrame.Navigate(PageType(page), parameter);
+        if (!ContentFrame.Navigate(PageType(page), parameter))
+        {
+            // An editor with changes not saved asks first, and goes on with Resume once they're settled.
+            SelectPageItem();
+            return;
+        }
+
         if (replaceCurrent && ContentFrame.BackStack.Count > 0)
         {
             ContentFrame.BackStack.RemoveAt(ContentFrame.BackStack.Count - 1);
@@ -64,6 +70,28 @@ public sealed partial class MainWindow : Window
 
         AppTitleBar.IsBackButtonEnabled = ContentFrame.CanGoBack;
     }
+
+    /// <summary>Goes where the user was going before an editor asked about its changes not saved yet.</summary>
+    internal void Resume(Type page, object? parameter, NavigationMode mode)
+    {
+        if (mode == NavigationMode.Back && ContentFrame.CanGoBack)
+        {
+            ContentFrame.GoBack();
+        }
+        else if (mode == NavigationMode.Forward && ContentFrame.CanGoForward)
+        {
+            ContentFrame.GoForward();
+        }
+        else
+        {
+            ContentFrame.Navigate(page, parameter);
+        }
+
+        AppTitleBar.IsBackButtonEnabled = ContentFrame.CanGoBack;
+    }
+
+    /// <summary>Highlights the page shown in the pane again, after leaving it was called off.</summary>
+    internal void ShowPageInPane() => SelectPageItem();
 
     /// <summary>Goes back, or to the page when there's nothing to go back to.</summary>
     internal void GoBackOr(AppPage page)
@@ -108,6 +136,20 @@ public sealed partial class MainWindow : Window
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
         StorageFolder? folder = await picker.PickSingleFolderAsync();
         return folder?.Path;
+    }
+
+    /// <summary>Asks for a file of one of these types, such as ".png"; null when the user cancels.</summary>
+    internal async Task<string?> PickFileAsync(IReadOnlyList<string> types)
+    {
+        var picker = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.PicturesLibrary, ViewMode = PickerViewMode.Thumbnail };
+        foreach (string type in types)
+        {
+            picker.FileTypeFilter.Add(type);
+        }
+
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
+        StorageFile? file = await picker.PickSingleFileAsync();
+        return file?.Path;
     }
 
     private async Task StartAsync()
@@ -160,6 +202,7 @@ public sealed partial class MainWindow : Window
         Visibility shown = name is null ? Visibility.Collapsed : Visibility.Visible;
         ProjectHeader.Content = name;
         ProjectHeader.Visibility = shown;
+        EditItem.Visibility = shown;
         foreach ((AppPage page, NavigationViewItem item) in PaneItems())
         {
             if (AppPages.IsProjectPage(page))
@@ -191,6 +234,18 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private async void OnClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
+        // An editor's changes not saved yet: save them, drop them, or keep the window open.
+        if (!_closing && CurrentPage is IEditorPage { Editor.HasUnsavedChanges: true } editor)
+        {
+            args.Cancel = true;
+            if (await UnsavedChanges.SettleAsync(Content.XamlRoot, editor.Editor))
+            {
+                Close();
+            }
+
+            return;
+        }
+
         TranslationRun run = _session.Translation;
         if (_closing || !run.IsRunning)
         {
@@ -273,6 +328,12 @@ public sealed partial class MainWindow : Window
         (AppPage.Unpack, UnpackItem),
         (AppPage.GameContext, GameContextItem),
         (AppPage.Translate, TranslateItem),
+        (AppPage.Lines, LinesItem),
+        (AppPage.Names, NamesItem),
+        (AppPage.Glossary, GlossaryItem),
+        (AppPage.Brief, BriefItem),
+        (AppPage.Images, ImagesItem),
+        (AppPage.TestRun, TestRunItem),
         (AppPage.Review, ReviewItem),
         (AppPage.Build, BuildItem),
         (AppPage.ProjectSettings, ProjectSettingsItem),
@@ -351,6 +412,12 @@ public sealed partial class MainWindow : Window
         AppPage.Unpack => typeof(UnpackPage),
         AppPage.GameContext => typeof(GameContextPage),
         AppPage.Translate => typeof(TranslatePage),
+        AppPage.Lines => typeof(LinesPage),
+        AppPage.Names => typeof(NamesPage),
+        AppPage.Glossary => typeof(GlossaryPage),
+        AppPage.Brief => typeof(BriefPage),
+        AppPage.Images => typeof(ImagesPage),
+        AppPage.TestRun => typeof(TestRunPage),
         AppPage.Review => typeof(ReviewPage),
         AppPage.Build => typeof(BuildPage),
         AppPage.ProjectSettings => typeof(ProjectSettingsPage),
