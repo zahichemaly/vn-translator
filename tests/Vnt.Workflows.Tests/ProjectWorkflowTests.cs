@@ -1,13 +1,18 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Vnt.Cli.Tests.Fakes;
 using Vnt.Core;
+using Vnt.Core.Pipeline;
 using Vnt.Core.Projects;
 using Vnt.Core.Text;
+using Vnt.Workflows.Pipeline;
 using Vnt.Workflows.Projects;
 
 namespace Vnt.Workflows.Tests;
 
-/// <summary>Creating, listing and choosing projects, and their settings: <c>vnt init</c>, <c>projects</c>, <c>use</c>, <c>config</c>.</summary>
+/// <summary>
+/// Creating, listing, choosing and deleting projects, and their settings: <c>vnt init</c>, <c>projects</c>, <c>use</c>,
+/// <c>config</c>, and the app's Delete.
+/// </summary>
 [TestClass]
 public sealed class ProjectWorkflowTests
 {
@@ -77,6 +82,86 @@ public sealed class ProjectWorkflowTests
         await workspace.CreateProjectAsync();
         VntFix unknown = await TestWorkspace.FixOfAsync(() => ProjectWorkflow.UseAsync(workspace.Services, "Nope", None));
         Assert.AreEqual(VntFixAction.ChooseProject, unknown.Action);
+        VntFix delete = await TestWorkspace.FixOfAsync(() => ProjectWorkflow.DeleteAsync(workspace.Services, "Nope", None));
+        Assert.AreEqual(VntFixAction.ChooseProject, delete.Action);
+    }
+
+    [TestMethod]
+    public async Task Delete_RecyclesTheProjectsFolder_AndClearsTheActiveProject()
+    {
+        using var workspace = new TestWorkspace();
+        Project project = await workspace.CreateProjectAsync();
+        string[] gameFiles = Directory.GetFiles(project.Config.GameDirectory);
+
+        DeletePlan plan = await ProjectWorkflow.PlanDeleteAsync(workspace.Services, project.Name, None);
+        Assert.IsTrue(plan.IsActive);
+        Assert.IsFalse(plan.PatchInstalled);
+        Assert.IsTrue(plan.GameFolderFound);
+        Assert.IsNull(plan.Progress, "Nothing is unpacked yet.");
+
+        DeleteResult result = await ProjectWorkflow.DeleteAsync(workspace.Services, project.Name, None);
+
+        Assert.IsTrue(result.Deleted);
+        Assert.IsTrue(result.WasActive);
+        Assert.IsNull(result.Uninstalled);
+        CollectionAssert.AreEqual(new[] { project.Root }, workspace.Recycled);
+        Assert.AreEqual(0, (await ProjectWorkflow.ListAsync(workspace.Services, None)).Projects.Count);
+        VntFix none = await TestWorkspace.FixOfAsync(() => ProjectWorkflow.OpenAsync(workspace.Services, null, None));
+        Assert.AreEqual(VntFixAction.CreateProject, none.Action, "No project is active any more.");
+        CollectionAssert.AreEqual(gameFiles, Directory.GetFiles(project.Config.GameDirectory), "The game folder isn't touched.");
+    }
+
+    [TestMethod]
+    public async Task Delete_UninstallsTheProjectsPatchFirst()
+    {
+        using var workspace = new TestWorkspace();
+        Project project = await workspace.ExportedAsync();
+        string[] gameFiles = Directory.GetFiles(project.Config.GameDirectory).Order(StringComparer.Ordinal).ToArray();
+        FakeGame.Translate(TestWorkspace.Chapter1File(project), new() { ["scenario/ch01.fakescript#0001"] = "Good morning!" });
+        await PipelineWorkflow.ImportAsync(project, None);
+        await PipelineWorkflow.RepackAsync(workspace.Services, project, new RepackOptions(), None);
+        InstallResult installed = await PipelineWorkflow.InstallAsync(workspace.Services, project, None);
+
+        DeletePlan plan = await ProjectWorkflow.PlanDeleteAsync(workspace.Services, project.Name, None);
+        Assert.IsTrue(plan.PatchInstalled);
+        Assert.AreEqual(1, plan.Progress?.Translated);
+
+        DeleteResult result = await ProjectWorkflow.DeleteAsync(workspace.Services, project.Name, None);
+
+        Assert.IsTrue(result.Deleted);
+        CollectionAssert.AreEquivalent(installed.Installed.ToList(), result.Uninstalled?.Removed.ToList());
+        CollectionAssert.AreEqual(
+            gameFiles, Directory.GetFiles(project.Config.GameDirectory).Order(StringComparer.Ordinal).ToArray(), "The game is as it was.");
+        Assert.IsFalse(Directory.Exists(project.Root));
+    }
+
+    [TestMethod]
+    public async Task Delete_ThatTheUserCallsOff_KeepsTheProject()
+    {
+        using var workspace = new TestWorkspace();
+        Project project = await workspace.CreateProjectAsync();
+        workspace.KeepFoldersThatCantBeRecycled = true;
+
+        DeleteResult result = await ProjectWorkflow.DeleteAsync(workspace.Services, project.Name, None);
+
+        Assert.IsFalse(result.Deleted);
+        Assert.IsTrue(File.Exists(project.ConfigPath));
+        Assert.AreEqual(project.Name, (await ProjectWorkflow.OpenAsync(workspace.Services, null, None)).Name, "It's still active.");
+    }
+
+    [TestMethod]
+    public async Task Delete_OfAProjectHoldingItsGame_IsRefused()
+    {
+        using var workspace = new TestWorkspace();
+        Project project = await workspace.CreateProjectAsync();
+        string inside = Path.Combine(project.Root, "game");
+        Directory.Move(project.Config.GameDirectory, inside);
+        await SettingsWorkflow.SetGameFolderAsync(workspace.Services, project, inside, None);
+
+        await Assert.ThrowsExactlyAsync<VntException>(() => ProjectWorkflow.DeleteAsync(workspace.Services, project.Name, None));
+
+        Assert.AreEqual(0, workspace.Recycled.Count);
+        Assert.IsTrue(Directory.Exists(inside));
     }
 
     [TestMethod]

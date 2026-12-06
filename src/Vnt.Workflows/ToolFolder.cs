@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace Vnt.Workflows;
 
 /// <summary>
@@ -21,5 +23,28 @@ public static class ToolFolder
         string app = Path.TrimEndingDirectorySeparator(Path.GetFullPath(appDirectory));
         string? parent = Path.GetDirectoryName(app);
         return parent is not null && File.Exists(Path.Combine(parent, CliFileName)) ? parent : app;
+    }
+
+    /// <summary>
+    /// The version of the <c>vnt.exe</c> in the tool folder, such as "0.6.2" or "0.7.0-beta.1", read from the file
+    /// without running it; null when it isn't there or has no version.
+    /// </summary>
+    public static string? CliVersion(string toolDirectory)
+    {
+        string path = Path.Combine(toolDirectory, CliFileName);
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        string? version = FileVersionInfo.GetVersionInfo(path).ProductVersion;
+        if (string.IsNullOrWhiteSpace(version))
+        {
+            return null;
+        }
+
+        // Without the source revision that release builds add: "0.6.2+441ede4…".
+        int plus = version.IndexOf('+', StringComparison.Ordinal);
+        return plus >= 0 ? version[..plus] : version;
     }
 }

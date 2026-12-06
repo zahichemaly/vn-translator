@@ -9,8 +9,9 @@ using Vnt.Translation.Http;
 namespace Vnt.Workflows;
 
 /// <summary>
-/// What the workflows depend on: the folders, the engines and AI providers vnt ships with, environment variables and
-/// VNDB. Tests swap in temporary folders, a fake engine, a fake provider and their own environment variables.
+/// What the workflows depend on: the folders, the engines and AI providers vnt ships with, environment variables, VNDB
+/// and the Recycle Bin. Tests swap in temporary folders, a fake engine, a fake provider and their own environment
+/// variables.
 /// </summary>
 public sealed record VntServices(VntPaths Paths, EngineRegistry Engines)
 {
@@ -25,6 +26,9 @@ public sealed record VntServices(VntPaths Paths, EngineRegistry Engines)
 
     /// <summary>VNDB, for the game's story and characters.</summary>
     public VndbClient Vndb { get; init; } = new(JsonHttp.Shared);
+
+    /// <summary>Moves a deleted project's folder to the Recycle Bin; false when the user keeps it (<see cref="RecycleBin.Move"/>).</summary>
+    public Func<string, bool> MoveToRecycleBin { get; init; } = RecycleBin.Move;
 
     /// <summary>The engines vnt supports.</summary>
     public static EngineRegistry DefaultEngines() => new([new KiriKiriEngine(), new ShiinaRioEngine()]);

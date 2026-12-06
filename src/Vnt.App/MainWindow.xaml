@@ -3,7 +3,7 @@
     x:Class="Vnt.App.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="VN Translator">
+    Title="VN Translator App">
 
     <Window.SystemBackdrop>
         <MicaBackdrop />
@@ -16,10 +16,11 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- The title bar: the back button, the icon and the name; the caption buttons draw on the right. -->
+        <!-- The title bar: the back button, the icon, the name and the app's version; the caption buttons draw on the right. -->
         <TitleBar
             x:Name="AppTitleBar"
-            Title="VN Translator"
+            Title="VN Translator App"
+            Subtitle="{x:Bind AppVersion}"
             IsBackButtonVisible="True"
             IsBackButtonEnabled="False"
             BackRequested="OnBackRequested">

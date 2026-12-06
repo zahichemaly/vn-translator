@@ -176,6 +176,36 @@
                     <controls:NoticeBar Message="{x:Bind ViewModel.ModelMessage, Mode=OneWay}" />
                 </StackPanel>
             </Border>
+
+            <!-- Deleting the project. -->
+            <Border x:Name="DeleteSection" Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="8">
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Delete this project" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock
+                                Text="Moves the project's folder, with its translations, to the Recycle Bin. An installed patch is uninstalled first; the game itself isn't deleted."
+                                Style="{StaticResource SecondaryTextStyle}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Button
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            Command="{x:Bind ViewModel.DeleteProject}"
+                            AutomationProperties.Name="Delete this project…">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE74D;" FontSize="14" />
+                                <TextBlock Text="Delete…" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                    <controls:NoticeBar Message="{x:Bind ViewModel.DeleteMessage, Mode=OneWay}" />
+                </StackPanel>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </Page>

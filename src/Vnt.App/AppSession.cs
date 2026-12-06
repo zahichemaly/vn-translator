@@ -65,6 +65,15 @@ public sealed partial class AppSession : ObservableObject
     /// <summary>Shows a project that is already the active one: just created, or the active one at start.</summary>
     public void Show(Project project) => Project = project;
 
+    /// <summary>Closes the named project, if it's the open one: it was deleted.</summary>
+    public void CloseProject(string name)
+    {
+        if (string.Equals(Project?.Name, name, StringComparison.OrdinalIgnoreCase))
+        {
+            Project = null;
+        }
+    }
+
     /// <summary>Reads the open project's project.json again, for changes made with <c>vnt.exe</c> meanwhile.</summary>
     public async Task<Project> ReloadProjectAsync()
     {

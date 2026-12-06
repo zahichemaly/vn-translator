@@ -42,6 +42,8 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
   - **Pages:** `Views/`, each with its view-model in `ViewModels/`, which calls only `Vnt.Workflows`.
   - **`AppSession`:** the open project, and the gate that lets one change run at a time, off the UI thread.
   - **`Fixes.cs`:** the button and the page for each `VntFix` action.
+  - **Its own version:** `<Version>` in `Vnt.App.csproj`. `vnt.exe` and the libraries use `Directory.Build.props`'s,
+    which release tags follow.
 - **`tests/`:** MSTest projects. `tests/Shared/` is compiled into each of them. The game map (`tests/games.json`),
   read by `tests/Shared/TestGames.cs`, tells the real-game tests where each test game is. Fakes are in
   `tests/Vnt.Cli.Tests/Fakes`. The fake AI provider (`tests/Vnt.Translation.Tests/FakeTranslationProvider.cs`) is

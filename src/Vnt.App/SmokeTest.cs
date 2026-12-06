@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Text;
 using Vnt.App.ViewModels;
 using Vnt.Core.Projects;
+using Vnt.Workflows;
 using Vnt.Workflows.Projects;
 
 namespace Vnt.App;
@@ -54,6 +55,7 @@ internal static class SmokeTest
         var text = new StringBuilder();
         text.AppendLine(CultureInfo.InvariantCulture, $"started: {(problems.Count == 0 ? "yes" : "with a problem")}");
         text.AppendLine(CultureInfo.InvariantCulture, $"version: {Version()}");
+        text.AppendLine(CultureInfo.InvariantCulture, $"vnt.exe version: {ToolFolder.CliVersion(session.ToolDirectory) ?? "no vnt.exe"}");
         text.AppendLine(CultureInfo.InvariantCulture, $"tool folder: {session.ToolDirectory}");
         text.AppendLine(CultureInfo.InvariantCulture, $"milliseconds to show the first page: {started.TotalMilliseconds:0}");
         foreach (string line in lines.Concat(problems.Select(p => $"problem: {p}")))

@@ -37,6 +37,9 @@ public sealed partial class ProjectsViewModel : PageViewModel
 
     public RelayCommand NewProject { get; }
 
+    /// <summary>Asks whether to delete a project, given what deleting it does; the page shows the question.</summary>
+    public Func<DeletePlan, Task<bool>>? AskToDelete { get; set; }
+
     public async Task LoadAsync(object? parameter)
     {
         if (parameter is PageMessage message)
@@ -57,7 +60,7 @@ public sealed partial class ProjectsViewModel : PageViewModel
         }
 
         _projectsDirectory = list.ProjectsDirectory;
-        _projects = list.Projects.Select(p => new ProjectCardViewModel(p, OpenAsync)).ToList();
+        _projects = list.Projects.Select(p => new ProjectCardViewModel(p, OpenAsync, DeleteAsync)).ToList();
         Subtitle = _projects.Count switch
         {
             0 => $"No projects yet in {list.ProjectsDirectory}",
@@ -95,6 +98,21 @@ public sealed partial class ProjectsViewModel : PageViewModel
         {
             await Session.OpenProjectAsync(card.Name);
             App.Shell.Navigate(AppPage.Overview);
+        }
+        catch (Exception ex) when (PageMessage.IsExpected(ex))
+        {
+            Message = PageMessage.Error(ex);
+        }
+    }
+
+    private async Task DeleteAsync(ProjectCardViewModel card)
+    {
+        try
+        {
+            if (await ProjectDeletion.RunAsync(Session, card.Name, AskToDelete) is { } outcome)
+            {
+                await LoadAsync(outcome.Message);
+            }
         }
         catch (Exception ex) when (PageMessage.IsExpected(ex))
         {

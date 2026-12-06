@@ -306,6 +306,9 @@ other engines can be added later without changing the core.
     estimate, check and prompt, batches, and a run that goes on when the page is left. A trial run was cancelled
     midway and resumed in the app, with a local server and with Anthropic. A rejected key or retired model now
     offers its own fix.
+  - **After 9.4** (2026-12-06): the app has its own version (0.0.1), shown in the title bar and beside the CLI's in
+    Settings, and a project can be deleted in the app: its patch is uninstalled first and its folder goes to the
+    Recycle Bin.
   - **Next:** 9.5: shipping and docs, the app in the release zip, `vnt app`, and a "Desktop app" guide.
 
 | Topic | Decision |

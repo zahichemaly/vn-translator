@@ -19,6 +19,12 @@
                         <MenuFlyoutItem Text="Open" Command="{x:Bind Open}" />
                         <MenuFlyoutItem Text="Open the project folder" Command="{x:Bind OpenProjectFolder}" />
                         <MenuFlyoutItem Text="Open the game folder" Command="{x:Bind OpenGameFolder}" />
+                        <MenuFlyoutSeparator />
+                        <MenuFlyoutItem Text="Delete…" Command="{x:Bind Delete}">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE74D;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
                     </MenuFlyout>
                 </Button.ContextFlyout>
                 <Grid RowSpacing="10">

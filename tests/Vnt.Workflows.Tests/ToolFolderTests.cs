@@ -1,3 +1,4 @@
+using System.Reflection;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Vnt.Testing;
 
@@ -35,5 +36,28 @@ public sealed class ToolFolderTests
         string given = temp.CreateDirectory("debug");
 
         Assert.AreEqual(given, ToolFolder.Find(app, given + Path.DirectorySeparatorChar));
+    }
+
+    [TestMethod]
+    public void CliVersion_IsReadFromVntExe_WithoutTheSourceRevision()
+    {
+        using var temp = new TempDirectory();
+        Assert.IsNull(ToolFolder.CliVersion(temp.Root), "No vnt.exe in the folder.");
+
+        // Any file with a version resource will do: this test assembly's own, renamed.
+        Assembly assembly = typeof(ToolFolderTests).Assembly;
+        File.Copy(assembly.Location, Path.Combine(temp.Root, ToolFolder.CliFileName));
+        string expected = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
+
+        Assert.AreEqual(expected, ToolFolder.CliVersion(temp.Root));
+    }
+
+    [TestMethod]
+    public void CliVersion_OfAFileWithoutOne_IsNull()
+    {
+        using var temp = new TempDirectory();
+        File.WriteAllText(Path.Combine(temp.Root, ToolFolder.CliFileName), "");
+
+        Assert.IsNull(ToolFolder.CliVersion(temp.Root));
     }
 }

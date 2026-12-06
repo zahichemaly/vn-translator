@@ -3,7 +3,8 @@
 **Status:** 9.0, the spike, is done (2026-12-05); 9.1, `Vnt.Workflows`, 9.2, the shell, projects and settings,
 9.3, the pipeline pages, and 9.4, the AI pages, are done (2026-12-06), on the `desktop-app` branch; see
 [Spike results](#spike-results-90), [Workflows results](#workflows-results-91), [Shell results](#shell-results-92),
-[Pipeline results](#pipeline-results-93) and [AI results](#ai-results-94).
+[Pipeline results](#pipeline-results-93) and [AI results](#ai-results-94). Two enhancements followed: the app's own
+version, and deleting a project; see [Enhancements after 9.4](#enhancements-after-94).
 - **Settled:** every decision is made (see [Decisions](#decisions)). The app, `vnt-app.exe`, uses the Windows App
   SDK from NuGet and ships self-contained, as a folder of files beside `vnt.exe`.
 - **Mockups:** all five approved (2026-12-06); see [Mockups](#mockups).
@@ -23,6 +24,40 @@ Five clickable screens, all approved (2026-12-06), which 9.2 to 9.4 build in XAM
   install".
 - **Not drawn:** check the game, unpack, game context, review, the settings pages and the editors. They reuse the
   same parts.
+
+## Enhancements after 9.4
+
+Asked for after 9.4 (2026-12-06), before 9.5.
+
+- **Two versions:** the app has its own, 0.0.1, in `Vnt.App.csproj`; `vnt.exe` and the libraries keep theirs (0.6.2)
+  in `Directory.Build.props`.
+  - **The title bar** shows "VN Translator App 0.0.1", and so do Task Manager and the taskbar.
+  - **The Settings footer** shows the app's version, then the CLI's: "VN Translator App 0.0.1 · vnt CLI 0.6.2". The
+    CLI's is read from the version resource of the `vnt.exe` in the tool folder, or says there's no `vnt.exe` there.
+  - **The smoke test** reports both.
+  - **Release tags** still follow the CLI's version; the release notes give the app's (settled in 9.5).
+- **Deleting a project:** "Delete…" in a project card's menu (right-click), and a card at the end of Project settings.
+  - **The question first:** the folder that goes to the Recycle Bin and the lines translated in it, whether the patch
+    is uninstalled first, that the game isn't deleted, and whether it's the CLI's active project. Cancel is the
+    default button.
+  - **The patch first:** an installed patch is uninstalled before the folder goes, since the project's `backup\`
+    holds the game files the patch replaced. Without the game folder, the dialog says the patch can't be uninstalled.
+  - **The Recycle Bin:** the folder is moved there (`SHFileOperationW` with undo), so it can be restored. Where Windows
+    can't recycle it, such as on a network drive, it asks whether to delete it for good; no keeps the project.
+  - **Afterwards:** the CLI's active project is cleared when it was this one, the project's pages leave the pane,
+    and back doesn't return to them.
+  - **Refused:** when the game folder is inside the project's folder.
+  - **No CLI command yet:** `ProjectWorkflow.PlanDeleteAsync` and `DeleteAsync` are ready for one.
+- **Library additions:** `ToolFolder.CliVersion`, `ProjectWorkflow.PlanDeleteAsync` and `DeleteAsync`, and
+  `RecycleBin.Move`, which `VntServices.MoveToRecycleBin` calls. Tests swap that out, so they never use the real
+  Recycle Bin.
+- **Checked in the app:** UI Automation in a temporary tool folder with three small projects, on the debug and the
+  published app. One was deleted from Project settings; another was cancelled, then deleted, from its card's menu.
+  Both folders went to the Recycle Bin, and the active project was cleared. The footer showed both versions beside
+  the debug `vnt.exe`, and the published smoke test reported 0.0.1 and 0.6.2.
+- **Tests:** `Vnt.Workflows.Tests` has 46: the CLI's version read from a file, and deleting a project (the folder
+  recycled and the active project cleared, the patch uninstalled first, the user keeping it, a project holding its
+  game refused, and an unknown name's fix). All 706 tests passed.
 
 ## AI results (9.4)
 
@@ -381,14 +416,14 @@ vnt-<version>-win-x64.zip   unzipped into a folder of the user's choice, such as
 ### The executable's name: `vnt-app.exe`
 
 - **Decided** (2026-12-05): `vnt-app.exe`. It sits with `vnt.exe` as its app, is easy to type, and has no space.
-- **What people see:** the window title, the taskbar, Task Manager and the Start menu all show "VN Translator",
+- **What people see:** the window title, the taskbar, Task Manager and the Start menu all show "VN Translator App",
   from the exe's description and the shortcut's name.
 - **In the project:** the project stays `src/Vnt.App`; its `AssemblyName` is `vnt-app`, as `Vnt.Cli`'s is `vnt`.
 
 ### Starting the app
 
 - **The first time:** open `app\vnt-app.exe`. The release notes and the getting-started guide say so.
-- **A Start menu entry:** on first start, the app offers to add "VN Translator" to the Start menu, for this Windows
+- **A Start menu entry:** on first start, the app offers to add "VN Translator App" to the Start menu, for this Windows
   user only and without admin rights. Settings can remove it again.
 - **From a terminal:** `vnt app` opens the app on the active project. It's a small new command.
 - **Double-clicking `vnt.exe`:** today that only flashes the help, which is gone before anyone can read it. Instead,
@@ -553,9 +588,13 @@ follow in 9.6.
 - **Self-contained** (2026-12-05): the app carries the .NET runtime and the Windows App SDK, so users install
   nothing, as with `vnt.exe`. The download is larger than relying on the Windows App Runtime, which users would
   have had to install once.
-- **The exe's name** (2026-12-05): `vnt-app.exe`, shown as "VN Translator" (see
+- **The exe's name** (2026-12-05): `vnt-app.exe`, shown as "VN Translator App" (see
   [The executable's name](#the-executables-name-vnt-appexe)).
 - **Double-clicking `vnt.exe`** (2026-12-05): it opens the app; in a terminal, `vnt` still prints the help (see
   [Starting the app](#starting-the-app)).
 - **Editors after the first release** (2026-12-05): the first release with the app has every command (9.0 to 9.5),
   and the editors come next, in 9.6.
+- **Two versions** (2026-12-06): the app has its own version, from 0.0.1, in `Vnt.App.csproj`. `vnt.exe` and the
+  libraries keep theirs in `Directory.Build.props`, and release tags follow `vnt.exe`'s.
+- **Deleting a project** (2026-12-06): in the app only, for now. Its patch is uninstalled first and its folder goes
+  to the Recycle Bin; the game folder is never otherwise touched.

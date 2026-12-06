@@ -42,6 +42,9 @@ public sealed partial class ProjectSettingsViewModel : PageViewModel
     private string _typedModel = "";
     private PageMessage? _modelMessage;
 
+    // Deleting the project.
+    private PageMessage? _deleteMessage;
+
     public ProjectSettingsViewModel(AppSession session)
         : base(session)
     {
@@ -54,6 +57,16 @@ public sealed partial class ProjectSettingsViewModel : PageViewModel
         SaveWrap = new AsyncCommand(SaveWrapAsync, () => IsWrapOn);
         LoadModels = new AsyncCommand(LoadModelsAsync, () => _project is not null && ProviderIndex >= 0);
         SaveModel = new AsyncCommand(SaveModelAsync, () => _project is not null && ProviderIndex >= 0);
+        DeleteProject = new AsyncCommand(DeleteProjectAsync, () => _project is not null);
+    }
+
+    /// <summary>Asks whether to delete the project, given what deleting it does; the page shows the question.</summary>
+    public Func<DeletePlan, Task<bool>>? AskToDelete { get; set; }
+
+    public PageMessage? DeleteMessage
+    {
+        get => _deleteMessage;
+        private set => Set(ref _deleteMessage, value);
     }
 
     public string GameFolder
@@ -240,6 +253,8 @@ public sealed partial class ProjectSettingsViewModel : PageViewModel
 
     public AsyncCommand SaveModel { get; }
 
+    public AsyncCommand DeleteProject { get; }
+
     private ITranslationProvider? Provider => ProviderIndex >= 0 && ProviderIndex < Providers.Count ? Providers[ProviderIndex] : null;
 
     public async Task LoadAsync()
@@ -261,9 +276,39 @@ public sealed partial class ProjectSettingsViewModel : PageViewModel
         int index = providerId is null ? 0 : Providers.ToList().FindIndex(p => string.Equals(p.Id, providerId, StringComparison.OrdinalIgnoreCase));
         ProviderIndex = Math.Max(index, 0);
         ContextTokens = _project.Config.Translation?.ModelInfo?.ContextTokens ?? ModelWorkflow.DefaultLocalContextTokens;
-        foreach (AsyncCommand command in new[] { ChangeGameFolder, DetectWrap, LoadModels, SaveModel })
+        foreach (AsyncCommand command in new[] { ChangeGameFolder, DetectWrap, LoadModels, SaveModel, DeleteProject })
         {
             command.Refresh();
+        }
+    }
+
+    private async Task DeleteProjectAsync()
+    {
+        if (_project is not { } project)
+        {
+            return;
+        }
+
+        try
+        {
+            if (await ProjectDeletion.RunAsync(Session, project.Name, AskToDelete) is not { } outcome)
+            {
+                return;
+            }
+
+            if (outcome.Deleted)
+            {
+                // Back doesn't return to the deleted project's settings.
+                App.Shell.Navigate(AppPage.Projects, outcome.Message, replaceCurrent: true);
+            }
+            else
+            {
+                DeleteMessage = outcome.Message;
+            }
+        }
+        catch (Exception ex) when (PageMessage.IsExpected(ex))
+        {
+            DeleteMessage = PageMessage.Error(ex);
         }
     }
 

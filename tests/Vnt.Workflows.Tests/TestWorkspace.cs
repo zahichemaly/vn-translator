@@ -31,6 +31,7 @@ internal sealed class TestWorkspace : IDisposable
             Providers = new ProviderRegistry([Provider]),
             Environment = name => EnvironmentVariables.GetValueOrDefault(name),
             Vndb = new VndbClient(JsonHttp.Create(VndbFixtures.Handler())),
+            MoveToRecycleBin = MoveToFakeRecycleBin,
         };
     }
 
@@ -44,6 +45,12 @@ internal sealed class TestWorkspace : IDisposable
     public Dictionary<string, string> EnvironmentVariables { get; } = new(StringComparer.Ordinal);
 
     public VntServices Services { get; }
+
+    /// <summary>Folders the workflows moved to the Recycle Bin. The tests never use the real one: the folders are deleted.</summary>
+    public List<string> Recycled { get; } = [];
+
+    /// <summary>Plays the user who, asked whether to delete a folder for good, keeps it.</summary>
+    public bool KeepFoldersThatCantBeRecycled { get; set; }
 
     /// <summary>A project for a new fake game, as <c>vnt init</c> creates it.</summary>
     public async Task<Project> CreateProjectAsync()
@@ -83,4 +90,16 @@ internal sealed class TestWorkspace : IDisposable
     }
 
     public void Dispose() => Temp.Dispose();
+
+    private bool MoveToFakeRecycleBin(string folder)
+    {
+        if (KeepFoldersThatCantBeRecycled)
+        {
+            return false;
+        }
+
+        Directory.Delete(folder, recursive: true);
+        Recycled.Add(folder);
+        return true;
+    }
 }

@@ -41,6 +41,9 @@ public sealed partial class MainWindow : Window
         _ = StartAsync();
     }
 
+    /// <summary>The app's version, beside its name in the title bar.</summary>
+    public string AppVersion { get; } = SmokeTest.Version();
+
     /// <summary>The page shown now.</summary>
     internal IAppPage? CurrentPage => ContentFrame.Content as IAppPage;
 

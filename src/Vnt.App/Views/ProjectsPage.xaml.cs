@@ -12,6 +12,7 @@ public sealed partial class ProjectsPage : Page, IAppPage
     public ProjectsPage()
     {
         InitializeComponent();
+        ViewModel.AskToDelete = plan => DeleteProjectDialog.AskAsync(XamlRoot, plan);
     }
 
     public ProjectsViewModel ViewModel { get; } = new(App.Session);

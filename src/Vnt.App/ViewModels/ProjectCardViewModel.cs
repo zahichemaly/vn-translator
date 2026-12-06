@@ -16,7 +16,7 @@ public sealed partial class ProjectCardViewModel : ObservableObject
     private double _percent;
     private bool _hasProgress;
 
-    public ProjectCardViewModel(ProjectSummary summary, Func<ProjectCardViewModel, Task> open)
+    public ProjectCardViewModel(ProjectSummary summary, Func<ProjectCardViewModel, Task> open, Func<ProjectCardViewModel, Task> delete)
     {
         _project = summary.Project;
         Name = _project.Name;
@@ -27,6 +27,7 @@ public sealed partial class ProjectCardViewModel : ObservableObject
         Open = new AsyncCommand(() => open(this));
         OpenProjectFolder = new RelayCommand(() => Ui.OpenFolder(_project.Root));
         OpenGameFolder = new RelayCommand(() => Ui.OpenFolder(GameDirectory));
+        Delete = new AsyncCommand(() => delete(this));
     }
 
     public string Name { get; }
@@ -80,6 +81,9 @@ public sealed partial class ProjectCardViewModel : ObservableObject
     public RelayCommand OpenProjectFolder { get; }
 
     public RelayCommand OpenGameFolder { get; }
+
+    /// <summary>Asks, then uninstalls the project's patch and moves its folder to the Recycle Bin.</summary>
+    public AsyncCommand Delete { get; }
 
     /// <summary>Reads the project's progress and the game's title, off the UI thread.</summary>
     public async Task LoadDetailsAsync()
