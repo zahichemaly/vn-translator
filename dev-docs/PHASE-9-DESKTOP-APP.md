@@ -68,8 +68,14 @@ Asked for after 9.4 (2026-12-06), before 9.5.
   - **The folder's name doesn't matter to vnt:** `ToolFolder` checks the folder above the app for `vnt.exe`.
   - **Checked:** the published app in a `vnt.exe` + `bin\` folder used `vnt.exe`'s folder, and its smoke test opened
     every page of the debug CLI's active project.
-  - **Left as they are:** the 25 `.winmd` files (2.3 MB), `createdump.exe` and `RestartAgent.exe`. The app may not
-    need them, but that's untested.
+  - **Kept** (decided 2026-12-06): the 25 `.winmd` files (2.4 MB), `createdump.exe` and `RestartAgent.exe`, 27 files
+    and 2.5 MB in all.
+    - **The two exes aren't needed:** `createdump.exe` writes crash dumps only when `DOTNET_DbgEnableMiniDump` is set,
+      and `RestartAgent.exe` serves `AppInstance.Restart()`, which the app never calls. Removing them saves too
+      little to bother.
+    - **The `.winmd` files probably aren't needed:** the app finds WinUI's classes through the 942 entries in its
+      manifest. But Windows can still read them in rare cases, and Microsoft doesn't document removing them, so a
+      crash in some rarely used path would cost more than 2.4 MB saves.
   - **Old build folders** keep the language folders until they're cleaned: an incremental build doesn't delete them.
   - **Shipping:** 9.5's release workflow puts the app in `bin\` of the zip.
 
