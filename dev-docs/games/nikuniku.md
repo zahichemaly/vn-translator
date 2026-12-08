@@ -91,6 +91,30 @@ The readme gives that patch's line counts (17,394 lines, 23 choices), which matc
 - **The patch** is encrypted with the same keys, each file with its own Adler-32, like SINCLIENT's. Checked in the
   game (see "In-game test", test 4).
 
+### The earlier English patch's v1.0 and the plugin's decoy block (2026-12-08)
+
+That project's released `patch2.xp3` (v1.0, dated 2026-10-28, 185 files: 69 scenarios, 99 pictures and the interface
+scripts) stops the game at start-up with "ANSI 文字列を UNICODE 文字列に変換できません…". The console log puts it at
+`Initialize.tjs` line 263, loading `Config.tjs`, the first patched file the game reads.
+
+- **Why:** its files are encrypted with the game's scheme (mask 0x17B, offset 0x35A, the same orders) but with the
+  plugin's visible control block, the decoy described above. All 185 decrypt to their Adler-32 with it; with the block
+  the game uses, only 7 do. The game turns `Config.tjs` into bytes that aren't Shift-JIS, and KiriKiri reads a script
+  without a BOM as Shift-JIS, so it stops on the conversion.
+- **Its earlier `patch.xp3`** (69 scenarios) used the right block: all 69 files pass.
+- **The fix:** decrypt each file with the decoy block (nothing is lost: every checksum passes) and encrypt it again
+  with GARbro's block. Rebuilt that way with `Xp3Writer`, all 185 files read back with the game's keys, identical.
+- **The second problem, once the game could read it:** "ストレージ pkeycheck.tjs が見つかりません", then the game exits.
+  The patch's `Config.tjs` turns on the product-key check (`@set (CHECK_PRODUCTKEY=1)`, commented out in the
+  original), so `main/default.tjs` runs `pkeycheck.tjs`, which isn't in any of the game's archives. A second instance
+  started while that box is open only says the game is already running.
+- **Its other script changes are deliberate:** interface layer sizes in the `uipsd/*.csv` files, for the English
+  pictures; the romaji window title in `custom.tjs`; one track title without commas in `soundlist.csv`.
+- **Rebuilt with the check commented out again,** the patch's `Config.tjs` differs from the original in one
+  translated line. Not yet checked in the game.
+- **For vnt:** a block found in the plugin can be a decoy, so keys must pass the archives' checksums before a patch is
+  encrypted with them, as `CxdecKeySearch` and `CxdecKnownBlocks` already require.
+
 ## Scripts
 
 | Kind | Where | Count | Format |
