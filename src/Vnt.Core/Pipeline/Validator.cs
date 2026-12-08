@@ -81,7 +81,7 @@ public sealed class Validator
                     shownKeys.Add((file.Script, unit));
                 }
 
-                LineCheck check = checker.Check(format, unit, unit.Translation);
+                LineCheck check = checker.Check(format, unit, unit.FinalText);
                 issues.AddRange(check.Problems.Select(p => new ValidationIssue(p.Severity, file.Script, unit.Id, p.Message)));
                 split += check.Split ? 1 : 0;
                 shrunk += check.Shrunk ? 1 : 0;
@@ -92,8 +92,8 @@ public sealed class Validator
         var firstShown = new Dictionary<string, (string Script, string Translation)>(StringComparer.Ordinal);
         foreach ((string script, TextUnit unit) in shownKeys.OrderBy(s => s.Script, StringComparer.Ordinal))
         {
-            if (!firstShown.TryAdd(unit.Source, (script, unit.Translation))
-                && firstShown[unit.Source] is var first && first.Translation != unit.Translation)
+            if (!firstShown.TryAdd(unit.Source, (script, unit.FinalText))
+                && firstShown[unit.Source] is var first && first.Translation != unit.FinalText)
             {
                 issues.Add(new ValidationIssue(IssueSeverity.Warning, script, unit.Id,
                     $"'{unit.Source}' is translated as '{first.Translation}' in {first.Script}, and the game shows that one everywhere"));

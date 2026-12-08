@@ -77,6 +77,31 @@ public sealed class TranslationRunnerTests
     }
 
     [TestMethod]
+    public async Task LinesWithReviewedText_AreSentOnlyWhenReviewedOnesAre_AndKeepIt()
+    {
+        using var temp = new TempDirectory();
+        Project project = await CreateAsync(temp);
+        WriteTranslationFile(project, Script,
+            Unit("ch01#0", "うん。", order: 1) with { Reviewed = "Yeah." },
+            Unit("ch01#1", "またね。", order: 2, translation: "See you.", status: TranslationStatus.Machine) with { Reviewed = "Bye!" },
+            Unit("ch01#2", "行こう。", order: 3));
+
+        TranslateResult empty = await Runner(project, new FakeTranslationProvider()).RunAsync(new TranslateOptions(), CancellationToken.None);
+        TranslateResult machine = await Runner(project, new FakeTranslationProvider())
+            .RunAsync(new TranslateOptions(Retranslate: true), CancellationToken.None);
+        TranslateResult everything = await Runner(project, new FakeTranslationProvider())
+            .RunAsync(new TranslateOptions(Retranslate: true, IncludeReviewed: true), CancellationToken.None);
+
+        Assert.AreEqual(1, empty.Selected, "Reviewed text alone is English for the game: only the empty line is sent.");
+        Assert.AreEqual(1, machine.Selected, "A machine line with reviewed text counts as reviewed.");
+        Assert.AreEqual(3, everything.Selected);
+        TranslationFile file = ReadTranslationFile(project, Script);
+        CollectionAssert.AreEqual(new[] { "Yeah.", "Bye!", "" }, file.Units.Select(u => u.Reviewed).ToList(), "Reviewed text is never replaced.");
+        Assert.AreNotEqual("See you.", file.Units[1].Translation, "The translation beside it was redone.");
+        Assert.AreEqual("Bye!", file.Units[1].FinalText);
+    }
+
+    [TestMethod]
     public async Task RefusedRequests_AreSplit_SoOnlyTheTriggeringLineIsLeftEmpty()
     {
         using var temp = new TempDirectory();

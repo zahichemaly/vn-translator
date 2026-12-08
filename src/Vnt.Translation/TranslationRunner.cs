@@ -109,11 +109,11 @@ public sealed partial class TranslationRunner
 
     private static List<TranslationBatch> Plan(List<ScriptFile> files, TranslationSettings? settings, PromptBuilder prompt, TranslateOptions options)
     {
-        // Empty lines always; lines an earlier run wrote only with --retranslate; lines a person wrote only when
-        // reviewed lines are included too.
+        // Empty lines always; lines an earlier run wrote only with --retranslate; lines a person wrote or reviewed
+        // only when reviewed lines are included too. A line's reviewed text is never replaced: only its translation is.
         bool Selected(TextUnit unit) =>
-            string.IsNullOrEmpty(unit.Translation)
-            || (options.Retranslate && (unit.Status == TranslationStatus.Machine || options.IncludeReviewed));
+            !unit.IsTranslated
+            || (options.Retranslate && (unit.EffectiveStatus == TranslationStatus.Machine || options.IncludeReviewed));
 
         List<TextUnit> sample = files.SelectMany(f => f.Units).Where(Selected).Take(200).ToList();
         (int batchLines, int contextLines) = BatchPlanner.FitToContext(

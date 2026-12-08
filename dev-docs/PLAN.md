@@ -321,6 +321,12 @@ other engines can be added later without changing the core.
   - **After 9.5** (2026-12-08): `vnt delete` deletes a project from the command line, with the app's workflow. It
     deletes the active project (or the one named with `--project`), says what will happen and asks first; `--yes`
     skips the question, and without a terminal it deletes nothing unless `--yes` is given.
+  - **Reviewed text** (2026-12-08): each line of the translation files has a `reviewed` field, empty by default,
+    for a person's corrected English beside the translation. When it's filled, `repack`, `validate` and `import`'s
+    placeholder check use it in place of `translation`, and the line counts as reviewed (`TextUnit.EffectiveStatus`),
+    while `status` keeps describing `translation`. `vnt translate` never changes it and doesn't send lines with it
+    unless asked. Older files without the field read it as empty. The app's Lines editor has a Reviewed box beside
+    the translation, and its list shows the English the game will show.
 
 | Topic | Decision |
 |---|---|

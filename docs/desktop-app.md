@@ -58,8 +58,13 @@ The pages under **Edit** replace a text editor for the project's files.
 - **Lines:** every line of every script in one list, with the selected line edited below it.
   - **Filters:** by script, speaker, status (machine, reviewed, untranslated, refused or failed, with problems, not
     saved) and text, which searches the Japanese, the English and the speaker.
-  - **The editor:** the Japanese, with each `{placeholder}` as a button that puts it where the cursor is; the English;
-    and the line's problems, checked again as you type.
+  - **The list** shows the English the game will show: the reviewed English when there is some, otherwise the
+    translation.
+  - **The editor:** the Japanese, with each `{placeholder}` as a button that puts it where the cursor is; the
+    **Translation** and, beside it, the **Reviewed** English; and the line's problems, checked again as you type.
+  - **Reviewed:** your corrected English, kept beside the translation (such as the AI model's). The game shows it in
+    place of the translation, and the line counts as reviewed. Empty it to go back to the translation. See
+    [Reviewing a translation](translation-files.md#reviewing-a-translation).
   - **Approve and next:** marks a line the AI model wrote as checked, without changing it, and goes to the next one.
 - **Speaker names:** each name with the number of lines it speaks, and a button to see those lines.
 - **Glossary:** terms to translate the same way every time, with how many lines use each one and a link to them.
@@ -72,15 +77,16 @@ The pages under **Edit** replace a text editor for the project's files.
 |---|---|
 | Ctrl+Enter | Approve the line and go to the next |
 | Ctrl+Down, Ctrl+Up | Go to the next or the line before, without approving |
-| Enter | In the list: go to the English box |
+| Enter | In the list: go to the English box you typed in last, Translation or Reviewed |
 | Ctrl+S | Save |
 
 ### Saving
 
 - **Changes wait for Save** or Ctrl+S, and the page counts them: "2 lines not saved".
 - **Leaving the page or closing the window** with changes asks whether to save them.
-- **A line you type, change or approve becomes `reviewed`,** and `vnt translate` never replaces it unless you ask it
-  to. A line you empty becomes `untranslated`.
+- **A line you type, change, approve or give reviewed English becomes `reviewed`,** and `vnt translate` never
+  replaces it unless you ask it to. Reviewed English is never replaced at all. A line you empty becomes
+  `untranslated`.
 - **While a translation runs,** Save waits for it to finish. Saving writes only the lines you changed, so the AI
   model's new lines are kept too.
 - **Interface images** are saved as soon as you replace or restore one.

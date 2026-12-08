@@ -64,6 +64,28 @@ public sealed class PipelineEndToEndTests
     }
 
     [TestMethod]
+    public async Task ReviewedText_IsWhatValidateChecks_AndWhatThePatchShows()
+    {
+        using var cli = new TestCli();
+        string project = cli.ProjectDirectory("Some Game");
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp));
+        await cli.RunOkAsync("unpack");
+        await cli.RunOkAsync("export");
+        FakeGame.Translate(TranslationFile(project, Ch01), new() { [$"{Ch01}#0001"] = "Good morning!", [$"{Ch01}#0003"] = "Let's go." });
+        FakeGame.Review(TranslationFile(project, Ch01), new() { [$"{Ch01}#0001"] = "Morning, all!", [$"{Ch01}#0003"] = "#Go" });
+
+        AssertMentions((await cli.RunAsync("validate")).Out, $"{Ch01}#0003: starts with '#'");
+
+        FakeGame.Review(TranslationFile(project, Ch01), new() { [$"{Ch01}#0003"] = "" });
+        Assert.IsFalse((await cli.RunAsync("validate")).Out.Contains("starts with '#'", StringComparison.Ordinal), "An empty reviewed text leaves the translation.");
+        AssertMentions((await cli.RunOkAsync("import")).Out, "2 of 5 lines translated");
+        await cli.RunOkAsync("repack");
+
+        Dictionary<string, string> files = FakeGame.ReadArchive(Path.Combine(project, "build", "patch2.fakearc"));
+        Assert.AreEqual("*start\nハル: Morning, all!\n今日はいい天気だ。\n# not a line\nハル: Let's go.\n", files[Ch01]);
+    }
+
+    [TestMethod]
     public async Task UnpackAgain_KeepsImportedTranslationsAndIgnoresOurInstalledPatch()
     {
         using var cli = new TestCli();

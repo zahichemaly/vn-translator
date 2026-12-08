@@ -30,7 +30,7 @@ Interface images: 3 of 337 edited.
 |---|---|
 | LINES | Lines in the script |
 | TRANSLATED | Lines with a translation |
-| REVIEWED | Lines written or checked by a person |
+| REVIEWED | Lines written or checked by a person, or with English in their `reviewed` field |
 | MACHINE | Lines written by AI and not checked yet |
 
 ## What it counts

@@ -84,6 +84,88 @@ public sealed class TranslationFileTests
     }
 
     [TestMethod]
+    public void Import_TakesTheReviewedText_AndKeepsTheTranslationsStatus()
+    {
+        TextUnit machine = Unit(2, "またね", "Bye", TranslationStatus.Machine);
+
+        TextUnit reviewed = Importer.Accept(machine, machine with { Reviewed = "See you!" });
+
+        Assert.AreEqual("Bye", reviewed.Translation, "The model's line is kept, to compare.");
+        Assert.AreEqual("See you!", reviewed.Reviewed);
+        Assert.AreEqual(TranslationStatus.Machine, reviewed.Status, "The status is the translation's.");
+        Assert.AreEqual(TranslationStatus.Reviewed, reviewed.EffectiveStatus, "A line with reviewed text counts as reviewed.");
+        Assert.AreEqual("See you!", reviewed.FinalText, "The game shows the reviewed text.");
+
+        TextUnit cleared = Importer.Accept(reviewed, machine);
+        Assert.AreEqual("", cleared.Reviewed, "Emptying it in the file clears it.");
+        Assert.AreEqual(TranslationStatus.Machine, cleared.EffectiveStatus, "The model's line is shown again, still machine.");
+        Assert.AreEqual("Bye", cleared.FinalText);
+
+        TextUnit blank = Unit(2, "またね");
+        TextUnit onlyReviewed = Importer.Accept(blank, blank with { Reviewed = "See you!" });
+        Assert.IsTrue(onlyReviewed.IsTranslated, "Reviewed text alone is English for the game.");
+        Assert.AreEqual(TranslationStatus.Untranslated, onlyReviewed.Status);
+        Assert.AreEqual(TranslationStatus.Reviewed, onlyReviewed.EffectiveStatus);
+    }
+
+    [TestMethod]
+    public void Import_ChecksThePlaceholdersOfTheEnglishTheGameShows()
+    {
+        StoreFile store = Store(Unit(1, "待って{%D500}行かないで"));
+
+        (StoreFile broken, IReadOnlyList<string> warnings) = Importer.Apply(
+            store, Translation(Unit(1, "待って{%D500}行かないで", "Wait{%D500} don't go") with { Reviewed = "Wait, don't go" }));
+        (StoreFile fixedByReview, IReadOnlyList<string> none) = Importer.Apply(
+            store, Translation(Unit(1, "待って{%D500}行かないで", "Wait, don't go") with { Reviewed = "Wait...{%D500} don't go!" }));
+
+        Assert.AreSame(store, broken);
+        StringAssertions.Mentions(warnings.Single(), "its reviewed text's placeholders don't match the Japanese (missing {%D500})");
+        Assert.AreEqual(0, none.Count, "The translation's placeholders don't matter once reviewed text replaces it.");
+        Assert.AreEqual("Wait...{%D500} don't go!", fixedByReview.Units[0].FinalText);
+    }
+
+    [TestMethod]
+    public void ExportAndUnpack_KeepTheReviewedText()
+    {
+        TextUnit reviewed = Unit(1, "おはよう", "Morning", TranslationStatus.Machine) with { Reviewed = "Good morning!" };
+
+        (TranslationFile exported, _) = Exporter.Merge(Store(Unit(1, "おはよう", "Morning", TranslationStatus.Machine)), Translation(reviewed));
+        (TranslationFile moved, int removed) = Exporter.Merge(Store(Unit(1, "おはよう!!")), Translation(Unit(1, "おはよう") with { Reviewed = "Good morning!" }));
+        (IReadOnlyList<TextUnit> unpacked, int kept) = Unpacker.CarryOverTranslations([Unit(1, "おはよう")], Store(reviewed));
+
+        Assert.AreEqual(reviewed, exported.Units[0]);
+        Assert.AreEqual(1, removed, "A line with only reviewed text is kept in the removed list too.");
+        Assert.AreEqual("Good morning!", moved.Removed?.Single().Reviewed);
+        Assert.AreEqual(1, kept);
+        Assert.AreEqual(reviewed, unpacked[0]);
+    }
+
+    [TestMethod]
+    public async Task TranslationFiles_WithoutReviewed_ReadAsEmpty_AndNewOnesHaveIt()
+    {
+        using var temp = new TempDirectory();
+        string old = temp.WriteFile("old.json", """
+            { "formatVersion": 1, "script": "ch01.ks", "units": [
+              { "id": "ch01.ks#0001", "kind": "dialogue", "source": "おはよう", "translation": "Morning", "status": "machine",
+                "context": { "order": 1 } } ] }
+            """);
+
+        TranslationFile file = await JsonFiles.ReadAsync(old, VntJson.Context.TranslationFile, CancellationToken.None);
+        TextUnit unit = file.Units[0];
+        Assert.AreEqual("", unit.Reviewed);
+        Assert.AreEqual("Morning", unit.FinalText);
+        Assert.AreEqual(TranslationStatus.Machine, unit.EffectiveStatus);
+
+        string path = temp.Combine("new.json");
+        await JsonFiles.WriteAsync(path, file, VntJson.Context.TranslationFile, CancellationToken.None);
+        string json = File.ReadAllText(path);
+        StringAssertions.Mentions(json, "\"translation\": \"Morning\",\n      \"reviewed\": \"\",\n      \"status\": \"machine\"");
+        Assert.IsFalse(json.Contains("finalText", StringComparison.Ordinal));
+        Assert.IsFalse(json.Contains("effectiveStatus", StringComparison.Ordinal));
+        Assert.IsFalse(json.Contains("hasReviewed", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
     public void Import_SkipsLinesWhoseJapaneseChangedAndWarnsAboutOddLines()
     {
         StoreFile store = Store(Unit(1, "おはよう"), Unit(2, "またね"));

@@ -27,6 +27,7 @@ The lines of `scenario/ch01.ks` are in `translation/scenario/ch01.ks.json`:
       "speaker": "春香",
       "source": "おはよう！{[l]}\n今日もいい天気だね。",
       "translation": "Morning!{[l]} What lovely weather again today.",
+      "reviewed": "",
       "status": "reviewed",
       "context": { "order": 1, "label": "*label12" }
     }
@@ -40,8 +41,9 @@ The lines of `scenario/ch01.ks` are in `translation/scenario/ch01.ks.json`:
 | `kind` | `dialogue`, `choice`, `title`, `name` or `system` | No |
 | `speaker` | Who says the line, as the game shows it | No: translate names in `names.json` |
 | `source` | The Japanese | No |
-| `translation` | Your English | **Yes** |
-| `status` | `untranslated`, `reviewed`, `machine` (written by AI), or `refused` and `failed` (AI couldn't) | No: `import` sets it |
+| `translation` | Your English, or the AI model's | **Yes** |
+| `reviewed` | The English as a person reviewed it. When it's filled, the game shows it in place of `translation`; empty until then | **Yes** |
+| `status` | Where `translation` stands: `untranslated`, `reviewed`, `machine` (written by AI), or `refused` and `failed` (AI couldn't). A line with `reviewed` text counts as reviewed | No: `import` sets it |
 | `context` | Where the line is in the script; for interface text, a `note` saying where it's shown | No |
 
 Lines appear in the order the game shows them.
@@ -73,6 +75,28 @@ most 44 characters.
 - **Leave it empty** to keep a line in Japanese. Untranslated lines stay exactly as they were in the game.
 - **AI translations** from [vnt translate](commands/translate.md) have the status `machine` and an `origin` that
   names the model. Edit them like any other line; `import` then marks them `reviewed`.
+
+## Reviewing a translation
+
+To correct a line and keep the first version beside it, such as the AI model's, write your English in `reviewed`
+and leave `translation` as it is:
+
+```json
+"translation": "Morning! The weather's nice again today.",
+"reviewed": "Morning!{[l]} What lovely weather again today.",
+"status": "machine",
+```
+
+- **The game shows `reviewed`** when it's filled, and `translation` when it's empty. Empty it again to go back to
+  the translation.
+- **It counts as reviewed:** `vnt status` and the desktop app count the line as reviewed, whatever its `status`
+  says about `translation`.
+- **It's checked like a translation:** `import` and `validate` check the English the game shows, so the
+  placeholders go in `reviewed` too.
+- **The AI never changes it:** `vnt translate` doesn't send a line with reviewed text, and with
+  `--retranslate --include-reviewed` it redoes only the `translation` beside it.
+- **Older files** have no `reviewed` field. They work as before, and the field is added, empty, the next time vnt
+  writes the file. You can also add it by hand to a line.
 - **Quotes and backslashes:** they're JSON, so write `\"` for a double quote and `\\` for a backslash. Most
   editors with JSON support handle this for you.
 

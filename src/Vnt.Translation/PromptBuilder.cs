@@ -132,7 +132,7 @@ public sealed class PromptBuilder
                 bool quoted = WriteSource(writer, u);
                 if (u.IsTranslated)
                 {
-                    writer.WriteString("translation", quoted ? Quotes!.Unwrap(u.Translation) : u.Translation);
+                    writer.WriteString("translation", quoted ? Quotes!.Unwrap(u.FinalText) : u.FinalText);
                 }
             })));
         }

@@ -46,9 +46,9 @@ public static class StatusReporter
                 script,
                 units.Count,
                 units.Count(u => u.IsTranslated),
-                units.Count(u => u.IsTranslated && u.Status == TranslationStatus.Machine),
-                units.Count(u => u.IsTranslated && u.Status == TranslationStatus.Reviewed),
-                units.Count(u => u.Status is TranslationStatus.Refused or TranslationStatus.Failed)));
+                units.Count(u => u.IsTranslated && u.EffectiveStatus == TranslationStatus.Machine),
+                units.Count(u => u.IsTranslated && u.EffectiveStatus == TranslationStatus.Reviewed),
+                units.Count(u => u.EffectiveStatus is TranslationStatus.Refused or TranslationStatus.Failed)));
         }
 
         NamesFile? names = await ReadOptionalAsync(Path.Combine(folder, NamesFile.FileName), VntJson.Context.NamesFile, cancellationToken);

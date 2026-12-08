@@ -108,7 +108,7 @@ public static class GlossaryWorkflow
 
             found++;
             if (translation.Length > 0 && line.IsTranslated
-                && !line.Translation.ReplaceLineEndings(" ").Contains(translation, StringComparison.OrdinalIgnoreCase))
+                && !line.FinalText.ReplaceLineEndings(" ").Contains(translation, StringComparison.OrdinalIgnoreCase))
             {
                 missing++;
             }

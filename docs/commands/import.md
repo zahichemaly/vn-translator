@@ -39,6 +39,7 @@ Lines it can't use are skipped with a warning, and the rest are imported:
 |---|---|
 | `line '…' changed in the game since it was exported, so its translation was skipped.` | Run `vnt export` to update the file, then check the line |
 | `line '…': its placeholders don't match the Japanese (…), so it wasn't imported.` | Put back the missing `{placeholder}`, or remove the extra one |
+| `line '…': its reviewed text's placeholders don't match the Japanese (…), so it wasn't imported.` | The same, in the line's `reviewed` English |
 | `… lines with unknown IDs ignored.` | An `id` was edited or a line was added by hand. Leave the `id` fields as exported |
 | `line '…' appears more than once; only the first one was used.` | Remove the duplicate |
 | `names.json: the name '…' appears more than once; only the first one is used.` | Remove the duplicate name |
@@ -53,7 +54,9 @@ Each line's `status` is settled when it's imported:
 
 - **An empty translation:** `untranslated`.
 - **A translation you wrote:** `reviewed`.
-- **AI translations** (once `vnt translate` exists) stay `machine` until a person changes them, and then become
-  `reviewed`.
+- **AI translations** stay `machine` until a person changes them, and then become `reviewed`.
+- **Reviewed text:** a line with English in its `reviewed` field counts as reviewed, and the game shows that English
+  in place of the translation. Its `status` keeps describing the `translation` beside it. See
+  [Reviewing a translation](../translation-files.md#reviewing-a-translation).
 
 To check the translations without importing them, use [validate](validate.md).

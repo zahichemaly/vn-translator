@@ -116,7 +116,8 @@ public static class CommandCatalog
                 ],
                 "Fills the empty lines of the translation files, a scene at a time, with the model chosen with\n" +
                 "'vnt config model'. Translated lines get status \"machine\" until a person edits them. Lines a person\n" +
-                "wrote are never replaced unless asked. Results are saved after every request, so running it again\n" +
+                "wrote are never replaced unless asked, and a line's \"reviewed\" English never is: lines with it count as\n" +
+                "reviewed. Results are saved after every request, so running it again\n" +
                 "resumes. The instructions sent are prompt.md, context/story.md and context/characters.md, names.json\n" +
                 "and glossary.json, plus vnt's own rules."),
             (invocation, context, ct) => TranslationCommands.TranslateAsync(services, invocation, context, ct)),

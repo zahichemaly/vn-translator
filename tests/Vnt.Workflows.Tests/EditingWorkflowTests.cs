@@ -84,6 +84,45 @@ public sealed class EditingWorkflowTests
     }
 
     [TestMethod]
+    public void Edit_ReviewedText_IsKeptBesideTheTranslation()
+    {
+        TextUnit machine = new()
+        {
+            Id = "a#1", Source = "おはよう", Translation = "Morning", Status = TranslationStatus.Machine, Context = new TextContext(1),
+        };
+
+        TextUnit reviewed = LinesWorkflow.Edit(machine, "Morning", reviewed: "Good morning!");
+        Assert.AreEqual("Morning", reviewed.Translation);
+        Assert.AreEqual(TranslationStatus.Machine, reviewed.Status, "The translation's status stays.");
+        Assert.AreEqual(TranslationStatus.Reviewed, reviewed.EffectiveStatus);
+        Assert.AreEqual("Good morning!", reviewed.FinalText);
+
+        Assert.AreSame(machine, LinesWorkflow.Edit(machine, "Morning", reviewed: ""), "Emptying the reviewed text undoes it.");
+        Assert.AreEqual("Good morning!", LinesWorkflow.Edit(reviewed, "Morn").Reviewed, "Editing the translation keeps the reviewed text.");
+        Assert.AreEqual(
+            TranslationStatus.Machine, LinesWorkflow.MarkReviewed(reviewed with { Translation = "" }).Status, "Approving needs a translation.");
+    }
+
+    [TestMethod]
+    public async Task SavedReviewedText_IsImported_AndBuiltIntoThePatch()
+    {
+        using var workspace = new TestWorkspace();
+        Project project = await workspace.ExportedAsync();
+        FakeGame.Translate(TestWorkspace.Chapter1File(project), new() { [Good] = "Morning." });
+        TextUnit good = (await LinesWorkflow.LoadAsync(workspace.Services, project, None)).Scripts[0].Units[0];
+
+        await LinesWorkflow.SaveAsync(project, [new LineEdit(Chapter1, LinesWorkflow.Edit(good, good.Translation, reviewed: "Good morning!"))], None);
+
+        JsonNode file = JsonNode.Parse(File.ReadAllText(TestWorkspace.Chapter1File(project)))!;
+        Assert.AreEqual("Morning.", file["units"]![0]!["translation"]!.GetValue<string>());
+        Assert.AreEqual("Good morning!", file["units"]![0]!["reviewed"]!.GetValue<string>());
+        await PipelineWorkflow.ImportAsync(project, None);
+        JsonNode store = JsonNode.Parse(File.ReadAllText(ScriptFiles.PathFor(project.StoreDirectory, Chapter1)))!;
+        Assert.AreEqual("Good morning!", store["units"]![0]!["reviewed"]!.GetValue<string>());
+        Assert.AreEqual(1, (await StatusReporter.RunAsync(project, None)).Scripts[0].Reviewed, "Status counts it as reviewed.");
+    }
+
+    [TestMethod]
     public async Task SavedLines_AreImportedAsReviewed()
     {
         using var workspace = new TestWorkspace();
@@ -146,6 +185,11 @@ public sealed class EditingWorkflowTests
         }
 
         Assert.IsFalse(new LineFilter(Text: "evening").Matches("ch01", line, LineCheck.None, false, "Haru"));
+
+        TextUnit reviewed = line with { Reviewed = "Good morning!" };
+        Assert.IsTrue(new LineFilter(Status: LineStatusFilter.Reviewed).Matches("ch01", reviewed, LineCheck.None, false, null), "Reviewed text makes it reviewed.");
+        Assert.IsFalse(new LineFilter(Status: LineStatusFilter.Machine).Matches("ch01", reviewed, LineCheck.None, false, null));
+        Assert.IsTrue(new LineFilter(Text: "good morning").Matches("ch01", reviewed, LineCheck.None, false, null), "The search finds the reviewed text.");
     }
 
     [TestMethod]

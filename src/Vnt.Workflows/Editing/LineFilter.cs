@@ -48,10 +48,10 @@ public sealed record LineFilter(string? Script = null, string? Speaker = null, L
 
         bool status = Status switch
         {
-            LineStatusFilter.Untranslated => line.Status == TranslationStatus.Untranslated,
-            LineStatusFilter.Machine => line.Status == TranslationStatus.Machine,
-            LineStatusFilter.Reviewed => line.Status == TranslationStatus.Reviewed,
-            LineStatusFilter.RefusedOrFailed => line.Status is TranslationStatus.Refused or TranslationStatus.Failed,
+            LineStatusFilter.Untranslated => line.EffectiveStatus == TranslationStatus.Untranslated,
+            LineStatusFilter.Machine => line.EffectiveStatus == TranslationStatus.Machine,
+            LineStatusFilter.Reviewed => line.EffectiveStatus == TranslationStatus.Reviewed,
+            LineStatusFilter.RefusedOrFailed => line.EffectiveStatus is TranslationStatus.Refused or TranslationStatus.Failed,
             LineStatusFilter.WithProblems => check.Problems.Count > 0,
             LineStatusFilter.Unsaved => unsaved,
             _ => true,
@@ -65,6 +65,7 @@ public sealed record LineFilter(string? Script = null, string? Speaker = null, L
         return text.IsEmpty
             || Has(line.Source, text)
             || Has(line.Translation, text)
+            || Has(line.Reviewed, text)
             || Has(line.Id, text)
             || Has(line.Speaker, text)
             || Has(speakerTranslation, text);

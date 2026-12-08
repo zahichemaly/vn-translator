@@ -23,6 +23,7 @@ per script, with `"kind": "system"` and a `note` saying where the text appears:
   "kind": "system",
   "source": "ファイル(&F)",
   "translation": "&File",
+  "reviewed": "",
   "status": "reviewed",
   "context": { "order": 7, "line": 934, "note": "caption" }
 }

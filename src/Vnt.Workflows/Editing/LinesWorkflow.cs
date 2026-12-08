@@ -60,7 +60,7 @@ public static class LinesWorkflow
         foreach (TranslationFile file in files)
         {
             IScriptFormat? format = checker.FormatOf(file.Script);
-            LineCheck[] checks = file.Units.Select(unit => checker.Check(format, unit, unit.Translation)).ToArray();
+            LineCheck[] checks = file.Units.Select(unit => checker.Check(format, unit, unit.FinalText)).ToArray();
             scripts.Add(new ScriptLines(file.Script, file.Units, checks, file.Removed?.Count ?? 0));
         }
 
@@ -68,17 +68,25 @@ public static class LinesWorkflow
     }
 
     /// <summary>
-    /// The line with the translation the editor now shows. Text a person wrote or changed is reviewed, and no text is
-    /// untranslated. Text the same as the saved line's gives the saved line back, as if never changed, unless the
-    /// person approved it.
+    /// The line with the translation and reviewed text the editor now shows. Translation text a person wrote or changed
+    /// is reviewed, and no text is untranslated. Text the same as the saved line's gives the saved line back, as if
+    /// never changed, unless the person approved it. Reviewed text is kept as it's typed, and doesn't change the
+    /// translation's status: a line with it counts as reviewed (<see cref="TextUnit.EffectiveStatus"/>).
     /// </summary>
     /// <param name="saved">The line as its file has it.</param>
     /// <param name="approved">The person marked the line reviewed (<see cref="MarkReviewed"/>).</param>
-    public static TextUnit Edit(TextUnit saved, string translation, bool approved = false)
+    /// <param name="reviewed">The reviewed text; null keeps the saved line's.</param>
+    public static TextUnit Edit(TextUnit saved, string translation, bool approved = false, string? reviewed = null)
+    {
+        TextUnit line = EditTranslation(saved, translation, approved);
+        return reviewed is null || reviewed == line.Reviewed ? line : line with { Reviewed = reviewed };
+    }
+
+    private static TextUnit EditTranslation(TextUnit saved, string translation, bool approved)
     {
         if (translation.Length == 0)
         {
-            return saved.Translation.Length == 0 ? saved : saved with { Translation = "", Status = TranslationStatus.Untranslated, Origin = null };
+            return string.IsNullOrEmpty(saved.Translation) ? saved : saved with { Translation = "", Status = TranslationStatus.Untranslated, Origin = null };
         }
 
         if (translation == saved.Translation)
@@ -91,7 +99,7 @@ public static class LinesWorkflow
 
     /// <summary>The line marked as checked by a person, with its translation; a line without one is left as it is.</summary>
     public static TextUnit MarkReviewed(TextUnit line) =>
-        line.IsTranslated && line.Status != TranslationStatus.Reviewed ? line with { Status = TranslationStatus.Reviewed } : line;
+        !string.IsNullOrEmpty(line.Translation) && line.Status != TranslationStatus.Reviewed ? line with { Status = TranslationStatus.Reviewed } : line;
 
     /// <summary>
     /// Writes the edited lines into their translation files. Each file is read again first, so lines translated
@@ -124,7 +132,7 @@ public static class LinesWorkflow
             {
                 if (wanted.TryGetValue(unit.Id, out TextUnit? edited) && edited.Source == unit.Source && applied.Add(unit.Id))
                 {
-                    units.Add(unit with { Translation = edited.Translation, Status = edited.Status, Origin = edited.Origin });
+                    units.Add(unit with { Translation = edited.Translation, Reviewed = edited.Reviewed, Status = edited.Status, Origin = edited.Origin });
                 }
                 else
                 {

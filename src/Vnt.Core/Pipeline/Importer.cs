@@ -231,11 +231,13 @@ public static class Importer
                 continue;
             }
 
-            if (!string.IsNullOrEmpty(fromFile.Translation) && !Placeholders.Match(current.Source, fromFile.Translation))
+            // Only the English the game shows is checked: a translation replaced by reviewed text never reaches it.
+            string shown = fromFile.FinalText;
+            if (shown.Length > 0 && !Placeholders.Match(current.Source, shown))
             {
                 warnings.Add(
-                    $"line '{current.Id}': its placeholders don't match the Japanese ({Placeholders.DescribeDifference(current.Source, fromFile.Translation)}), " +
-                    "so it wasn't imported.");
+                    $"line '{current.Id}': {(fromFile.HasReviewed ? "its reviewed text's" : "its")} placeholders don't match the Japanese " +
+                    $"({Placeholders.DescribeDifference(current.Source, shown)}), so it wasn't imported.");
                 units.Add(current);
                 continue;
             }
@@ -249,21 +251,23 @@ public static class Importer
     }
 
     /// <summary>
-    /// Takes a line's translation from the file and settles its status: no text means untranslated; text a human
-    /// wrote, or changed after the AI step, counts as reviewed.
+    /// Takes a line's translation and reviewed text from the file and settles the translation's status: no text means
+    /// untranslated; text a human wrote, or changed after the AI step, counts as reviewed. Reviewed text is taken as
+    /// it is, and a file without it clears it.
     /// </summary>
     internal static TextUnit Accept(TextUnit current, TextUnit fromFile)
     {
         string translation = fromFile.Translation ?? "";
+        string reviewed = fromFile.Reviewed ?? "";
         if (translation.Length == 0)
         {
-            return current with { Translation = "", Status = TranslationStatus.Untranslated, Origin = null };
+            return current with { Translation = "", Reviewed = reviewed, Status = TranslationStatus.Untranslated, Origin = null };
         }
 
         TranslationStatus status = fromFile.Status;
         bool editedMachineLine = status == TranslationStatus.Machine
             && current.Status == TranslationStatus.Machine
-            && current.IsTranslated
+            && !string.IsNullOrEmpty(current.Translation)
             && translation != current.Translation;
 
         if (status is TranslationStatus.Untranslated or TranslationStatus.Refused or TranslationStatus.Failed || editedMachineLine)
@@ -271,6 +275,6 @@ public static class Importer
             status = TranslationStatus.Reviewed;
         }
 
-        return current with { Translation = translation, Status = status, Origin = fromFile.Origin };
+        return current with { Translation = translation, Reviewed = reviewed, Status = status, Origin = fromFile.Origin };
     }
 }

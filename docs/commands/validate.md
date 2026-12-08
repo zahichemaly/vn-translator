@@ -12,6 +12,9 @@ Checks the translation files for problems, without importing them.
 vnt validate
 ```
 
+Each line is checked as the game will show it: its `reviewed` English when it has some, otherwise its
+`translation` ([Reviewing a translation](../translation-files.md#reviewing-a-translation)).
+
 ## Errors
 
 Errors would show wrong in the game, or keep a line from being imported. `validate` exits with code 1 when

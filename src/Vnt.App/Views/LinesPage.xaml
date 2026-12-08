@@ -32,7 +32,7 @@
                     Margin="0,4,0,0"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     TextWrapping="Wrap"
-                    Text="Pick a line to edit it below. A line you change or approve becomes reviewed when you save." />
+                    Text="Pick a line to edit it below. Write your corrected English under Reviewed: the game shows it in place of the translation. A line you change, approve or review becomes reviewed when you save." />
             </StackPanel>
             <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Orientation="Horizontal" Spacing="8">
                 <StackPanel VerticalAlignment="Center">
@@ -126,7 +126,7 @@
                                 </Grid>
                                 <TextBlock Grid.Column="1" Text="{x:Bind Who}" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                 <TextBlock Grid.Column="2" controls:PlaceholderText.Text="{x:Bind Source}" MaxLines="2" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Grid.Column="3" controls:PlaceholderText.Text="{x:Bind Translation, Mode=OneWay}" MaxLines="2" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="3" controls:PlaceholderText.Text="{x:Bind English, Mode=OneWay}" MaxLines="2" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
                                 <StackPanel Grid.Column="4" Margin="0,2,0,0" VerticalAlignment="Top" Orientation="Horizontal" Spacing="4">
                                     <FontIcon Glyph="&#xE70F;" FontSize="13" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Visibility="{x:Bind IsUnsaved, Mode=OneWay}" />
                                     <FontIcon Glyph="&#xEB90;" FontSize="14" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Visibility="{x:Bind HasError, Mode=OneWay}" />
@@ -180,20 +180,44 @@
                         AutomationProperties.Name="Japanese" />
                 </ScrollViewer>
 
-                <TextBox
-                    x:Name="EnglishBox"
-                    Grid.Row="2"
-                    MinHeight="64"
-                    MaxHeight="140"
-                    AcceptsReturn="True"
-                    TextWrapping="Wrap"
-                    ScrollViewer.VerticalScrollBarVisibility="Auto"
-                    FontSize="16"
-                    PlaceholderText="The English. Leave it empty to keep the line in Japanese."
-                    Text="{x:Bind ViewModel.Current.EditorText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                    PreviewKeyDown="OnEnglishKeyDown"
-                    AutomationProperties.Name="English"
-                    AutomationProperties.HelpText="Ctrl+Enter approves the line and goes to the next one; Ctrl+Up and Ctrl+Down go to the line before or after." />
+                <!-- The translation, and beside it the reviewed English, which the game shows in its place when it's written. -->
+                <Grid Grid.Row="2" ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox
+                        x:Name="EnglishBox"
+                        Header="Translation"
+                        MinHeight="64"
+                        MaxHeight="160"
+                        AcceptsReturn="True"
+                        TextWrapping="Wrap"
+                        ScrollViewer.VerticalScrollBarVisibility="Auto"
+                        FontSize="16"
+                        PlaceholderText="The English. Leave it empty to keep the line in Japanese."
+                        Text="{x:Bind ViewModel.Current.EditorText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                        PreviewKeyDown="OnEnglishKeyDown"
+                        GotFocus="OnEnglishBoxFocus"
+                        AutomationProperties.Name="Translation"
+                        AutomationProperties.HelpText="Ctrl+Enter approves the line and goes to the next one; Ctrl+Up and Ctrl+Down go to the line before or after." />
+                    <TextBox
+                        x:Name="ReviewedBox"
+                        Grid.Column="1"
+                        Header="Reviewed"
+                        MinHeight="64"
+                        MaxHeight="160"
+                        AcceptsReturn="True"
+                        TextWrapping="Wrap"
+                        ScrollViewer.VerticalScrollBarVisibility="Auto"
+                        FontSize="16"
+                        PlaceholderText="Your reviewed English. When it's written, the game shows it in place of the translation."
+                        Text="{x:Bind ViewModel.Current.ReviewedEditorText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                        PreviewKeyDown="OnEnglishKeyDown"
+                        GotFocus="OnEnglishBoxFocus"
+                        AutomationProperties.Name="Reviewed"
+                        AutomationProperties.HelpText="The game shows this English in place of the translation. Leave it empty to use the translation. Ctrl+Enter goes to the next line; Ctrl+Up and Ctrl+Down go to the line before or after." />
+                </Grid>
 
                 <StackPanel Grid.Row="3" Spacing="6">
                     <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind ViewModel.Current.HasPlaceholders, Mode=OneWay}">
@@ -244,7 +268,7 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <Button Content="Undo changes" Command="{x:Bind ViewModel.UndoLine}" ToolTipService.ToolTip="Put the line back as it's saved" />
-                    <Button Grid.Column="1" Content="Mark reviewed" Command="{x:Bind ViewModel.Approve}" ToolTipService.ToolTip="The English is right as it is" />
+                    <Button Grid.Column="1" Content="Mark reviewed" Command="{x:Bind ViewModel.Approve}" ToolTipService.ToolTip="The translation is right as it is" />
                     <Button Grid.Column="3" Command="{x:Bind ViewModel.Previous}" ToolTipService.ToolTip="The line before (Ctrl+Up)" AutomationProperties.Name="Previous line">
                         <FontIcon Glyph="&#xE70E;" FontSize="14" />
                     </Button>

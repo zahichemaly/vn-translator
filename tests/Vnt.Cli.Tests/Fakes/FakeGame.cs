@@ -93,14 +93,21 @@ internal static class FakeGame
     }
 
     /// <summary>Fills in translations (line ID → English) in an exported translation file.</summary>
-    public static void Translate(string translationFile, Dictionary<string, string> translations)
+    public static void Translate(string translationFile, Dictionary<string, string> translations) =>
+        SetField(translationFile, "translation", translations);
+
+    /// <summary>Writes reviewed English into lines of a translation file, as a person reviewing them would.</summary>
+    public static void Review(string translationFile, Dictionary<string, string> reviewed) =>
+        SetField(translationFile, "reviewed", reviewed);
+
+    private static void SetField(string translationFile, string field, Dictionary<string, string> values)
     {
         JsonNode root = JsonNode.Parse(File.ReadAllText(translationFile))!;
         foreach (JsonNode? unit in root["units"]!.AsArray())
         {
-            if (translations.TryGetValue(unit!["id"]!.GetValue<string>(), out string? translation))
+            if (values.TryGetValue(unit!["id"]!.GetValue<string>(), out string? value))
             {
-                unit["translation"] = translation;
+                unit[field] = value;
             }
         }
 

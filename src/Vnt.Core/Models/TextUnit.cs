@@ -61,6 +61,20 @@ public sealed record TextUnit
     /// <summary>The English text; empty until translated.</summary>
     public string Translation { get; init; } = "";
 
+    /// <summary>
+    /// The English as a person reviewed it, after the translation; empty until then. When it's set, the game shows it
+    /// in place of <see cref="Translation"/>. Files written before it existed don't have it, and read as empty: the
+    /// JSON reader sets a missing property to null, which is stored as "", so the next write adds the empty field.
+    /// </summary>
+    public string Reviewed
+    {
+        get => _reviewed;
+        init => _reviewed = value ?? "";
+    }
+
+    private readonly string _reviewed = "";
+
+    /// <summary>Where <see cref="Translation"/> stands. A line with <see cref="Reviewed"/> text counts as reviewed (<see cref="EffectiveStatus"/>).</summary>
     public TranslationStatus Status { get; init; } = TranslationStatus.Untranslated;
 
     /// <summary>Set for lines written by an AI model.</summary>
@@ -69,5 +83,17 @@ public sealed record TextUnit
     public required TextContext Context { get; init; }
 
     [JsonIgnore]
-    public bool IsTranslated => !string.IsNullOrEmpty(Translation);
+    public bool HasReviewed => !string.IsNullOrEmpty(Reviewed);
+
+    /// <summary>The English the game shows: the reviewed text when there is one, otherwise the translation.</summary>
+    [JsonIgnore]
+    public string FinalText => HasReviewed ? Reviewed : Translation ?? "";
+
+    /// <summary>The line has English for the game, in <see cref="Translation"/> or <see cref="Reviewed"/>.</summary>
+    [JsonIgnore]
+    public bool IsTranslated => FinalText.Length > 0;
+
+    /// <summary>Where the line stands: reviewed when it has reviewed text, otherwise its translation's <see cref="Status"/>.</summary>
+    [JsonIgnore]
+    public TranslationStatus EffectiveStatus => HasReviewed ? TranslationStatus.Reviewed : Status;
 }

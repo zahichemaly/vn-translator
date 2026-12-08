@@ -7,7 +7,7 @@ namespace Vnt.App.ViewModels;
 
 /// <summary>
 /// One line in the lines editor: as its file has it, as the editor has it now, and what validate's checks find in
-/// it. Typing into the editor's box changes it; Save writes it.
+/// it. Typing into the editor's translation or reviewed box changes it; Save writes it.
 /// </summary>
 public sealed partial class LineViewModel : ObservableObject
 {
@@ -17,7 +17,16 @@ public sealed partial class LineViewModel : ObservableObject
     private TextUnit _current;
     private bool _approved;
     private string _editorText;
+    private string _reviewedEditorText;
     private LineCheck _check;
+
+    /// <summary>The editor box a change was typed into, which isn't told again about its own text.</summary>
+    private enum Box
+    {
+        None,
+        Translation,
+        Reviewed,
+    }
 
     internal LineViewModel(string script, TextUnit saved, LineCheck check, Speaker? speaker, LineChecker checker, Action<LineViewModel> unsavedChanged)
     {
@@ -28,6 +37,7 @@ public sealed partial class LineViewModel : ObservableObject
         _checker = checker;
         _unsavedChanged = unsavedChanged;
         _editorText = saved.Translation;
+        _reviewedEditorText = saved.Reviewed;
         SpeakerTranslation = speaker is { Translation.Length: > 0 } ? speaker.Translation : null;
         Speaker = saved.Speaker is null ? "" : SpeakerTranslation is null ? saved.Speaker : $"{saved.Speaker} · {SpeakerTranslation}";
     }
@@ -78,12 +88,18 @@ public sealed partial class LineViewModel : ObservableObject
         }
     }
 
-    /// <summary>The English, with the line breaks it's saved with.</summary>
+    /// <summary>The translation, with the line breaks it's saved with.</summary>
     public string Translation => _current.Translation;
 
+    /// <summary>The reviewed text, with the line breaks it's saved with; empty until a person writes it.</summary>
+    public string Reviewed => _current.Reviewed;
+
+    /// <summary>The English the game shows, for the list: the reviewed text when there is one, otherwise the translation.</summary>
+    public string English => _current.FinalText;
+
     /// <summary>
-    /// The English as the editor's text box has it, which breaks lines its own way. Setting it edits the line; the box
-    /// isn't told again about its own text, so its caret stays where it is.
+    /// The translation as the editor's text box has it, which breaks lines its own way. Setting it edits the line; the
+    /// box isn't told again about its own text, so its caret stays where it is.
     /// </summary>
     public string EditorText
     {
@@ -97,13 +113,31 @@ public sealed partial class LineViewModel : ObservableObject
             }
 
             _editorText = value;
-            Apply(LinesWorkflow.Edit(_saved, value.ReplaceLineEndings("\n"), _approved), fromEditor: true);
+            Apply(LinesWorkflow.Edit(_saved, value.ReplaceLineEndings("\n"), _approved, _current.Reviewed), Box.Translation);
         }
     }
 
-    public TranslationStatus Status => _current.Status;
+    /// <summary>The reviewed text as the editor's second box has it; setting it edits the line, as <see cref="EditorText"/> does.</summary>
+    public string ReviewedEditorText
+    {
+        get => _reviewedEditorText;
+        set
+        {
+            value ??= "";
+            if (value == _reviewedEditorText)
+            {
+                return;
+            }
 
-    public string StatusText => _current.Status switch
+            _reviewedEditorText = value;
+            Apply(LinesWorkflow.Edit(_saved, _current.Translation, _approved, value.ReplaceLineEndings("\n")), Box.Reviewed);
+        }
+    }
+
+    /// <summary>Where the line stands: reviewed when it has reviewed text, otherwise its translation's status.</summary>
+    public TranslationStatus Status => _current.EffectiveStatus;
+
+    public string StatusText => _current.EffectiveStatus switch
     {
         TranslationStatus.Machine => "Machine, not reviewed",
         TranslationStatus.Reviewed => "Reviewed",
@@ -112,11 +146,11 @@ public sealed partial class LineViewModel : ObservableObject
         _ => "Untranslated",
     };
 
-    public bool IsMachine => _current.Status == TranslationStatus.Machine;
+    public bool IsMachine => _current.EffectiveStatus == TranslationStatus.Machine;
 
-    public bool IsReviewed => _current.Status == TranslationStatus.Reviewed;
+    public bool IsReviewed => _current.EffectiveStatus == TranslationStatus.Reviewed;
 
-    public bool IsRefusedOrFailed => _current.Status is TranslationStatus.Refused or TranslationStatus.Failed;
+    public bool IsRefusedOrFailed => _current.EffectiveStatus is TranslationStatus.Refused or TranslationStatus.Failed;
 
     /// <summary>Who wrote it: the AI model and when, for a line the AI step translated.</summary>
     public string OriginText => _current.Origin is { } origin
@@ -139,24 +173,27 @@ public sealed partial class LineViewModel : ObservableObject
 
     public bool HasProblems => _check.Problems.Count > 0;
 
-    /// <summary>The Japanese's placeholders, each with whether the English has it as often.</summary>
+    /// <summary>The Japanese's placeholders, each with whether the English the game shows has it as often.</summary>
     public IReadOnlyList<PlaceholderChip> Placeholders
     {
         get
         {
+            string english = _current.FinalText;
             List<string> expected = Core.Text.Placeholders.Find(_saved.Source);
-            List<string> found = Core.Text.Placeholders.Find(_current.Translation);
+            List<string> found = Core.Text.Placeholders.Find(english);
             return expected
                 .GroupBy(p => p, StringComparer.Ordinal)
-                .Select(g => new PlaceholderChip(g.Key, found.Count(f => f == g.Key) >= g.Count() || _current.Translation.Length == 0))
+                .Select(g => new PlaceholderChip(g.Key, found.Count(f => f == g.Key) >= g.Count() || english.Length == 0))
                 .ToList();
         }
     }
 
     public bool HasPlaceholders => Core.Text.Placeholders.Find(_saved.Source).Count > 0;
 
-    /// <summary>Approving needs a translation, and a line that isn't reviewed already.</summary>
-    public bool CanApprove => _current.IsTranslated && _current.Status != TranslationStatus.Reviewed;
+    /// <summary>
+    /// Approving needs a translation, and a line that isn't reviewed already: one with reviewed text is.
+    /// </summary>
+    public bool CanApprove => !string.IsNullOrEmpty(_current.Translation) && _current.EffectiveStatus != TranslationStatus.Reviewed;
 
     /// <summary>What Narrator reads for the line in the list.</summary>
     public string AccessibleName
@@ -164,18 +201,23 @@ public sealed partial class LineViewModel : ObservableObject
         get
         {
             string who = Who.Length > 0 ? $"{Who}: " : "";
-            string english = _current.IsTranslated ? $", English: {_current.Translation}" : ", not translated";
+            string english = _current.IsTranslated ? $", English: {_current.FinalText}" : ", not translated";
             string problems = HasError ? ", has an error" : HasWarningOnly ? ", has a warning" : "";
             string unsaved = IsUnsaved ? ", not saved" : "";
             return $"{who}{_saved.Source}{english}, {StatusText}{problems}{unsaved}";
         }
     }
 
-    /// <summary>Marks the line as checked by a person, keeping its English.</summary>
+    /// <summary>Marks the line's translation as checked by a person, keeping its English.</summary>
     public void Approve()
     {
+        if (!CanApprove)
+        {
+            return;
+        }
+
         _approved = true;
-        Apply(LinesWorkflow.Edit(_saved, _current.Translation, approved: true));
+        Apply(LinesWorkflow.Edit(_saved, _current.Translation, approved: true, _current.Reviewed));
     }
 
     /// <summary>Puts the line back as its file has it.</summary>
@@ -202,15 +244,17 @@ public sealed partial class LineViewModel : ObservableObject
     /// <summary>The line's ID and Japanese, to copy.</summary>
     public string Describe() => $"{Id}: {Source}";
 
-    private void Apply(TextUnit next, bool fromEditor = false)
+    private void Apply(TextUnit next, Box from = Box.None)
     {
         bool wasUnsaved = IsUnsaved;
-        bool textChanged = next.Translation != _current.Translation;
+        bool translationChanged = next.Translation != _current.Translation;
+        bool reviewedChanged = next.Reviewed != _current.Reviewed;
+        bool englishChanged = next.FinalText != _current.FinalText;
         _current = next;
-        if (textChanged)
+        if (englishChanged)
         {
-            _check = _checker.Check(Script, _current, _current.Translation);
-            OnPropertyChanged(nameof(Translation));
+            _check = _checker.Check(Script, _current, _current.FinalText);
+            OnPropertyChanged(nameof(English));
             OnPropertyChanged(nameof(Check));
             OnPropertyChanged(nameof(HasError));
             OnPropertyChanged(nameof(HasWarningOnly));
@@ -219,10 +263,26 @@ public sealed partial class LineViewModel : ObservableObject
             OnPropertyChanged(nameof(Placeholders));
         }
 
-        if (!fromEditor && _editorText.ReplaceLineEndings("\n") != _current.Translation)
+        if (translationChanged)
+        {
+            OnPropertyChanged(nameof(Translation));
+        }
+
+        if (reviewedChanged)
+        {
+            OnPropertyChanged(nameof(Reviewed));
+        }
+
+        if (from != Box.Translation && _editorText.ReplaceLineEndings("\n") != _current.Translation)
         {
             _editorText = _current.Translation;
             OnPropertyChanged(nameof(EditorText));
+        }
+
+        if (from != Box.Reviewed && _reviewedEditorText.ReplaceLineEndings("\n") != _current.Reviewed)
+        {
+            _reviewedEditorText = _current.Reviewed;
+            OnPropertyChanged(nameof(ReviewedEditorText));
         }
 
         OnPropertyChanged(nameof(Status));

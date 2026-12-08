@@ -154,7 +154,7 @@ public static class Exporter
         {
             if (existingById.TryGetValue(unit.Id, out TextUnit? edited) && edited.Source == unit.Source)
             {
-                units.Add(unit with { Translation = edited.Translation, Status = edited.Status, Origin = edited.Origin });
+                units.Add(unit with { Translation = edited.Translation, Reviewed = edited.Reviewed, Status = edited.Status, Origin = edited.Origin });
                 matched.Add(unit.Id);
             }
             else

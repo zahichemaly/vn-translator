@@ -49,7 +49,8 @@ vnt translate [options]
 ## What it does
 
 1. **Picks the lines to fill:** empty ones only, unless you ask for more. Lines a person wrote are never replaced
-   unless you add `--retranslate --include-reviewed`.
+   unless you add `--retranslate --include-reviewed`. A line's `reviewed` English is never replaced at all: with
+   those options, only the `translation` beside it is redone, and the game still shows the reviewed English.
 2. **Sends a scene at a time,** up to 60 lines per request, with the 8 lines before them for continuity. Local
    models with small context windows get fewer.
 3. **Checks every answer:** each line is there once, isn't empty, keeps its `{placeholders}`, follows the game's
@@ -68,7 +69,8 @@ default), `curly` (“…”, if the game's font has them) or `off`. A quote ins
 ('…' or ‘…’), so the marks never double up: when the model writes double ones there, vnt turns them into single.
 
 Each filled line gets the status `machine` and records which model wrote it. When you edit one and run
-`vnt import`, it becomes `reviewed`.
+`vnt import`, it becomes `reviewed`. To keep the model's line beside your correction, write yours in the line's
+`reviewed` field instead ([Reviewing a translation](../translation-files.md#reviewing-a-translation)).
 
 ```
 Project: SomeVN

@@ -131,6 +131,7 @@ Open the JSON files in any text editor and fill in each `"translation"`:
   "speaker": "春香",
   "source": "おはよう！{[l]}今日もいい天気だね。",
   "translation": "Morning!{[l]} What lovely weather again today.",
+  "reviewed": "",
   "status": "untranslated",
   ...
 }

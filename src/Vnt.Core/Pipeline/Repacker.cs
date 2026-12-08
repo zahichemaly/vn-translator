@@ -94,11 +94,11 @@ public sealed class Repacker
         TextFitter? fitter = wrap.Mode == WrapMode.Off ? null : new TextFitter(wrap, project.Root, engine.LoadFont);
         int shrunk = 0, smallestScale = 100, split = 0;
 
-        // Wraps a translation to the window. When it needs more lines than the window shows, it's drawn smaller, or
+        // Wraps a line's English to the window. When it needs more lines than the window shows, it's drawn smaller, or
         // split into several messages by formats that can do that.
-        string Fit(TextUnit unit, IScriptFormat? format)
+        string Fit(TextUnit unit, string english, IScriptFormat? format)
         {
-            string translation = format?.PrepareTranslation(unit.Translation) ?? unit.Translation;
+            string translation = format?.PrepareTranslation(english) ?? english;
             if (fitter is null || !wrap.Applies(unit.Kind))
             {
                 return translation;
@@ -178,7 +178,7 @@ public sealed class Repacker
 
                 // The ruler stays unwrapped: the point is to see where the game itself breaks it.
                 Dictionary<string, string> translations = group.ToDictionary(
-                    l => l.Unit.Id, l => l.Wrap ? Fit(l.Unit with { Translation = l.Text }, format) : l.Text, StringComparer.Ordinal);
+                    l => l.Unit.Id, l => l.Wrap ? Fit(l.Unit, l.Text, format) : l.Text, StringComparer.Ordinal);
                 work.Add((store, group.Key, translations));
             }
 
@@ -207,7 +207,7 @@ public sealed class Repacker
 
                 Dictionary<string, string> translations = store.Units
                     .Where(u => u.IsTranslated)
-                    .ToDictionary(u => u.Id, u => Fit(u, format), StringComparer.Ordinal);
+                    .ToDictionary(u => u.Id, u => Fit(u, u.FinalText, format), StringComparer.Ordinal);
 
                 // The name goes in as it is, not wrapped, in place of the line's translation or Japanese.
                 if (flagOf.TryGetValue(script, out ScriptFlag? flag))
@@ -444,7 +444,7 @@ public sealed class Repacker
         {
             foreach (TextUnit unit in store.Units.Where(u => u.IsTranslated))
             {
-                keys.TryAdd(unit.Source, unit.Translation);
+                keys.TryAdd(unit.Source, unit.FinalText);
                 lines++;
             }
         }

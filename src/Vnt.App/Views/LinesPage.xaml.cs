@@ -13,6 +13,9 @@ public sealed partial class LinesPage : Page, IAppPage, IEditorPage
     private readonly PageLoad _load = new();
     private readonly LeaveGuard _guard;
 
+    /// <summary>The translation or reviewed box last typed in: moving to another line and placeholders go there.</summary>
+    private TextBox? _activeBox;
+
     public LinesPage()
     {
         InitializeComponent();
@@ -59,6 +62,10 @@ public sealed partial class LinesPage : Page, IAppPage, IEditorPage
         }
     }
 
+    private TextBox ActiveBox => _activeBox ?? EnglishBox;
+
+    private void OnEnglishBoxFocus(object sender, RoutedEventArgs e) => _activeBox = sender as TextBox;
+
     /// <summary>Enter in the list goes to the English of the selected line.</summary>
     private void OnListKeyDown(object sender, KeyRoutedEventArgs e)
     {
@@ -103,7 +110,10 @@ public sealed partial class LinesPage : Page, IAppPage, IEditorPage
         FocusEnglish();
     }
 
-    /// <summary>Puts a placeholder into the English where the cursor is, in place of any selected text.</summary>
+    /// <summary>
+    /// Puts a placeholder where the cursor is in the box last typed in (the translation or the reviewed English), in
+    /// place of any selected text.
+    /// </summary>
     private void OnPlaceholderClick(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: string placeholder })
@@ -111,10 +121,11 @@ public sealed partial class LinesPage : Page, IAppPage, IEditorPage
             return;
         }
 
-        int start = Math.Min(EnglishBox.SelectionStart, EnglishBox.Text.Length);
-        EnglishBox.SelectedText = placeholder;
-        EnglishBox.Focus(FocusState.Programmatic);
-        EnglishBox.Select(start + placeholder.Length, 0);
+        TextBox box = ActiveBox;
+        int start = Math.Min(box.SelectionStart, box.Text.Length);
+        box.SelectedText = placeholder;
+        box.Focus(FocusState.Programmatic);
+        box.Select(start + placeholder.Length, 0);
     }
 
     private void OnSelectionMoved(object? sender, EventArgs e)
@@ -125,13 +136,17 @@ public sealed partial class LinesPage : Page, IAppPage, IEditorPage
         }
     }
 
-    /// <summary>Puts the cursor at the end of the English, once the box shows the new line's text.</summary>
+    /// <summary>
+    /// Puts the cursor at the end of the box last typed in, the translation or the reviewed English, once it shows the
+    /// new line's text.
+    /// </summary>
     private void FocusEnglish()
     {
         DispatcherQueue.TryEnqueue(() =>
         {
-            EnglishBox.Focus(FocusState.Keyboard);
-            EnglishBox.Select(EnglishBox.Text.Length, 0);
+            TextBox box = ActiveBox;
+            box.Focus(FocusState.Keyboard);
+            box.Select(box.Text.Length, 0);
         });
     }
 

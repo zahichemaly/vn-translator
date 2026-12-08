@@ -557,7 +557,7 @@ public sealed class Unpacker
         {
             if (old.TryGetValue(unit.Id, out TextUnit? before) && before.Source == unit.Source && before.IsTranslated)
             {
-                units.Add(unit with { Translation = before.Translation, Status = before.Status, Origin = before.Origin });
+                units.Add(unit with { Translation = before.Translation, Reviewed = before.Reviewed, Status = before.Status, Origin = before.Origin });
                 kept++;
             }
             else
