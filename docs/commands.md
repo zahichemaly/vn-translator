@@ -64,9 +64,9 @@ vnt [--project <name>] <command> [arguments] [options]
 
 ## Projects and settings
 
-- **[projects, use, open](commands/projects.md)**
+- **[projects, use, open, delete](commands/projects.md)**
 
-  Lists projects, switches the active one, opens its folder.
+  Lists projects, switches the active one, opens its folder, deletes one.
 - **[app](commands/app.md)**
 
   Opens the desktop app on the active project.

@@ -24,7 +24,7 @@ public sealed record DeleteResult(string Name, string Folder, bool Deleted, bool
 
 /// <summary>
 /// Listing projects, opening one, making one active and deleting one (<c>vnt projects</c>, <c>vnt use</c>,
-/// <c>--project</c>, and the app's Delete).
+/// <c>--project</c>, <c>vnt delete</c> and the app's Delete).
 /// </summary>
 public static class ProjectWorkflow
 {

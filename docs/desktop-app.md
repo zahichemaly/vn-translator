@@ -38,7 +38,7 @@ The pane on the left lists your projects, then the open project's pages in the o
 
 | Page | What it's for | Command |
 |---|---|---|
-| **Projects** | Every project as a card. **New project** starts one; right-click a card to delete a project | `projects`, `use` |
+| **Projects** | Every project as a card. **New project** starts one; right-click a card to delete a project | `projects`, `use`, `delete` |
 | **New project** | Pick the game folder, or drop it on the window. The engine is recognized at once | `init` |
 | **Overview** | The steps from checking the game to installing the patch, each with its state and the button for it, and the progress per script | `status` |
 | **Check the game** | The game's archives, encryption and script types | `inspect` |
@@ -105,3 +105,5 @@ Right-click its card on Projects and choose **Delete…**, or use the last card 
 
 - **The patch first:** an installed patch is uninstalled, so the game is left as it was.
 - **The Recycle Bin:** the project's folder goes there, so it can be restored. The game's folder isn't deleted.
+
+From the command line: [`vnt delete`](commands/projects.md#vnt-delete).

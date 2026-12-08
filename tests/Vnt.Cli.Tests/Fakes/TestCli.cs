@@ -72,6 +72,7 @@ internal sealed class TestCli : IDisposable
             Input = Input,
             Environment = name => EnvironmentVariables.GetValueOrDefault(name),
             Vndb = new VndbClient(JsonHttp.Create(VndbHttp)),
+            MoveToRecycleBin = MoveToFakeRecycleBin,
         };
         App = new CliApp(CommandCatalog.Create(Services), CommandCatalog.GlobalOptions);
     }
@@ -94,6 +95,12 @@ internal sealed class TestCli : IDisposable
 
     public CliApp App { get; }
 
+    /// <summary>Folders vnt moved to the Recycle Bin. The tests never use the real one: the folders are deleted.</summary>
+    public List<string> Recycled { get; } = [];
+
+    /// <summary>Acts as if Windows couldn't recycle a folder and the user chose to keep it.</summary>
+    public bool KeepFoldersThatCantBeRecycled { get; set; }
+
     public string ProjectDirectory(string name) => Path.Combine(Services.Paths.ToolDirectory, "projects", name);
 
     public async Task<CliResult> RunAsync(params string[] args)
@@ -112,4 +119,16 @@ internal sealed class TestCli : IDisposable
     }
 
     public void Dispose() => Temp.Dispose();
+
+    private bool MoveToFakeRecycleBin(string folder)
+    {
+        if (KeepFoldersThatCantBeRecycled)
+        {
+            return false;
+        }
+
+        Directory.Delete(folder, recursive: true);
+        Recycled.Add(folder);
+        return true;
+    }
 }

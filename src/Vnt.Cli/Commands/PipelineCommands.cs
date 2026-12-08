@@ -539,8 +539,13 @@ internal static class PipelineCommands
         CommandServices services, Invocation invocation, CommandContext context, CancellationToken ct)
     {
         Project project = await OpenProjectAsync(services, invocation, context, ct);
-        UninstallResult result = await PipelineWorkflow.UninstallAsync(project, ct);
+        WriteUninstall(context, await PipelineWorkflow.UninstallAsync(project, ct));
+        return ExitCodes.Success;
+    }
 
+    /// <summary>What uninstalling removed and put back, for <c>vnt uninstall</c> and <c>vnt delete</c>.</summary>
+    internal static void WriteUninstall(CommandContext context, UninstallResult result)
+    {
         foreach (string file in result.RestoredFromBak)
         {
             context.Out.WriteLine($"Put the game's own {file} back from {file}{Installer.BakSuffix}, replacing the patch");
@@ -565,8 +570,6 @@ internal static class PipelineCommands
             context.Error.WriteLine(
                 $"warning: {file}{Installer.BakSuffix} isn't in {result.GameDirectory}, so {file} was left as it is: it may be the original.");
         }
-
-        return ExitCodes.Success;
     }
 
     internal static async Task<Project> OpenProjectAsync(

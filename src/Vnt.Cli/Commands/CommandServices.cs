@@ -30,8 +30,14 @@ public sealed record CommandServices(VntPaths Paths, EngineRegistry Engines, ISh
     /// <summary>VNDB, for the game's story and characters.</summary>
     public VndbClient Vndb { get; init; } = new(JsonHttp.Shared);
 
+    /// <summary>Moves a deleted project's folder to the Recycle Bin; false when the user keeps it.</summary>
+    public Func<string, bool> MoveToRecycleBin { get; init; } = RecycleBin.Move;
+
     /// <summary>The same services, for the workflows that do the commands' work.</summary>
-    public VntServices Workflows => new(Paths, Engines) { Providers = Providers, Environment = Environment, Vndb = Vndb };
+    public VntServices Workflows => new(Paths, Engines)
+    {
+        Providers = Providers, Environment = Environment, Vndb = Vndb, MoveToRecycleBin = MoveToRecycleBin,
+    };
 
     public static CommandServices CreateDefault()
     {

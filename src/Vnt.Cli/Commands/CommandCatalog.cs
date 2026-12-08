@@ -39,6 +39,13 @@ public static class CommandCatalog
                 [new("name", "Project name, as listed by 'vnt projects'")], []),
             (invocation, context, ct) => ProjectCommands.UseAsync(services, invocation, context, ct)),
         new(new CommandSpec(
+                "delete", "Delete the active project, after asking", ProjectGroup, [],
+                [new("yes", "Delete without asking, for scripts", ShortName: 'y')],
+                "Says what will happen and asks first. An installed patch is uninstalled, then the project's folder goes to\n" +
+                "the Recycle Bin, with its translations. The game itself isn't deleted. With --project, it deletes that\n" +
+                "project instead. Without a terminal to answer in, it deletes nothing unless --yes is given."),
+            (invocation, context, ct) => ProjectCommands.DeleteAsync(services, invocation, context, ct)),
+        new(new CommandSpec(
                 "open", "Open the active project's folder in Explorer", ProjectGroup, [], []),
             (invocation, context, ct) => ProjectCommands.OpenAsync(services, invocation, context, ct)),
         new(new CommandSpec(

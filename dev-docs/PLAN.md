@@ -318,6 +318,9 @@ other engines can be added later without changing the core.
     zip has the app in `bin\`, and the release workflow checks that it starts. `vnt app` opens it on the active
     project. The docs have a "Desktop app" guide and a page for `vnt app`, and the notices cover .NET, the Windows App
     SDK and WebView2's loader. Double-clicking `vnt.exe` to open the app, and a Start menu offer, are left for later.
+  - **After 9.5** (2026-12-08): `vnt delete` deletes a project from the command line, with the app's workflow. It
+    deletes the active project (or the one named with `--project`), says what will happen and asks first; `--yes`
+    skips the question, and without a terminal it deletes nothing unless `--yes` is given.
 
 | Topic | Decision |
 |---|---|

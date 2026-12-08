@@ -7,7 +7,7 @@ using Vnt.Workflows.Projects;
 
 namespace Vnt.Cli.Commands;
 
-/// <summary>init, projects, use, open, app, config.</summary>
+/// <summary>init, projects, use, delete, open, app, config.</summary>
 internal static class ProjectCommands
 {
     public static async Task<int> InitAsync(
@@ -119,6 +119,88 @@ internal static class ProjectCommands
         Project project = await ProjectWorkflow.UseAsync(services.Workflows, invocation.Argument("name"), ct);
         context.Out.WriteLine($"Active project: {project.Name}");
         return ExitCodes.Success;
+    }
+
+    /// <summary>
+    /// Deletes the active project, or the one named with <c>--project</c>: says what will happen and asks, then
+    /// uninstalls its patch and moves its folder to the Recycle Bin.
+    /// </summary>
+    public static async Task<int> DeleteAsync(
+        CommandServices services, Invocation invocation, CommandContext context, CancellationToken ct)
+    {
+        VntServices workflows = services.Workflows;
+        Project project = await PipelineCommands.OpenProjectAsync(services, invocation, context, ct);
+        DeletePlan plan = await ProjectWorkflow.PlanDeleteAsync(workflows, project.Name, ct);
+        WriteDeletePlan(context, plan);
+
+        if (!invocation.HasOption("yes"))
+        {
+            if (!services.Input.IsInteractive)
+            {
+                throw new VntException("Nothing was deleted: there's no terminal to answer in. Add --yes to delete without asking.");
+            }
+
+            context.Out.Write($"Delete '{project.Name}'? [y/N]: ");
+            if (services.Input.ReadLine()?.Trim().ToLowerInvariant() is not ("y" or "yes"))
+            {
+                context.Out.WriteLine("Nothing was deleted.");
+                return ExitCodes.Success;
+            }
+        }
+
+        DeleteResult result = await ProjectWorkflow.DeleteAsync(workflows, project.Name, ct);
+        if (result.Uninstalled is { } uninstalled)
+        {
+            PipelineCommands.WriteUninstall(context, uninstalled);
+        }
+
+        if (!result.Deleted)
+        {
+            context.Out.WriteLine($"Kept '{result.Name}': its folder couldn't go to the Recycle Bin.");
+            if (result.Uninstalled is not null)
+            {
+                string install = plan.IsActive ? "vnt install" : $"vnt install --project \"{result.Name}\"";
+                context.Out.WriteLine($"Its patch was uninstalled. Run '{install}' to put it back.");
+            }
+
+            return ExitCodes.Success;
+        }
+
+        context.Out.WriteLine($"Deleted '{result.Name}'. Its folder is in the Recycle Bin, if you want it back.");
+        if (result.WasActive)
+        {
+            context.Out.WriteLine("No project is active now. Choose one with 'vnt use <name>', or create one with 'vnt init <game_dir>'.");
+        }
+
+        return ExitCodes.Success;
+    }
+
+    /// <summary>What deleting will do: where the folder goes, the patch, the game, and the active project.</summary>
+    private static void WriteDeletePlan(CommandContext context, DeletePlan plan)
+    {
+        context.Out.WriteLine(plan.Progress is { } progress
+            ? $"Its folder goes to the Recycle Bin, with its translations ({progress.Translated:N0} of {progress.Lines:N0} lines translated):"
+            : "Its folder goes to the Recycle Bin:");
+        context.Out.WriteLine($"  {plan.Project.Root}");
+        if (plan.PatchInstalled)
+        {
+            if (plan.GameFolderFound)
+            {
+                context.Out.WriteLine("Its patch is uninstalled first, and the game files it replaced are put back.");
+            }
+            else
+            {
+                context.Error.WriteLine(
+                    "warning: Its patch is still installed, but the game folder wasn't found, so the patch can't be uninstalled " +
+                    $"first: {plan.Project.Config.GameDirectory}");
+            }
+        }
+
+        context.Out.WriteLine("The game itself isn't deleted.");
+        if (plan.IsActive)
+        {
+            context.Out.WriteLine("It's the active project, so no project will be active.");
+        }
     }
 
     public static async Task<int> OpenAsync(

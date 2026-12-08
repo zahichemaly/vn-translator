@@ -177,6 +177,134 @@ public sealed class ProjectCommandTests
     }
 
     [TestMethod]
+    public async Task Delete_SaysWhatHappens_AsksFirst_AndRecyclesTheActiveProject()
+    {
+        using var cli = new TestCli();
+        string game = FakeGame.Create(cli.Temp);
+        await cli.RunOkAsync("init", game);
+        string[] gameFiles = Directory.GetFiles(game);
+        string folder = cli.ProjectDirectory("Some Game");
+        cli.Input.IsInteractive = true;
+        cli.Input.Type("y");
+
+        CliResult result = await cli.RunOkAsync("delete");
+
+        AssertMentions(result.Out, "Project: Some Game");
+        AssertMentions(result.Out, "Its folder goes to the Recycle Bin:");
+        AssertMentions(result.Out, $"  {folder}");
+        AssertMentions(result.Out, "The game itself isn't deleted.");
+        AssertMentions(result.Out, "It's the active project, so no project will be active.");
+        AssertMentions(result.Out, "Delete 'Some Game'? [y/N]: Deleted 'Some Game'. Its folder is in the Recycle Bin, if you want it back.");
+        AssertMentions(result.Out, "No project is active now. Choose one with 'vnt use <name>', or create one with 'vnt init <game_dir>'.");
+        CollectionAssert.AreEqual(new[] { folder }, cli.Recycled);
+        CollectionAssert.AreEqual(gameFiles, Directory.GetFiles(game), "The game folder isn't touched.");
+        AssertMentions((await cli.RunOkAsync("projects")).Out, "No projects yet.");
+    }
+
+    [TestMethod]
+    public async Task Delete_AnsweredNo_KeepsTheProject()
+    {
+        using var cli = new TestCli();
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp));
+        cli.Input.IsInteractive = true;
+        cli.Input.Type("");
+
+        CliResult result = await cli.RunOkAsync("delete");
+
+        AssertMentions(result.Out, "Delete 'Some Game'? [y/N]: Nothing was deleted.");
+        Assert.AreEqual(0, cli.Recycled.Count);
+        AssertMentions((await cli.RunOkAsync("projects")).Out, "* Some Game");
+    }
+
+    [TestMethod]
+    public async Task Delete_InAScript_DeletesOnlyWithYes()
+    {
+        using var cli = new TestCli();
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp));
+
+        CliResult refused = await cli.RunAsync("delete");
+
+        Assert.AreEqual(ExitCodes.Error, refused.Code);
+        AssertMentions(refused.Err, "Nothing was deleted: there's no terminal to answer in. Add --yes to delete without asking.");
+        Assert.AreEqual(0, cli.Recycled.Count);
+
+        CliResult deleted = await cli.RunOkAsync("delete", "-y");
+
+        Assert.IsFalse(deleted.Out.Contains("[y/N]", StringComparison.Ordinal));
+        AssertMentions(deleted.Out, "Deleted 'Some Game'.");
+        CollectionAssert.AreEqual(new[] { cli.ProjectDirectory("Some Game") }, cli.Recycled);
+    }
+
+    [TestMethod]
+    public async Task Delete_WithProject_DeletesThatOne_AndKeepsTheActiveOne()
+    {
+        using var cli = new TestCli();
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp, "First"));
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp, "Second"));
+
+        CliResult result = await cli.RunOkAsync("delete", "--project", "First", "--yes");
+
+        AssertMentions(result.Out, "Project: First");
+        Assert.IsFalse(result.Out.Contains("no project will be active", StringComparison.Ordinal));
+        Assert.IsFalse(result.Out.Contains("No project is active now", StringComparison.Ordinal));
+        CollectionAssert.AreEqual(new[] { cli.ProjectDirectory("First") }, cli.Recycled);
+        CliResult list = await cli.RunOkAsync("projects");
+        AssertMentions(list.Out, "* Second");
+        Assert.IsFalse(list.Out.Contains("First", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    public async Task Delete_WithoutAnActiveProject_ExplainsHowToGetOne()
+    {
+        using var cli = new TestCli();
+
+        CliResult result = await cli.RunAsync("delete", "--yes");
+
+        Assert.AreEqual(ExitCodes.Error, result.Code);
+        AssertMentions(result.Err, "No active project.");
+    }
+
+    [TestMethod]
+    public async Task Delete_UninstallsTheInstalledPatchFirst()
+    {
+        using var cli = new TestCli();
+        string game = FakeGame.Create(cli.Temp);
+        string[] gameFiles = Directory.GetFiles(game).Order(StringComparer.Ordinal).ToArray();
+        await cli.RunOkAsync("init", game);
+        await cli.RunOkAsync("unpack");
+        await cli.RunOkAsync("export");
+        FakeGame.Translate(
+            Path.Combine(cli.ProjectDirectory("Some Game"), "translation", "scenario", "ch01.fakescript.json"),
+            new() { ["scenario/ch01.fakescript#0001"] = "Good morning!" });
+        await cli.RunOkAsync("import");
+        await cli.RunOkAsync("repack");
+        await cli.RunOkAsync("install");
+        Assert.IsTrue(File.Exists(Path.Combine(game, "patch2.fakearc")));
+
+        CliResult result = await cli.RunOkAsync("delete", "--yes");
+
+        AssertMentions(result.Out, "Its folder goes to the Recycle Bin, with its translations (1 of 5 lines translated):");
+        AssertMentions(result.Out, "Its patch is uninstalled first, and the game files it replaced are put back.");
+        AssertMentions(result.Out, "Removed patch2.fakearc from ");
+        AssertMentions(result.Out, "Deleted 'Some Game'.");
+        CollectionAssert.AreEqual(gameFiles, Directory.GetFiles(game).Order(StringComparer.Ordinal).ToArray(), "The game is as it was.");
+    }
+
+    [TestMethod]
+    public async Task Delete_ThatWindowsCantRecycle_AndTheUserKeeps_KeepsTheProject()
+    {
+        using var cli = new TestCli();
+        await cli.RunOkAsync("init", FakeGame.Create(cli.Temp));
+        cli.KeepFoldersThatCantBeRecycled = true;
+
+        CliResult result = await cli.RunOkAsync("delete", "--yes");
+
+        AssertMentions(result.Out, "Kept 'Some Game': its folder couldn't go to the Recycle Bin.");
+        Assert.IsTrue(Directory.Exists(cli.ProjectDirectory("Some Game")));
+        AssertMentions((await cli.RunOkAsync("projects")).Out, "* Some Game");
+    }
+
+    [TestMethod]
     public async Task ProjectOption_RunsOnAnotherProjectWithoutSwitching()
     {
         using var cli = new TestCli();
