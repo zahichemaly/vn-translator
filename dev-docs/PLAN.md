@@ -327,6 +327,7 @@ other engines can be added later without changing the core.
     while `status` keeps describing `translation`. `vnt translate` never changes it and doesn't send lines with it
     unless asked. Older files without the field read it as empty. The app's Lines editor has a Reviewed box beside
     the translation, and its list shows the English the game will show.
+  - **0.7.1** (2026-12-08): the version for `vnt delete` and reviewed text, not yet tagged.
 
 | Topic | Decision |
 |---|---|
