@@ -18,6 +18,9 @@ outside it.
 | Libra | Libra of the Vampire Princess (Steam, English, X-rated patch) | Shiina Rio 2.50 | [libra.md](games/libra.md) |
 | NUKITASHI | 抜きゲーみたいな島に住んでる貧乳はどうすりゃいいですか？ (Qruppo) | Shiina Rio 2.50 | [nukitashi.md](games/nukitashi.md) |
 
+- **Evaluated, not in the map yet:** MinDeaD BlooD Complete Edition (Black Cyc, 2010), on SystemNNN, notes in
+  [mindead-blood.md](games/mindead-blood.md). Its entry comes with the engine (phase 10), since `GameMapTests`
+  accepts only the engines vnt has.
 - **Encrypted games:** SINCLIENT's and Nikuniku's archives are encrypted with cxdec. `vnt unpack` works out
   SINCLIENT's keys from the game's own files, and takes Nikuniku's from GARbro's database, since its plugin hides
   them; the pipeline tests unpack both that way.

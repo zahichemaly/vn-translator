@@ -328,6 +328,15 @@ other engines can be added later without changing the core.
     unless asked. Older files without the field read it as empty. The app's Lines editor has a Reviewed box beside
     the translation, and its list shows the English the game will show.
   - **0.7.1** (2026-12-08): the version for `vnt delete` and reviewed text, not yet tagged.
+- **Phase 10 (SystemNNN engine): planned** (2026-12-12), in [PHASE-10-SYSTEMNNN.md](PHASE-10-SYSTEMNNN.md), from an
+  evaluation of MinDeaD BlooD ([mindead-blood.md](games/mindead-blood.md)). Nothing is built yet.
+  - **The engine:** SystemNNN, Black Cyc's own. Scripts, settings and lists are loose files, and pictures are in `.gtb`/`.gpk`
+    packs.
+  - **A proof of concept** (Python, in the game): rebuilt `.spt` scripts with longer English text show in the game,
+    and so does a rebuilt `sys0` picture pack. One setting in `printmessage.fxf` (`space -10`) gives English
+    normal spacing, with no change to the program.
+  - **Open:** periods after a letter vanish at that spacing, the backlog's spacing, choices on screen, and names tied
+    to voices.
 
 | Topic | Decision |
 |---|---|
@@ -842,6 +851,7 @@ Built in phase 7. Only the parts listed under "Prepared now" are built earlier. 
 | 6 | **Polish** *(done)*: `status`, `validate`, `names.json`, `glossary.json`, word wrap, merging when unpacking again, docs | Usable for a real translation |
 | 7 | **AI translation:** `Vnt.Translation` with one translator given rich context: golden prompt, VNDB characters and story (`vnt context`), names, glossary. Anthropic, OpenAI and local OpenAI-compatible providers, scene batching, checks, cache, `--estimate`, `--batch` | `vnt translate` fills a test script with a Claude, a GPT and a local model, placeholders survive, a re-run skips finished lines, refusals are reported, and `vnt context` gets both test games' characters right |
 | 8 | **Shiina Rio engine** *(done)*: `Vnt.ShiinaRio` with WARC archives and archive-replacing patches. Part 1: `.TXT` story scripts; part 2: choices in `SRC_MAIN.SCN`. See [PHASE-8-SHIINA-RIO.md](PHASE-8-SHIINA-RIO.md) | The fifth test game shows translated lines, names and choices in English, and `vnt uninstall` restores its archives |
+| 10 | **SystemNNN engine** *(planned)*: `Vnt.SystemNNN` with `.spt` scripts, `.fxf` settings and `.gtb`/`.gpk` pictures, and patches that replace loose files. See [PHASE-10-SYSTEMNNN.md](PHASE-10-SYSTEMNNN.md) | MinDeaD BlooD shows translated lines, names, choices and interface in English, and `vnt uninstall` restores its files |
 | Later | Per-game decryption and patch encryption ([Unsupported encryption](#unsupported-encryption-later)), our own `version.dll` replacement, CSV/PO export, UI text in `.csv` tables, `.tlg` pictures, more engines | |
 
 Phase 5 swaps with phase 3 if `inspect` shows the game only uses `.scn` files.
