@@ -337,6 +337,8 @@ other engines can be added later without changing the core.
     normal spacing, with no change to the program.
   - **Open:** periods after a letter vanish at that spacing, the backlog's spacing, choices on screen, and names tied
     to voices.
+  - **Leads** from VNTools' README: a single-byte text mode (`codeByte 1`) that the game's program reads, which may
+    fix both the spacing and the periods, and the engine's public source. 10.0 checks them first.
 
 | Topic | Decision |
 |---|---|

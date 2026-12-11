@@ -5,6 +5,9 @@ any code: vnt doesn't support the engine yet. Findings come from Python probes a
 the game's files and was checked in the running game, on a copy of the game. The plan built on them is
 [PHASE-10-SYSTEMNNN.md](../PHASE-10-SYSTEMNNN.md).
 
+Leads from VNTools' README (read on 2026-12-12, see the plan's References) are marked as such: they come from
+another game and are unchecked here, except where a probe of this game's files is cited.
+
 | | |
 |---|---|
 | Title | MinDeaD BlooD Complete Edition ～支配者の為の狂死曲～ (Black Cyc) |
@@ -68,6 +71,9 @@ the game's files and was checked in the running game, on a copy of the game. The
   columns (1,154 lines of 50–59, 7 longer).
 - **Rows:** after the name, 20,547 texts have 1 line, 16,047 have 2, 1,687 have 3 and 4 have 4.
 - **Codes:** colour codes such as `%#黄` (seen in choice options).
+- **`#` codes (VNTools):** `#` starts a code in SystemNNN text: `#姓` and `#名` insert the player's name, `#［…#］`
+  is ruby, `#強` is emphasis, `#０`–`#９` are colours. A `#` that starts no code breaks the line, so a translation's
+  own `#` must become `＃`. Which codes this game's text uses isn't surveyed yet.
 
 ## Choices
 
@@ -89,6 +95,10 @@ the game's files and was checked in the running game, on a copy of the game. The
 - **`mainControl.fxf`:** the window title.
 - **A value ends at its first ASCII space:** the backlog header written as `...The world is full of blood and
   lust...` showed as `...The`.
+- **Spaces as `?` (VNTools):** a space inside a value is written `?`, so the header would be
+  `...The?world?is?full?of?blood?and?lust...`. Unchecked.
+- **No `init\` folder:** the engine reads `init2\*.fxf` in place of `init\*.xtx` when there is one (VNTools); this
+  game has only `init2\`.
 
 ## Lists (`.xtx`)
 
@@ -109,6 +119,7 @@ Plain Shift-JIS, mostly comma-separated:
   - **0x10–0x1F:** crop margins
   - **0x20:** the data's size; **0x24, 0x28:** width and height
   - **0x30:** `PACKTYPE=x`: 0 BMP, 2A BMP with a mask, 3A PACKBMP with a mask, 5 JPEG, 7A JPEG with a mask, 8A PNG
+- **GARbro opens them** (VNTools), and the voice packs (`.vtb`/`.vpk`) too.
 - **Counts:**
 
   | Pack | Entries | Types |
@@ -134,7 +145,16 @@ Plain Shift-JIS, mostly comma-separated:
 ## How the game draws text
 
 - **Windows fonts:** `CreateFontA` and `TextOutA`, with MS Mincho or MS Gothic (chosen in `nnnConfig2.exe`).
-- **Every character gets a full-width cell,** so English at `space 1` is spread out, one letter per cell.
+- **Every character gets a full-width cell,** so English at `space 1` is spread out, one letter per cell. VNTools'
+  README explains why: in the default text mode, `codeByte 2`, the engine turns each ASCII character into its
+  full-width form (`a` → `ａ`).
+- **Single-byte mode, a lead:** in `codeByte 1`, the README says, the engine draws ASCII half-width with an ANSI
+  font (`defaultFont`), so about twice as many letters fit, and only ASCII is allowed.
+  - **This game's program reads the setting:** `bloodv7.exe` holds `codeByte` among the game settings, beside
+    `defaultFont`, `fontWeight`, the ruby settings and `userFontNumber`/`userFont%dFileName`. `game.fxf` doesn't set
+    it, so the game runs in mode 2.
+  - **An older build:** it lacks the newer builds' `gothicFontName`, `minchoFontName`, `rightShift1Byte` and
+    `useDirect2D`. Whether its mode 1 draws English well is unchecked.
 - **`space` narrows it:** in `printmessage.fxf`, `space -10` gives about 48 columns per row and `space -11` about 52.
   English in monospaced Mincho reads normally. No change to the program is needed.
 - **No wrapping:** the engine breaks rows only where the text has `\r\n`.
@@ -168,11 +188,13 @@ spacing setting. See [PHASE-10-SYSTEMNNN.md](../PHASE-10-SYSTEMNNN.md).
 
 ## Not checked yet
 
+- **Single-byte mode:** `codeByte 1` in `game.fxf`: half-width English, every period, and how many columns.
 - **Choices on screen:** needs a save at a choice.
-- **The vanishing periods:** another `space`, MS Gothic, or a stand-in character.
+- **The vanishing periods,** if single-byte mode doesn't fix them: the engine's message drawing code (its source is
+  public) should say why. Otherwise another `space`, MS Gothic, or a stand-in character.
 - **The backlog's spacing:** which setting narrows it.
 - **Names and voices:** whether translated speaker names still play their voices, and what `charaname.xtx` does.
-- **Spaces in `.fxf` strings:** whether a full-width space or a code keeps a value whole.
+- **Spaces in `.fxf` strings:** whether `?` keeps a value whole.
 - **ASCII in the `.xtx` lists.**
 - **Choice layout:** `selectmessage.fxf` with English options.
 - **Pictures:** whether an entry can change type (a JPEG with a mask written back as a PNG), and which old pictures
