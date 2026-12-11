@@ -1,8 +1,13 @@
 # Phase 10 — SystemNNN engine (plan)
 
-**Status:** planned (2026-12-12); nothing built yet. A proof of concept showed that the test game takes rebuilt
-scripts with longer English text, and a rebuilt interface picture pack, with no change to its program. The findings
-this plan rests on are in [mindead-blood.md](games/mindead-blood.md).
+**Status:** the scripts built (2026-12-12): 10.1 to 10.4, except what needs the game. A proof of concept showed that
+the test game takes rebuilt scripts with longer English text, and a rebuilt interface picture pack, with no change
+to its program. The findings this plan rests on are in [mindead-blood.md](games/mindead-blood.md).
+- **Built:** the project and its registration, `inspect`, the `.spt` reader and writer, messages, names, choices
+  and codes as lines, patches of loose files with `space -10`, `install`/`uninstall` with a `.BAK` per file, word wrap
+  at 48 columns and 4 rows, tests and user docs. See [What was built](#what-was-built).
+- **Still to do:** 10.0 in the game (single-byte mode, periods, backlog, choices on screen, names and voices), then
+  `charaname.xtx` as it decides, and 10.5.
 - **Leads added the same day** from VNTools' README (see [References](#references)): a single-byte text mode
   (`codeByte 1`) that this game's program reads, `?` for spaces in settings values, and the `#` text codes. The
   engine's source is public too. Each lead is checked in 10.0 before the code relies on it.
@@ -17,7 +22,7 @@ Complete Edition (`bloodv7.exe`, 2010).
 
 1. **Detection:** `vnt init` recognizes the game as SystemNNN, and `vnt inspect` reports its scripts and their text,
    the picture packs and the settings files.
-2. **Unpacking:** `vnt unpack` finds 38,285 messages in 28 scripts, with 220 speaker names and 93 choice options.
+2. **Unpacking:** `vnt unpack` finds 38,285 messages in 28 scripts, with 218 speaker names and 93 choice options.
 3. **Round trip:** with no translations, every script, settings file and picture pack is rebuilt byte for byte.
 4. **In the game:** translated lines, speaker names and choices show in English, wrapped without split words, and
    `vnt uninstall` puts every original file back.
@@ -105,7 +110,7 @@ the engine's source can answer a question, it's read first, and the game confirm
   and the picture packs.
 - **The game map:** `TestGames.SystemNNN`, the engine in `GameMapTests`, the game's entry in `tests/games.json` and
   its row in `GAMES.md`.
-- **Tests:** a `MinDeaDBlooDTests` class with the counts from the note.
+- **Tests:** a `MindeadBloodTests` class with the counts from the note.
 
 ### 10.2: Scripts
 
@@ -146,6 +151,28 @@ the engine's source can answer a question, it's read first, and the game confirm
 - **Ending and staff pictures** in `ta0`.
 - **Other SystemNNN games:** other versions of the engine (the 0x14-dword header of the text-less scripts hints at
   more than one layout).
+
+## What was built
+
+- **`Vnt.SystemNNN`:** `NnnText` (Shift-JIS, and the XOR 0xFF of `.spt` and `.fxf`), `Spt/SptFile` (records, header,
+  the two string sections, the message and choice records), `Spt/SptScriptFormat` (lines), `NnnSettings` (`.fxf` and
+  `.xtx` settings), `NnnFiles` (the game folder as the one "archive"), `SystemNNNEngine` and `SystemNNNInspector`.
+- **Line IDs:** `spt/a01.spt#12` for text 12, `spt/a01.spt#s3` for symbol 3 (an option or a question), as the code
+  names them.
+- **Order:** messages first, then the choices. The choice records are in the script's control part, before every
+  message, and don't say which message each follows.
+- **Rows:** joined directly in Japanese; a break between ASCII on both sides stays `\n`, which the game's own rows
+  never have. Reading a patch back keeps the English rows apart that way.
+- **Speakers:** the game draws the name as the message's first row, so the speaker is a reading of the text: a row
+  followed by speech (`「『（(`) that isn't a sentence (no `、` or `。`), or, in a patch, a row of at most 24
+  characters followed by a row starting with ASCII. 218 names on 19,157 messages.
+- **Codes:** `#` and the next character, `%#` and the next, as placeholders (`{#心}`, `{%#黄}`). A `#` of the
+  translation's own becomes `＃`.
+- **Patches:** each changed file is its own "archive", named by its path in the game (`ReplacesArchive`), so
+  `install` renames `spt/a01.spt` to `spt/a01.spt.BAK`. `IEngine.PatchSettings` adds `init2/printmessage.fxf` with
+  `space -10` (or the profile's `space`), and `init2/game.fxf` when the profile sets `codeByte`.
+- **Word wrap:** `fixed`, 576 pixels over cells of `fontSize` + `space` (48 columns), and `windowMessageNumber` less
+  one row for the name (4).
 
 ## Risks
 

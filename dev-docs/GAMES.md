@@ -17,10 +17,9 @@ outside it.
 | BLOODY RONDO | BLOODY†RONDO (3rdEye, 2011), 1.01b | Shiina Rio 2.48 | [bloody-rondo.md](games/bloody-rondo.md) |
 | Libra | Libra of the Vampire Princess (Steam, English, X-rated patch) | Shiina Rio 2.50 | [libra.md](games/libra.md) |
 | NUKITASHI | 抜きゲーみたいな島に住んでる貧乳はどうすりゃいいですか？ (Qruppo) | Shiina Rio 2.50 | [nukitashi.md](games/nukitashi.md) |
+| MinDeaD BlooD | MinDeaD BlooD Complete Edition (Black Cyc, 2010) | SystemNNN, loose `.spt` scripts | [mindead-blood.md](games/mindead-blood.md) |
 
-- **Evaluated, not in the map yet:** MinDeaD BlooD Complete Edition (Black Cyc, 2010), on SystemNNN, notes in
-  [mindead-blood.md](games/mindead-blood.md). Its entry comes with the engine (phase 10), since `GameMapTests`
-  accepts only the engines vnt has.
+- **MinDeaD BlooD's folder** is a copy of the install, so in-game checks change the copy, never the install.
 - **Encrypted games:** SINCLIENT's and Nikuniku's archives are encrypted with cxdec. `vnt unpack` works out
   SINCLIENT's keys from the game's own files, and takes Nikuniku's from GARbro's database, since its plugin hides
   them; the pipeline tests unpack both that way.

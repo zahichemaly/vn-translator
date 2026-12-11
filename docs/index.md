@@ -65,11 +65,13 @@ The desktop app has the same steps as pages, with editors for the lines instead 
 
   - **KiriKiri** (KiriKiri 2 and KiriKiri Z) games, which use `.xp3` archives.
   - **Shiina Rio** games, which use `.WAR` archives.
+  - **SystemNNN** games (Black Cyc's engine), which keep their scripts as loose `.spt` files.
 - **Story text**
 
   - **KiriKiri:** compiled `.scn` scenarios and KAG `.ks` scripts.
   - **Shiina Rio:** `.TXT` scripts, and the choices in the compiled `.SCN` system scripts.
-  - **Both:** speaker names too.
+  - **SystemNNN:** the messages and choices of the compiled `.spt` scripts.
+  - **All three:** speaker names too.
 - **Encrypted games**
 
   KiriKiri games encrypted with cxdec are decrypted with keys vnt works out from the game's own files, and others
@@ -78,7 +80,8 @@ The desktop app has the same steps as pages, with editors for the lines instead 
 - **Word wrap**
 
   English lines are broken to fit the game's message window. A line too long for it is drawn smaller (KiriKiri)
-  or split into more messages (Shiina Rio). See [Word wrap](word-wrap.md).
+  or split into more messages (Shiina Rio). In SystemNNN games, the patch also narrows the letter spacing, which
+  the game sets for Japanese. See [Word wrap](word-wrap.md).
 - **AI translation**
 
   `vnt translate` fills empty lines with Claude, GPT or a model on your own machine, guided by a translation brief
@@ -91,6 +94,7 @@ The desktop app has the same steps as pages, with editors for the lines instead 
   - **KiriKiri:** the menu bar, captions and message boxes in `.tjs` scripts.
   - **Shiina Rio:** the menu bar, message boxes and the choice label in the `.SCN` system scripts; the `.S25`
     pictures are converted to PNG and back.
+  - **SystemNNN:** not yet. The menus are pictures in the game's own format, which vnt doesn't convert yet.
 {: .vnt-cards }
 
 ## What you need

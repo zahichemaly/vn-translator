@@ -96,6 +96,36 @@ Scripts:
 - **While a patch is installed,** the original archive is read from its `.BAK`, and the archive is listed as
   `BR_T.WAR (original: BR_T.WAR.BAK)`.
 
+## SystemNNN games
+
+These games keep their scripts and settings as loose files, so the report reads the `spt` and `init2` folders:
+
+```
+Engine: SystemNNN (bloodv7.exe)
+
+Game:
+  Program    bloodv7.exe
+  Settings   init2 (.fxf files, scrambled)
+  Text mode  full-width cells (codeByte 2, the default)
+
+Scripts:
+  Scripts   40 in spt, 28 with text
+  Messages  38,285, with 218 speaker names
+  Choices   96 options and questions
+
+Message window (init2/printmessage.fxf):
+  Font size       22
+  Letter spacing  1
+  Rows            5
+  Name            at most 8 characters
+```
+
+- **Text mode:** in the default mode the game gives every character a full-width cell, so English looks spread
+  out. The findings say that the patch narrows the letter spacing (`space`) in the message window's settings.
+- **Choices:** the options, and the question some choices show above them.
+- **Pictures:** the menus are pictures in the game's own `.gpk` packs, which vnt doesn't edit yet.
+- **While a patch is installed,** each replaced file is read from its `.BAK`.
+
 ## When to run it
 
 - **Before `unpack`,** to know what to expect.

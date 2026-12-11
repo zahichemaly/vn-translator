@@ -6,7 +6,9 @@ namespace Vnt.Testing;
 
 /// <summary>A test game from the game map, <c>tests/games.json</c> (dev-docs/GAMES.md).</summary>
 /// <param name="Id">The game's name in tests and in <c>dev-docs/games/</c>, such as <c>beyond-clouds</c>.</param>
-/// <param name="Engine">The engine's ID: <see cref="TestGames.KiriKiri"/> or <see cref="TestGames.ShiinaRio"/>.</param>
+/// <param name="Engine">
+/// The engine's ID: <see cref="TestGames.KiriKiri"/>, <see cref="TestGames.ShiinaRio"/> or <see cref="TestGames.SystemNNN"/>.
+/// </param>
 /// <param name="Folder">The game's folder on this PC, as a full path.</param>
 /// <param name="Notes">The full path of the game's notes in <c>dev-docs/games/</c>.</param>
 /// <param name="FromFolder">
@@ -26,6 +28,7 @@ internal static class TestGames
 {
     public const string KiriKiri = "kirikiri";
     public const string ShiinaRio = "shiinario";
+    public const string SystemNNN = "systemnnn";
 
     private static readonly Lazy<IReadOnlyList<TestGame>> Map = new(Load);
 

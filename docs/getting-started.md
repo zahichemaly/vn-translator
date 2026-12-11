@@ -196,8 +196,8 @@ vnt install
 ```
 
 {: .note }
-**Shiina Rio games** draw text in a fixed-width font, 48 half-width characters to a row, and vnt sets that up
-at `init`. Here the test is only a check.
+**Shiina Rio and SystemNNN games** draw text in a fixed-width font, 48 half-width characters to a row, and vnt
+sets that up at `init`. Here the test is only a check.
 
 More: [Word wrap](word-wrap.md).
 

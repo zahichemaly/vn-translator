@@ -328,10 +328,19 @@ other engines can be added later without changing the core.
     unless asked. Older files without the field read it as empty. The app's Lines editor has a Reviewed box beside
     the translation, and its list shows the English the game will show.
   - **0.7.1** (2026-12-08): the version for `vnt delete` and reviewed text, not yet tagged.
-- **Phase 10 (SystemNNN engine): planned** (2026-12-12), in [PHASE-10-SYSTEMNNN.md](PHASE-10-SYSTEMNNN.md), from an
-  evaluation of MinDeaD BlooD ([mindead-blood.md](games/mindead-blood.md)). Nothing is built yet.
+- **Phase 10 (SystemNNN engine): the scripts built, not yet checked in the game** (2026-12-12), in
+  [PHASE-10-SYSTEMNNN.md](PHASE-10-SYSTEMNNN.md), from an evaluation of MinDeaD BlooD
+  ([mindead-blood.md](games/mindead-blood.md)).
   - **The engine:** SystemNNN, Black Cyc's own. Scripts, settings and lists are loose files, and pictures are in `.gtb`/`.gpk`
     packs.
+  - **Built (10.1–10.4 without the game):** `src/Vnt.SystemNNN` reads and rebuilds `.spt` scripts. `init`,
+    `inspect`, `unpack` and `export` give 38,285 messages with 218 speaker names, and 93 choice options with 3
+    questions, as lines. `repack` writes each changed script, and `printmessage.fxf` with `space -10`; `install`
+    replaces each file with a `.BAK`. Word wrap is 48 columns and 4 rows. Tested by `Vnt.SystemNNN.Tests` and
+    `SystemNNNGameTests`; the whole pipeline ran on the game copy, without starting the game.
+  - **Core changes:** a replaced file may be in a folder of the game (`spt/a01.spt`), and an engine can add files
+    to every patch (`IEngine.PatchSettings`).
+  - **Not done:** the 10.0 checks in the game, `charaname.xtx`, and part 2 (10.5, the interface).
   - **A proof of concept** (Python, in the game): rebuilt `.spt` scripts with longer English text show in the game,
     and so does a rebuilt `sys0` picture pack. One setting in `printmessage.fxf` (`space -10`) gives English
     normal spacing, with no change to the program.
@@ -853,7 +862,7 @@ Built in phase 7. Only the parts listed under "Prepared now" are built earlier. 
 | 6 | **Polish** *(done)*: `status`, `validate`, `names.json`, `glossary.json`, word wrap, merging when unpacking again, docs | Usable for a real translation |
 | 7 | **AI translation:** `Vnt.Translation` with one translator given rich context: golden prompt, VNDB characters and story (`vnt context`), names, glossary. Anthropic, OpenAI and local OpenAI-compatible providers, scene batching, checks, cache, `--estimate`, `--batch` | `vnt translate` fills a test script with a Claude, a GPT and a local model, placeholders survive, a re-run skips finished lines, refusals are reported, and `vnt context` gets both test games' characters right |
 | 8 | **Shiina Rio engine** *(done)*: `Vnt.ShiinaRio` with WARC archives and archive-replacing patches. Part 1: `.TXT` story scripts; part 2: choices in `SRC_MAIN.SCN`. See [PHASE-8-SHIINA-RIO.md](PHASE-8-SHIINA-RIO.md) | The fifth test game shows translated lines, names and choices in English, and `vnt uninstall` restores its archives |
-| 10 | **SystemNNN engine** *(planned)*: `Vnt.SystemNNN` with `.spt` scripts, `.fxf` settings and `.gtb`/`.gpk` pictures, and patches that replace loose files. See [PHASE-10-SYSTEMNNN.md](PHASE-10-SYSTEMNNN.md) | MinDeaD BlooD shows translated lines, names, choices and interface in English, and `vnt uninstall` restores its files |
+| 10 | **SystemNNN engine** *(scripts built; in-game checks and the interface to do)*: `Vnt.SystemNNN` with `.spt` scripts, `.fxf` settings and `.gtb`/`.gpk` pictures, and patches that replace loose files. See [PHASE-10-SYSTEMNNN.md](PHASE-10-SYSTEMNNN.md) | MinDeaD BlooD shows translated lines, names, choices and interface in English, and `vnt uninstall` restores its files |
 | Later | Per-game decryption and patch encryption ([Unsupported encryption](#unsupported-encryption-later)), our own `version.dll` replacement, CSV/PO export, UI text in `.csv` tables, `.tlg` pictures, more engines | |
 
 Phase 5 swaps with phase 3 if `inspect` shows the game only uses `.scn` files.

@@ -23,6 +23,10 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
   - **`Warc/KnownSchemes.json`:** known games' 2.49+ extra steps and decode tables, built into `vnt.exe`. It is
     imported from GARbro's database by `.claude/skills/new-game-bringup/scripts/garbro_schemes.py`; regenerate it
     with that script, never edit it by hand. Credited in `THIRD-PARTY-NOTICES.md`.
+- **`src/Vnt.SystemNNN`:** SystemNNN, Black Cyc's engine (phase 10): `.spt` scripts (`Spt/`), `.fxf` settings
+  (`NnnSettings`), inspect. Its files are loose, so the game folder is the one "archive" (`NnnFiles`) and each
+  changed file replaces itself with a `.BAK`; every patch carries `printmessage.fxf` with the English letter spacing
+  (`IEngine.PatchSettings`). Plan: [dev-docs/PHASE-10-SYSTEMNNN.md](dev-docs/PHASE-10-SYSTEMNNN.md).
 - **`src/Vnt.Translation`:** AI translation (phase 7), with no engine or console code:
   - `Providers/`: Anthropic, OpenAI and local servers, over our own HTTP code (`Http/JsonHttp.cs`)
   - `Context/`: VNDB
@@ -131,10 +135,11 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
 - **Real-game tests:** the game map, `tests/games.json`, gives each game's folder (`path`) and its notes (`notes`,
   `dev-docs/games/<id>.md`). Nothing to set: a game whose folder isn't on the PC is skipped. `dev-docs/GAMES.md`
   lists the games for people, without paths.
-  - **Per engine:** `tests/Vnt.Cli.Tests/Games/KiriKiriGameTests.cs` and `ShiinaRioGameTests.cs` run the whole
-    pipeline on every game of their engine in the map, translating dialogue, a name, interface text or a choice,
-    and an image.
-  - **Per game:** `tests/Vnt.KiriKiri.Tests/Games/` and `tests/Vnt.ShiinaRio.Tests/Games/`, one class per game.
+  - **Per engine:** `tests/Vnt.Cli.Tests/Games/KiriKiriGameTests.cs`, `ShiinaRioGameTests.cs` and
+    `SystemNNNGameTests.cs` run the whole pipeline on every game of their engine in the map, translating dialogue,
+    a name, interface text or a choice, and an image.
+  - **Per game:** `tests/Vnt.KiriKiri.Tests/Games/`, `tests/Vnt.ShiinaRio.Tests/Games/` and
+    `tests/Vnt.SystemNNN.Tests/Games/`, one class per game.
   - **Paths:** set only in `tests/games.json`, relative to the repo root or absolute with `%VARIABLES%` instead of
     a user name. Notes, docs and skills never repeat them (`GameMapTests` checks the notes); a game that moves
     changes there alone.

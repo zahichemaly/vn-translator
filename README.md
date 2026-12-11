@@ -32,7 +32,8 @@ their projects.
 
 - **Desktop app:** every step as a page, with editors for the lines, speaker names, glossary, translation brief and
   interface pictures, so no text editor is needed.
-- **Two engines:** KiriKiri (KiriKiri 2 and KiriKiri Z, `.xp3` archives) and Shiina Rio (`.WAR` archives).
+- **Three engines:** KiriKiri (KiriKiri 2 and KiriKiri Z, `.xp3` archives), Shiina Rio (`.WAR` archives) and
+  SystemNNN (Black Cyc's engine, loose `.spt` scripts).
 - **All the text a player sees:** the story and speaker names, choices, menus and message boxes, and interface
   pictures as PNG files to edit.
 - **Translate your way:** fill in the JSON files in any text editor, or let `vnt translate` fill them with Claude,
@@ -86,6 +87,7 @@ dotnet publish src/Vnt.App -c Release              # publish the desktop app
 | `src/Vnt.Core` | The engine-agnostic pipeline: unpack, export, import, repack and install, word wrap, images |
 | `src/Vnt.KiriKiri` | KiriKiri: XP3 archives, `.scn` and `.ks` scripts, cxdec decryption |
 | `src/Vnt.ShiinaRio` | Shiina Rio: WARC archives, `.TXT` and `.SCN` scripts, `.S25` pictures |
+| `src/Vnt.SystemNNN` | SystemNNN: `.spt` scripts and `.fxf` settings, as loose files |
 | `src/Vnt.Translation` | AI translation: Anthropic, OpenAI and local servers, VNDB |
 | `src/Vnt.Workflows` | What each command does, shared by `vnt.exe` and the app |
 | `src/Vnt.Cli` | The `vnt` commands |

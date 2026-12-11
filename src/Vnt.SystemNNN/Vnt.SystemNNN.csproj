@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- SystemNNN engine (Black Cyc): loose files, .spt scripts, .fxf settings, detection and inspect. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Vnt.Core\Vnt.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Vnt.SystemNNN.Tests" />
+    <InternalsVisibleTo Include="Vnt.Cli.Tests" />
+  </ItemGroup>
+</Project>

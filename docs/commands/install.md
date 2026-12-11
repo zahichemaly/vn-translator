@@ -56,6 +56,21 @@ Run 'vnt uninstall' to put the original back. Installing again needs a new 'vnt 
   gave `vnt init`, so a patch installed there wouldn't show. Run `vnt config game "<that folder>"` and install
   again.
 
+### SystemNNN games
+
+These games read loose files, so the patch is the changed files themselves: each translated script in `spt`, and
+the message window's settings in `init2`. Installing replaces each file the same way as a Shiina Rio archive:
+
+```
+Renamed the game's own init2/printmessage.fxf to init2/printmessage.fxf.BAK, which keeps the original
+Renamed the game's own spt/a01.spt to spt/a01.spt.BAK, which keeps the original
+Installed init2/printmessage.fxf, spt/a01.spt into D:\Games\SomeVN
+```
+
+- **Each original stays next to its file,** as a `.BAK`, and vnt reads the original from there while the patch
+  is installed.
+- **The other files** of the game aren't touched.
+
 ## vnt uninstall
 
 Removes the patch from the game folder and puts back any game file it replaced.
@@ -73,6 +88,6 @@ Removed patch2.xp3 from D:\Games\SomeVN
 - **Close the game first,** for the same reason as `install`.
 - **"Nothing is installed for this project":** there's nothing to remove.
 - **Already deleted by hand?** It says "The patch was already gone" and forgets it.
-- **Shiina Rio games:** the `.BAK` is renamed back, replacing the patch:
+- **Shiina Rio and SystemNNN games:** each `.BAK` is renamed back, replacing the patch:
   `Put the game's own BR_T.WAR back from BR_T.WAR.BAK, replacing the patch`. Without a `.BAK`, the archive is
   left as it is, with a warning, since it may be the original.

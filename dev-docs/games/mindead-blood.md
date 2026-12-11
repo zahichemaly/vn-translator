@@ -65,8 +65,13 @@ another game and are unchecked here, except where a probe of this game's files i
 ## Story text
 
 - **Where:** 28 scripts. The largest are `a01.spt` (3,473 texts), `a022.spt`, `a02.spt`, `a03.spt` and `auto.spt`.
-- **Speaker names** are the message's first line: `名前\r\n「…」\r\n`. There are 220 names on 19,159 messages; the
-  most frequent are しずる (4,130), 麻由 (2,425) and 悠香 (1,509).
+- **Speaker names** are the message's first line: `名前\r\n「…」\r\n`. vnt finds 218 names on 19,157 messages; the
+  most frequent are しずる (4,130), 麻由 (2,425) and 悠香 (1,509). The first survey counted 220 on 19,159: it also
+  took a row followed by an empty row, and one narration row followed by speech (`途端に周囲からブーイングの嵐が
+  巻き起こり、`), which vnt skips for its `、`.
+- **No row boundary has ASCII on both sides** in the game's text, so vnt keeps such breaks as `\n` when it reads a
+  patch's English back, and joins the Japanese rows directly.
+- **No second row starts with ASCII** either, which lets vnt read a name in front of English in a patch.
 - **Lines are broken by hand** with `\r\n`. Counting full-width characters as 2 columns, nearly all are under 50
   columns (1,154 lines of 50–59, 7 longer).
 - **Rows:** after the name, 20,547 texts have 1 line, 16,047 have 2, 1,687 have 3 and 4 have 4.
@@ -79,6 +84,9 @@ another game and are unchecked here, except where a probe of this game's files i
 
 - **Stored as symbols:** each option is a symbol, named by index in a `22220006` record. The other symbols are
   names the code looks up and must not change, so only the options referenced there are text.
+- **In the control part:** every choice record comes before the first message record of its script (`a01.spt`: the
+  choices at 0x410–0xD14, the messages from 0x102E), so the file's order doesn't say which message a choice follows.
+  vnt lists a script's choices after its messages.
 - **Proof of concept:** six options of `op.spt` rebuilt in English re-read correctly, but none was seen in the
   game. `op.spt`'s first choice is in a part of the script a first playthrough doesn't reach: replacing the jump
   before it with a label didn't bring it on screen.

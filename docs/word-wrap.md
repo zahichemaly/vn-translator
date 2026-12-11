@@ -96,6 +96,23 @@ Word wrap: 48 columns, up to 3 lines (detected from the game; check it with 'vnt
 
 - **Punctuation:** curly quotes, `…` and `—` are written as `"`, `'`, `...` and `--`, and measured that way.
 
+## SystemNNN games
+
+These games draw every character in a cell as wide as a Japanese one, so English looks spread out. Every patch
+narrows the letter spacing in the message window's settings (`space -10` in `printmessage.fxf`), and the rows
+are counted in columns of that spacing:
+
+```
+Word wrap: 48 columns, up to 4 lines (detected from the game; check it with 'vnt repack --wrap-test').
+```
+
+- **Rows:** the window shows 5. A speaker's name takes the first, so a spoken line has 4.
+- **Columns:** a letter, digit or space is one column; a Japanese character takes two.
+- **Long lines** aren't drawn smaller or split: `validate` lists those that need more rows, to shorten.
+- **Punctuation:** curly quotes, `…` and `—` are written as `"`, `'`, `...` and `--`, and measured that way.
+- **Another spacing:** set `space` in the `profile` section of `project.json` (`"profile": { "space": -11 }`),
+  then change `width` to match and run `vnt repack`.
+
 ## The settings
 
 The `wrap` section of `project.json`:

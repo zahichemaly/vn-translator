@@ -5,6 +5,7 @@
     <Project Path="src/Vnt.Core/Vnt.Core.csproj" />
     <Project Path="src/Vnt.KiriKiri/Vnt.KiriKiri.csproj" />
     <Project Path="src/Vnt.ShiinaRio/Vnt.ShiinaRio.csproj" />
+    <Project Path="src/Vnt.SystemNNN/Vnt.SystemNNN.csproj" />
     <Project Path="src/Vnt.Translation/Vnt.Translation.csproj" />
     <Project Path="src/Vnt.Workflows/Vnt.Workflows.csproj" />
   </Folder>
@@ -13,6 +14,7 @@
     <Project Path="tests/Vnt.Core.Tests/Vnt.Core.Tests.csproj" />
     <Project Path="tests/Vnt.KiriKiri.Tests/Vnt.KiriKiri.Tests.csproj" />
     <Project Path="tests/Vnt.ShiinaRio.Tests/Vnt.ShiinaRio.Tests.csproj" />
+    <Project Path="tests/Vnt.SystemNNN.Tests/Vnt.SystemNNN.Tests.csproj" />
     <Project Path="tests/Vnt.Translation.Tests/Vnt.Translation.Tests.csproj" />
     <Project Path="tests/Vnt.Workflows.Tests/Vnt.Workflows.Tests.csproj" />
   </Folder>

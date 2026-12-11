@@ -143,7 +143,7 @@ public static class Installer
 
         foreach (string name in names)
         {
-            RequirePlainFileName(project, name);
+            RequireGameFilePath(project, name);
         }
 
         string gameDirectory = project.RequireGameDirectory();
@@ -242,12 +242,13 @@ public static class Installer
 
     private static void Remove(Project project, string gameDirectory, InstalledFile file, UninstallLists lists)
     {
-        RequirePlainFileName(project, file.FileName);
         string target = Path.Combine(gameDirectory, file.FileName);
         if (file.BackupInGameFolder)
         {
+            // A replaced file, which may be in a folder of the game (SystemNNN's spt/a01.spt).
+            RequireGameFilePath(project, file.FileName);
             string bakName = file.BackupFileName ?? file.FileName + BakSuffix;
-            RequirePlainFileName(project, bakName);
+            RequireGameFilePath(project, bakName);
             string bak = Path.Combine(gameDirectory, bakName);
             if (File.Exists(bak))
             {
@@ -262,6 +263,7 @@ public static class Installer
             return;
         }
 
+        RequirePlainFileName(project, file.FileName);
         if (File.Exists(target))
         {
             File.Delete(target);
@@ -285,6 +287,15 @@ public static class Installer
         if (!SafePaths.IsPlainFileName(name))
         {
             throw new VntException($"'{name}' in {project.ConfigPath} isn't a plain file name, so it won't be touched.");
+        }
+    }
+
+    /// <summary>A file a patch replaces: a path inside the game folder, perhaps in a subfolder.</summary>
+    private static void RequireGameFilePath(Project project, string name)
+    {
+        if (!SafePaths.IsRelativeFilePath(name))
+        {
+            throw new VntException($"'{name}' in {project.ConfigPath} isn't a path inside the game folder, so it won't be touched.");
         }
     }
 

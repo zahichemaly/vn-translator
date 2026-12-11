@@ -68,6 +68,13 @@ public interface IEngine
     string GetPatchEntryPath(string scriptPath);
 
     /// <summary>
+    /// Files every patch carries besides the translated scripts and images, such as settings the game needs to draw
+    /// English well (SystemNNN's letter spacing). Their paths are patch entry paths (<see cref="GetPatchEntryPath"/>).
+    /// Empty for most engines.
+    /// </summary>
+    IReadOnlyList<PatchSetting> PatchSettings(string gameDirectory, GameProfile profile) => [];
+
+    /// <summary>
     /// Whether an image belongs to the game's interface (title screen, buttons, menus, dialogs), where text a
     /// translation should replace may be drawn. <c>unpack</c> extracts these for editing; story art isn't. Only
     /// formats people can edit count (see <see cref="Images.ImageInfo"/>).
@@ -153,10 +160,16 @@ public enum PatchKind
     /// A copy of one of the game's archives with the translated scripts swapped in, such as Shiina Rio's
     /// <c>BR_T.WAR</c>. It's built from the original. Installing renames the original to <c>NAME.BAK</c> in the
     /// game folder, or keeps a <c>.BAK</c> already there, and moves the patch in; uninstalling renames it back.
-    /// While installed, the engine reads the original from the <c>.BAK</c>.
+    /// While installed, the engine reads the original from the <c>.BAK</c>. For an engine whose files are loose, such
+    /// as SystemNNN, each patched file replaces itself, named by its path in the game folder (<c>spt/a01.spt</c>).
     /// </summary>
     ReplacesArchive,
 }
+
+/// <summary>A file a patch always carries (<see cref="IEngine.PatchSettings"/>).</summary>
+/// <param name="Path">Its path in the patch, such as <c>init2/printmessage.fxf</c>.</param>
+/// <param name="Data">Its contents.</param>
+public sealed record PatchSetting(string Path, byte[] Data);
 
 /// <summary>What <see cref="IEngine.LearnPatchEncryptionAsync"/> found.</summary>
 /// <param name="Ready">The patch will be encrypted to match the game.</param>

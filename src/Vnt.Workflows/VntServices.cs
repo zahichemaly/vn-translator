@@ -2,6 +2,7 @@ using Vnt.Core.Engines;
 using Vnt.Core.Projects;
 using Vnt.KiriKiri;
 using Vnt.ShiinaRio;
+using Vnt.SystemNNN;
 using Vnt.Translation;
 using Vnt.Translation.Context;
 using Vnt.Translation.Http;
@@ -31,7 +32,7 @@ public sealed record VntServices(VntPaths Paths, EngineRegistry Engines)
     public Func<string, bool> MoveToRecycleBin { get; init; } = RecycleBin.Move;
 
     /// <summary>The engines vnt supports.</summary>
-    public static EngineRegistry DefaultEngines() => new([new KiriKiriEngine(), new ShiinaRioEngine()]);
+    public static EngineRegistry DefaultEngines() => new([new KiriKiriEngine(), new ShiinaRioEngine(), new SystemNNNEngine()]);
 
     /// <summary>
     /// The real services, with the settings file and projects next to <paramref name="toolDirectory"/>, the folder of

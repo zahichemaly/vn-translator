@@ -27,7 +27,7 @@ public sealed partial class FixCoverageTests
         ["src/Vnt.Translation/TranslationRunner.cs"] = 1,
     };
 
-    private static readonly string[] Libraries = ["Vnt.Core", "Vnt.Translation", "Vnt.KiriKiri", "Vnt.ShiinaRio", "Vnt.Workflows"];
+    private static readonly string[] Libraries = ["Vnt.Core", "Vnt.Translation", "Vnt.KiriKiri", "Vnt.ShiinaRio", "Vnt.SystemNNN", "Vnt.Workflows"];
 
     [TestMethod]
     public void ErrorsThatNameACommand_CarryAFix()

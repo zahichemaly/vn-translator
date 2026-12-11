@@ -41,6 +41,12 @@ public static class SafePaths
     /// <summary>Whether <paramref name="name"/> is a plain file name with no folders, safe to combine with a folder.</summary>
     public static bool IsPlainFileName(string name) => Normalize(name) == name && !name.Contains('/', StringComparison.Ordinal);
 
+    /// <summary>
+    /// Whether <paramref name="path"/> is a relative file path as <see cref="Normalize"/> gives it, such as
+    /// <c>spt/a01.spt</c>: safe to combine with a folder like a plain file name, but possibly in a subfolder.
+    /// </summary>
+    public static bool IsRelativeFilePath(string path) => Normalize(path) == path;
+
     /// <summary>Joins a folder and a path returned by <see cref="Normalize"/>.</summary>
     public static string Combine(string root, string normalizedPath) =>
         Path.Combine(root, normalizedPath.Replace('/', Path.DirectorySeparatorChar));

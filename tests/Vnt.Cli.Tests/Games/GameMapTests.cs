@@ -20,7 +20,7 @@ public sealed class GameMapTests
         Assert.AreEqual(games.Count, games.Select(g => g.Id).Distinct().Count(), "IDs are unique.");
         foreach (TestGame game in games)
         {
-            CollectionAssert.Contains(new[] { TestGames.KiriKiri, TestGames.ShiinaRio }, game.Engine, game.Id);
+            CollectionAssert.Contains(new[] { TestGames.KiriKiri, TestGames.ShiinaRio, TestGames.SystemNNN }, game.Engine, game.Id);
             Assert.AreEqual(Path.Combine(notesFolder, game.Id + ".md"), game.Notes, $"{game.Id}: notes are named after the game.");
             Assert.IsTrue(File.Exists(game.Notes), $"{game.Id}: {game.Notes} is missing.");
             Assert.IsFalse(string.IsNullOrWhiteSpace(game.Title), game.Id);

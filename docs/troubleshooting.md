@@ -32,7 +32,7 @@ Common messages and what to do about them. Errors start with `error:` and stop t
 | `No active project. Create one with 'vnt init <game_dir>' or choose one with 'vnt use <name>'.` | Create a project with `vnt init`, or pick one from `vnt projects` with `vnt use` |
 | `No project named '…'. Run 'vnt projects' to see your projects.` | Check the name with `vnt projects` |
 | `A project named '…' already exists. Choose another name with --name <name>.` | Another game has the same folder name: `vnt init <game_dir> --name <other name>` |
-| `No supported game engine found in …` | The folder isn't a KiriKiri or Shiina Rio game, or it's the wrong folder. Use the one with the `.xp3` or `.WAR` files |
+| `No supported game engine found in …` | The folder isn't a KiriKiri, Shiina Rio or SystemNNN game, or it's the wrong folder. Use the one with the `.xp3` or `.WAR` files, or the `spt` folder |
 | `warning: The game reads its files from …` (Shiina Rio) | The game uses the folder its installer registered, not this one: run the `vnt config game` command the message shows |
 | `The game folder wasn't found: … If the game moved, run 'vnt config game <path>'.` | The game moved or was renamed: `vnt config game <new folder>` |
 
@@ -40,7 +40,7 @@ Common messages and what to do about them. Errors start with `error:` and stop t
 
 | Message | What to do |
 |---|---|
-| `None of the game's files is a script vnt can read, so there's no text to translate.` | Run `vnt inspect` to see which script types the game uses. vnt reads `.scn` and `.ks` scripts (KiriKiri) and `.TXT` scripts (Shiina Rio) |
+| `None of the game's files is a script vnt can read, so there's no text to translate.` | Run `vnt inspect` to see which script types the game uses. vnt reads `.scn` and `.ks` scripts (KiriKiri), `.TXT` scripts (Shiina Rio) and `.spt` scripts (SystemNNN) |
 | `… is encrypted, and vnt didn't find the game's keys in its executable.` (Shiina Rio) | Check that the game's program is in the game folder. Otherwise extract the scripts with GARbro and use `vnt unpack --from-folder` ([Encrypted games](encrypted-games.md#shiina-rio-games)) |
 | `… uses an extra encryption step vnt doesn't support.` (Shiina Rio) | Extract the scripts with GARbro and use `vnt unpack --from-folder` ([Encrypted games](encrypted-games.md#shiina-rio-games)) |
 | `… uses the extra encryption of Shiina Rio 2.49 and later, and vnt doesn't know this game's.` | vnt's list of known games doesn't have it. Extract the scripts with GARbro and use `vnt unpack --from-folder` ([Encrypted games](encrypted-games.md#version-249-and-later)) |

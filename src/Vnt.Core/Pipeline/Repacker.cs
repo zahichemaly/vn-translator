@@ -356,6 +356,16 @@ public sealed class Repacker
             AddFile(group.Key, target);
         }
 
+        // Settings the engine's patch always carries, such as those that make the game draw English well.
+        foreach (PatchSetting setting in engine.PatchSettings(project.Config.GameDirectory, profile))
+        {
+            string path = SafePaths.Normalize(setting.Path) ?? throw new VntException($"'{setting.Path}' isn't a usable path for the patch.");
+            string target = SafePaths.Combine(filesDirectory, path);
+            FileSystem.EnsureParentDirectory(target);
+            await File.WriteAllBytesAsync(target, setting.Data, cancellationToken);
+            AddFile(path, target);
+        }
+
         if (!replaces)
         {
             string patchPath = Path.Combine(project.BuildDirectory, patchFileName!);
@@ -373,9 +383,9 @@ public sealed class Repacker
             .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase)];
         foreach (string stale in project.Config.ReplacedArchives().Where(n => !groups.Any(g => string.Equals(g.Key, n, StringComparison.OrdinalIgnoreCase))))
         {
-            if (SafePaths.IsPlainFileName(stale))
+            if (SafePaths.IsRelativeFilePath(stale))
             {
-                File.Delete(Path.Combine(project.BuildDirectory, stale)); // An archive this patch no longer replaces.
+                File.Delete(SafePaths.Combine(project.BuildDirectory, stale)); // An archive this patch no longer replaces.
             }
         }
 
@@ -383,8 +393,10 @@ public sealed class Repacker
         string? encryption = null;
         foreach (IGrouping<string, PackFile> group in groups)
         {
-            RequirePatchFileName(project, group.Key);
-            string patchPath = Path.Combine(project.BuildDirectory, group.Key);
+            // A replaced file may be in a folder of the game, such as SystemNNN's spt/a01.spt.
+            RequirePatchFileName(project, group.Key, inFolder: true);
+            string patchPath = SafePaths.Combine(project.BuildDirectory, group.Key);
+            FileSystem.EnsureParentDirectory(patchPath);
             string original = Installer.FindOriginal(project.Config.GameDirectory, group.Key);
             ArchiveBuildResult built = await archive.BuildAsync(patchPath, [.. group], original, project.Root, cancellationToken);
             encryption ??= built.Encryption;
@@ -508,9 +520,10 @@ public sealed class Repacker
         }
     }
 
-    private static void RequirePatchFileName(Project project, string patchFileName)
+    /// <param name="inFolder">Whether the name may include folders of the game, for a file a patch replaces.</param>
+    private static void RequirePatchFileName(Project project, string patchFileName, bool inFolder = false)
     {
-        if (!SafePaths.IsPlainFileName(patchFileName))
+        if (!(inFolder ? SafePaths.IsRelativeFilePath(patchFileName) : SafePaths.IsPlainFileName(patchFileName)))
         {
             throw new VntException($"'{patchFileName}' isn't a valid patch file name. Check patchFileName in {project.ConfigPath}.");
         }
