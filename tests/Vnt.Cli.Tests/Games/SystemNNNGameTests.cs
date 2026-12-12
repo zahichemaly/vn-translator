@@ -3,6 +3,7 @@ using Vnt.Cli.Tests.Fakes;
 using Vnt.Core.Engines;
 using Vnt.Core.Models;
 using Vnt.SystemNNN;
+using Vnt.SystemNNN.Gpk;
 using Vnt.Testing;
 
 namespace Vnt.Cli.Tests.Games;
@@ -24,12 +25,25 @@ public sealed class SystemNNNGameTests
     /// <item><b>mindead-blood:</b> 38,285 messages and 93 choice options with 3 questions, in 28 of the 40 scripts, as
     /// the evaluation's spt.py probe counts them, and 8 texts the engine draws from 4 settings files (the backlog's
     /// heading and its entry for a choice, the settings screen's help, the music room's locked track), as a probe of
-    /// every <c>init2\*.fxf</c> value with Japanese lists them.</item>
+    /// every <c>init2\*.fxf</c> value with Japanese lists them, and the 27 titles of <c>nya\listenbgmlist.xtx</c>, the
+    /// music room's list, whose lines all start with a full-width title.</item>
     /// </list>
     /// </summary>
     private static readonly Dictionary<string, string> Unpacked = new()
     {
-        ["mindead-blood"] = "Found 38,389 lines in 32 scripts.",
+        ["mindead-blood"] = "Found 38,416 lines in 33 scripts.",
+    };
+
+    /// <summary>
+    /// The interface pictures <c>vnt unpack</c> offers for each game.
+    /// <list type="bullet">
+    /// <item><b>mindead-blood:</b> of the 325 pictures of <c>sys0</c> and the 43 its back script draws from other
+    /// packs, the 189 stored as PNG, JPEG or BMP, as gpkprobe.py lists the packs' kinds.</item>
+    /// </list>
+    /// </summary>
+    private static readonly Dictionary<string, string> Pictures = new()
+    {
+        ["mindead-blood"] = "Found 189 interface images to edit",
     };
 
     /// <summary>The script a new game opens with, which test patches use: the first with text in <c>spt/project.xtx</c>.</summary>
@@ -82,19 +96,25 @@ public sealed class SystemNNNGameTests
     }
 
     /// <summary>
-    /// A dialogue line and its speaker's name, and a choice option, go from <c>export</c> through <c>import</c>,
-    /// <c>validate</c> and <c>repack</c> into the patch's files. Each is translated, every line of the speaker in that
-    /// script shows the translated name, and the patch switches the game to single-byte mode for English.
+    /// A dialogue line and its speaker's name, a choice option and an interface picture go from <c>export</c> through
+    /// <c>import</c>, <c>validate</c> and <c>repack</c> into the patch's files. Each is translated, every line of the
+    /// speaker in that script shows the translated name, the patch switches the game to single-byte mode for English,
+    /// and the picture is in its rebuilt pack, whose new index the patch carries too.
     /// </summary>
     [TestMethod]
     [DynamicData(nameof(Games))]
-    public async Task DialogueNamesAndChoices_EndUpInThePatch(string id)
+    public async Task DialogueNamesChoicesAndPictures_EndUpInThePatch(string id)
     {
         var engine = new SystemNNNEngine();
         using GamePipeline pipeline = await GamePipeline.UnpackAsync(id, engine);
         if (Unpacked.TryGetValue(id, out string? expected))
         {
             StringAssert.Contains(pipeline.Unpack.Out, expected);
+        }
+
+        if (Pictures.TryGetValue(id, out string? pictures))
+        {
+            StringAssert.Contains(pipeline.Unpack.Out, pictures);
         }
 
         await pipeline.TranslateAndRepackAsync();
@@ -113,6 +133,16 @@ public sealed class SystemNNNGameTests
         StringAssert.Contains(pipeline.Repack.Out, settings.Replace('/', Path.DirectorySeparatorChar));
         byte[] game = await ReadPatchAsync(pipeline, settings);
         StringAssert.Contains(SystemNNNText(game), $"\ncodeByte {SystemNNNEngine.SingleByteMode}\r\n");
+
+        // The picture, read from the patch's pack through the patch's index as the game reads it.
+        (string picture, byte[] edited) = pipeline.EditedImage ?? throw new AssertFailedException("Every test game has interface pictures in its packs.");
+        string pack = NnnPictures.PackOf(picture) ?? throw new AssertFailedException($"{picture} is in a pack.");
+        string index = Path.ChangeExtension(pack, NnnPictures.IndexExtension);
+        StringAssert.Contains(pipeline.Repack.Out, $"Built {Path.Combine(pipeline.Project, "build", index.Replace('/', Path.DirectorySeparatorChar))}");
+        byte[] built = await ReadPatchAsync(pipeline, pack);
+        GpkEntry entry = GpkPack.Read(await ReadPatchAsync(pipeline, index), built.Length).Entries
+            .Single(e => e.Name == Path.GetFileNameWithoutExtension(picture));
+        CollectionAssert.AreEqual(edited, built.AsSpan((int)entry.Offset + GpkHeader.Size, (int)entry.Length - GpkHeader.Size).ToArray(), picture);
         pipeline.AssertNothingInstalled();
     }
 

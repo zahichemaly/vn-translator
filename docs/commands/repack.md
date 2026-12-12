@@ -29,7 +29,8 @@ vnt repack [--flag-scripts | --test | --wrap-test] [--script <path>]
    stays exactly as it was, and scripts with nothing translated aren't included.
 3. **Adds the edited interface pictures** that `import` took from `translation\images` (see
    [Menus and interface](../interface.md#interface-pictures)). Edited pieces of a Shiina Rio `.S25` file or layers
-   of a KiriKiri `.pimg` menu go into a copy of that file, with its other pictures as they were.
+   of a KiriKiri `.pimg` menu go into a copy of that file, with its other pictures as they were. Edited pictures of
+   a SystemNNN pack go into a copy of the pack, built with a new index (`.gtb`) beside it.
 4. **Builds the patch archive,** such as `build/patch.xp3`. For encrypted games it's encrypted to match the
    game's own archives.
 

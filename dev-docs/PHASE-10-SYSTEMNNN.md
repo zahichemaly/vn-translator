@@ -1,15 +1,18 @@
 # Phase 10 — SystemNNN engine (plan)
 
-**Status:** the scripts built and checked in the game (2026-12-12): 10.0 to 10.4. A proof of
+**Status:** the scripts, the music room's titles and the interface pictures stored as PNG, JPEG or BMP built and
+checked in the game (2026-12-12): 10.0 to 10.4, and most of 10.5. A proof of
 concept showed that the test game takes rebuilt scripts with longer English text, and a rebuilt interface picture
 pack, with no change to its program. The findings this plan rests on are in [mindead-blood.md](games/mindead-blood.md).
 - **Built:** the project and its registration, `inspect`, the `.spt` reader and writer, messages, names, choices
   and codes as lines, the text of the settings files, patches of loose files in single-byte mode (`codeByte 1`),
-  `install`/`uninstall` with a `.BAK` per file, word wrap at 48 columns and 4 rows, tests and user docs. See
-  [What was built](#what-was-built).
+  `install`/`uninstall` with a `.BAK` per file, word wrap at 48 columns and 4 rows, tests and user docs. Then
+  (10.5) the `.gtb`/`.gpk` picture packs, whose interface pictures are exported, edited and patched like the other
+  engines' images, and the music room's titles as lines. See [What was built](#what-was-built).
 - **10.0 decided the spacing:** single-byte mode, not `space -10`. See [In the game](#in-the-game-2026-12-12).
-- **Still to do:** 10.5, the interface pictures. `charaname.xtx` isn't needed for voices; whether the settings
-  screen draws its names is unchecked.
+- **Still to do:** the rest of 10.5, the 179 interface pictures stored with a mask (BMP, packed BMP or JPEG with a
+  mask), which need decoders; how the engine stores them is in [Masked pictures](#masked-pictures-from-the-engines-source).
+  `charaname.xtx` isn't needed for voices; whether the settings screen draws its names is unchecked.
 - **Leads from VNTools' README** (see [References](#references)), checked: single-byte mode works in this build;
   `?` doesn't stand for a space in settings values (the engine's reader has no such rule); the `#` codes are
   letters in single-byte mode.
@@ -144,9 +147,10 @@ the engine's source can answer a question, it's read first, and the game confirm
 
 - **`.fxf` strings:** done in 10.4 (`NnnSettingsTextFormat`): the backlog header, the choices' backlog label, the
   settings screen's help. The window title stays: Windows draws it, whatever the mode.
-- **Shown `.xtx` lists:** the music room titles.
+- **Shown `.xtx` lists:** the music room titles. Done (`NnnMusicListFormat`).
 - **Pictures:** `.gtb`/`.gpk` reader and writer, PNG entries first (the 133 `ta_md7_*`), then the JPEG and
-  PACKBMP decoders for the rest. Exported and edited like the other engines' images.
+  PACKBMP decoders for the rest. Exported and edited like the other engines' images. Done for the pictures stored
+  as PNG, JPEG or BMP (189 of the 368 interface pictures); the masked kinds are still to do.
 
 ### Later
 
@@ -186,6 +190,23 @@ the engine's source can answer a question, it's read first, and the game confirm
   order, and `TestPatch.InPlayOrder` puts those scripts first.
 - **Word wrap:** `fixed`, 576 pixels over single-byte cells of `fontSize` / 2 + `space` (48 columns), and
   `windowMessageNumber` less one row for the name (4).
+- **Picture packs (10.5):** `Gpk/GpkPack` reads a `.gtb` index and its `.gpk` and rebuilds them, copying unchanged
+  entries byte for byte; `Gpk/GpkHeader` reads and updates an entry's 64-byte header. All six packs rebuild byte for
+  byte.
+- **Pictures as files:** `NnnPictures` lists each pack as a folder named after it (`dwq/sys0.gpk/ta_md7_title01.png`),
+  each picture with the extension of what it stores: `.png`, `.jpg` or `.bmp`. The masked kinds aren't listed yet.
+  An edit keeps its format: a JPEG entry takes a JPEG.
+- **Interface pictures:** every picture of `sys0` (packs whose name starts with `sys`), and those the interface names
+  in the other packs: the words of every settings file, and the symbols of the back scripts they name
+  (`backScriptName`). 368 in MinDeaD BlooD, 189 offered.
+- **Pictures in patches:** `AssignPatchArchives` maps a picture to its pack, and `NnnFiles.BuildAsync` rebuilds the
+  pack and writes its new `.gtb` beside it. The build names the index as a companion
+  (`ArchiveBuildResult.Companions`), and `Repacker` adds it to the patch's files, so `install` and `uninstall`
+  replace and restore it with the pack.
+- **Music room titles:** `NnnMusicListFormat` offers the first word of each 8-word track of
+  `nya/listenbgmlist.xtx` as a `system` line (`nya/listenbgmlist.xtx#1`), written as one word like the settings
+  texts. 27 in MinDeaD BlooD.
+- **`inspect`:** a Pictures section with the packs, their kinds, the interface pictures and how many can be edited.
 
 ## In the game (2026-12-12)
 
@@ -200,11 +221,33 @@ put back, both checked by hash.
 | C | single-byte mode; voiced lines with English names, the `#心` code, a choice in `op.spt` | Voices play with the English names (peak 0.053 and 0.185 against 0.000 with the music off). `#心` shows as `S`. The save slot shows a picture and the date; the menus and settings screen are pictures. The prologue's choices never appeared: they show only on a replay. |
 | D | single-byte mode; codes and a choice in `a01.spt` | Stopped before the choice. |
 | E | single-byte mode; English for every choice and the settings texts, through `import`; one word changed in `op.spt` and `a01.spt` so a choice shows first | Questions in yellow from `%#Y`, options in white, whole. A 47-character option fits: options have 48 columns, which `validate` now checks. The backlog's English heading (its underscores shown), the red rule, `Choice` in pink, and the picked option in orange. |
+| F | round E's lines, through `import` and `repack`: the settings screen (`bg_md7_config1` in `bg0`) and the quit question (`ta_md7_dialog01` in `sys0`) edited as PNG, and the 27 music titles in English | Both pictures from their rebuilt packs, every label in place. The music room draws the titles as text, eight at a time, with their underscores; `&` and brackets show. It centres each title on a point left of the list's middle, so one over about 23 characters runs past the list's left edge (30 reached 8 pixels from the window's). The system menu (`データセーブ (S)` …) is another `sys0` PNG, still Japanese. |
 
 - **From the engine's source** (read only): in single-byte mode a code is `#` and one byte: the colours `B U R P G C
   Y W O`, pink `h`, and a few other letters; an unknown code drops `#` and its byte. A settings file is read as
   words split at spaces, tabs, commas and line breaks, at most 127 bytes each, paired as key and value, with no
   escape and no comment syntax.
+
+## Masked pictures (from the engine's source)
+
+The 179 interface pictures vnt can't offer yet are BMPs, packed BMPs and JPEGs with a mask. The engine's public
+source (`nyanPictureLib/Picture.cpp`, read for this, not run) says how it loads them:
+
+- **Per entry:** `CPicture::LoadDWQ` reads the 64-byte header of each entry it loads. The character after
+  `PACKTYPE=` (0x39) picks the kind: 2 BMP with a mask, 3 packed BMP with a mask, 5 JPEG, 7 JPEG with a mask, 8 PNG,
+  anything else a plain BMP. An `A` after it (0x3A) makes the four numbers at 0x10 crop margins (top, left, right,
+  bottom); without it the engine trims the rows and columns the mask leaves empty.
+- **The mask** follows the picture's data: at 0x40 plus the data's size for a JPEG or a packed BMP, after the last
+  row for a BMP. It is a BMP file header and info header, a palette (`biClrUsed` entries, or 256), then the packed
+  stream below; each value is looked up in the palette, and its red is the pixel's opacity.
+- **Packed BMP:** 8-bit palette indices, row by row with no padding. A non-zero byte is one pixel; a 0 and a count
+  are that many 0 pixels. Each row is then XORed with the row above it.
+- **JPEG:** the engine's own decoder, for baseline JPEG only (`SOF0`, `DHT`, `DQT`, `DRI`, `SOS`).
+- **PNG:** read with libpng; its alpha, or its transparent colour, becomes the mask. The width and height come from
+  the header (0x24, 0x28), not from the PNG, so the two must agree.
+- **So a PNG can stand in for a masked picture:** nothing outside the entry records its kind. The plan is to decode
+  the masked kinds to PNG with the mask as alpha for editing, and write an edit back as a PNG entry (`PACKTYPE=8A`,
+  zero margins, the PNG's size), then check in the game that a masked button drawn from a PNG looks the same.
 
 ## Risks
 
@@ -214,6 +257,8 @@ put back, both checked by hash.
 2. **Long English lines.** 4–5 rows of 48 columns is less room than the Japanese, and messages can't be split yet.
 3. **Names tied to voices:** settled. Voices are named in their own records, not by the displayed name.
 4. **Picture formats.** JPEG and PACKBMP decoders are new code; writing back as PNG depends on the engine taking it.
+   The engine's source says it reads the type per entry, so a PNG can stand in for a masked entry, its alpha as the
+   mask, but that is unchecked in the game.
 5. **Other games.** Only one game has been looked at; other SystemNNN games may use other script layouts.
 6. **Leads from another game.** VNTools' advice comes from Mugen Kairou 2 and a newer build of the engine. Single-byte
    mode held in this game's 2010 build; `?` for a space in settings didn't.

@@ -391,6 +391,7 @@ public sealed class Repacker
         }
 
         var patchPaths = new List<string>(groups.Count);
+        var replaced = new List<string>(groups.Count);
         string? encryption = null;
         foreach (IGrouping<string, PackFile> group in groups)
         {
@@ -402,9 +403,34 @@ public sealed class Repacker
             ArchiveBuildResult built = await archive.BuildAsync(patchPath, [.. group], original, project.Root, cancellationToken);
             encryption ??= built.Encryption;
             patchPaths.Add(patchPath);
+            replaced.Add(group.Key);
+
+            // Files that change with the archive, such as the index of a SystemNNN picture pack, are replaced with it.
+            string folder = group.Key[..(group.Key.LastIndexOf('/') + 1)];
+            foreach (string companion in built.Companions ?? [])
+            {
+                if (!SafePaths.IsPlainFileName(companion))
+                {
+                    throw new VntException($"Building {group.Key} gave '{companion}', which isn't a plain file name.");
+                }
+
+                string path = folder + companion;
+                if (replaced.Contains(path, StringComparer.OrdinalIgnoreCase)
+                    || groups.Any(g => string.Equals(g.Key, path, StringComparison.OrdinalIgnoreCase)))
+                {
+                    throw new VntException($"Building {group.Key} gave {path}, which the patch already replaces.");
+                }
+
+                if (!File.Exists(SafePaths.Combine(project.BuildDirectory, path)))
+                {
+                    throw new VntException($"Building {group.Key} didn't write {path} beside it.");
+                }
+
+                patchPaths.Add(SafePaths.Combine(project.BuildDirectory, path));
+                replaced.Add(path);
+            }
         }
 
-        List<string> replaced = [.. groups.Select(g => g.Key)];
         await project.UpdateAsync(c => c with { PatchFileNames = replaced }, cancellationToken);
         return new RepackResult(
             patchPaths, scriptCount, lineCount, names.Count, testInfo, encryption, shrunk, smallestScale, split, images.Count, tables,

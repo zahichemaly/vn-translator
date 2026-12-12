@@ -23,6 +23,16 @@ internal sealed class FakeEngine : IEngine
 
     public IArchiveFormat? Archive { get; } = new FakeArchiveFormat();
 
+    /// <summary>
+    /// When set, building an archive also writes a file of this name beside it, which changes with it, like the index of
+    /// a SystemNNN picture pack (see <see cref="ArchiveBuildResult.Companions"/>).
+    /// </summary>
+    public string? ArchiveCompanion
+    {
+        get => ((FakeArchiveFormat)Archive!).Companion;
+        init => ((FakeArchiveFormat)Archive!).Companion = value;
+    }
+
     /// <summary>The engine's script format, so tests can change how it behaves.</summary>
     public FakeScriptFormat Format { get; } = new();
 
@@ -290,9 +300,18 @@ internal sealed class FakeArchiveFormat : IArchiveFormat
             zip.CreateEntryFromFile(file.SourcePath, file.EntryPath);
         }
 
+        if (Companion is not null)
+        {
+            File.WriteAllText(Path.Combine(Path.GetDirectoryName(outputPath)!, Companion), $"the index of {Path.GetFileName(outputPath)}");
+        }
+
         return Task.FromResult(new ArchiveBuildResult(
-            File.Exists(Path.Combine(projectDirectory, KeyFile)) ? "encrypted with the fake key" : null));
+            File.Exists(Path.Combine(projectDirectory, KeyFile)) ? "encrypted with the fake key" : null,
+            Companion is null ? null : [Companion]));
     }
+
+    /// <summary>A file every build writes beside the archive, which changes with it (see <see cref="FakeEngine.ArchiveCompanion"/>).</summary>
+    public string? Companion { get; set; }
 
     private sealed class Reader : IArchiveReader
     {

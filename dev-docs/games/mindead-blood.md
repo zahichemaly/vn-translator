@@ -140,19 +140,33 @@ Plain Shift-JIS, mostly comma-separated:
 
 - **`charaname.xtx`** (199 lines): voice code to name (`mu,麻由`), probably for the config's per-character voice
   settings. Voices don't need it: they play with English names (see below).
-- **`nya\listenbgmlist.xtx`:** the music room's 38 titles.
+- **`nya\listenbgmlist.xtx`:** the music room's 27 tracks, one per line (`櫻舞う,yu-ka_s,1,59,@,@,@,@`): the
+  title, the music file, minutes and seconds, then a stand-in title and the conditions for listing it (the engine's
+  source). The engine reads the file as words, 8 per track, like the settings, so a title can't hold a space. The
+  last line has a word too many (`bgm34,25,1,59`), harmless as no track follows. `listenBGM.fxf` draws the titles as
+  text (`messageFontSize 18`, a colour, `musicNamePrintX 50`), 8 at a time (`musicPrintNumber 8`); this build has
+  no `replaceChara`, the newer builds' setting that shows a character as a space in single-byte mode.
 - **`bgmlist.xtx`, `selist.xtx`, `nya\configse.xtx`, `nya\systemse.xtx`:** names of the music and sounds, which look
   like the developers' own. Whether ASCII in them is safe is unchecked.
 - **`cutinChara.xtx`, `namecol.xtx`:** template rows (`きゃら１`, `なまえ１`), probably unused.
 
 ## Pictures (`.gtb`/`.gpk`)
 
-- **`.gtb`, the index:** a count, the names' offsets, the entries' offsets, then the names.
+- **`.gtb`, the index:** a 32-bit count, the names' offsets, the entries' offsets, then the names, NUL-terminated
+  Shift-JIS. The names are stored out of order; the entries' offsets start at 0 and climb with no gaps, so an
+  entry's length is the next offset less its own (or to the end of the pack).
 - **`.gpk`, the entries,** back to back. Each has a 64-byte header, then its data:
-  - **0x00:** the type (`PNG `, `JPEG`, …)
-  - **0x10–0x1F:** crop margins
-  - **0x20:** the data's size; **0x24, 0x28:** width and height
+  - **0x00:** the type, padded with spaces (`PNG`, `JPEG`, `BMP`, `BMP+MASK`, `PACKBMP+MASK`, `JPEG+MASK`). Nine
+    BMP entries of `sys0` have a note there instead, `IF PACKTYPE==0  CUT THIS 64 BYTETHEN REMAKE BMP`, running to
+    0x2F; their width and height at 0x24 and 0x28 are still binary.
+  - **0x10–0x1F:** four numbers: zeros for PNG and JPEG, margins and positions for the masked kinds
+  - **0x20:** the data's size (spaces for BMP, whose data is the rest of the entry); **0x24, 0x28:** width and
+    height
   - **0x30:** `PACKTYPE=x`: 0 BMP, 2A BMP with a mask, 3A PACKBMP with a mask, 5 JPEG, 7A JPEG with a mask, 8A PNG
+  - **After the data:** a PNG or JPEG entry ends with its data. A masked entry has its mask after it, compressed:
+    `ta_bgm_bt01a`, a 201×98 BMP with a mask, has 1,544 bytes of mask after its 59,246-byte BMP.
+- **vnt rebuilds all six packs byte for byte** when nothing changes (`GpkPack`, checked by SHA-256 in
+  `MindeadBloodTests`). A changed picture moves the entries after it, and the index gets new offsets.
 - **GARbro opens them** (VNTools), and the voice packs (`.vtb`/`.vpk`) too.
 - **Counts:**
 
@@ -165,6 +179,12 @@ Plain Shift-JIS, mostly comma-separated:
   | `sys0` | 325 | 137 PNG, 137 PACKBMP + mask, 20 BMP + mask, 16 BMP, 15 JPEG |
   | `ta0` | 696 | 604 JPEG + mask, 51 PNG, 39 PACKBMP + mask, 2 BMP + mask |
 
+- **The interface pictures, as vnt picks them:** all 325 of `sys0`, and 43 the interface names from other packs:
+  the words of every `init2\*.fxf` (a folder prefix such as `sys\` dropped) and the symbols of the back script
+  `backlog.fxf`, `config.fxf` and `listenBGM.fxf` name (`backScriptName md7_backscript`). That is 17 of `bg0`
+  (among them `bg_md7_config1`, the settings screen with its labels drawn in), 2 of `ev0` and 24 of `ta0`; a
+  separate probe of the same files found the same 43. `bg_ce_main01`–`03` in `bg0` are story pictures no setting
+  names. Of the 368, vnt offers the 189 stored as PNG, JPEG or BMP; 179 have a mask.
 - **The Complete Edition's interface** is 133 `ta_md7_*` PNG pictures in `sys0` (and 3 in `ta0`). Many have
   Japanese drawn in: title buttons (6), the system menu (12), config buttons (56), dialogs, save and load, the
   gallery (8), the backlog.
@@ -230,9 +250,10 @@ settings.
 | C | single-byte mode; voiced lines with English names, the `#心` code, a choice in `op.spt` | Voices play with the English names (peaks 0.053 and 0.185, against 0.000 with the music off). `#心` shows as `S`. The save slot shows a picture and the date. The menus and the settings screen are pictures. The choice didn't appear. |
 | D | single-byte mode; codes and a choice in `a01.spt` | Stopped before reaching the choice. |
 | E | single-byte mode; English for every choice and question, and the settings texts, through `import`; two one-word test edits (below) | The questions in yellow from `%#Y`, the options in white, every letter whole. A 47-character option ends just inside the window. The backlog: the heading `...The_world_is_full_of_blood_and_lust...` in orange, the red rule of 48 `-` across, each choice as `Choice` in pink, its question, and its options with the one picked in orange. |
+| F | round E's lines; `bg_md7_config1` (`bg0`) and `ta_md7_dialog01` (`sys0`) edited as PNG, through `export`, `import` and `repack`; the 27 music titles in English | The settings screen with every label in English, and the quit question in English, both from their rebuilt packs and `.gtb` indexes. The music room's titles drawn as text, eight at a time, underscores shown, `&` and brackets too; the last line's extra word shifts nothing. Titles are centred on a point left of the list's middle (x ≈ 158 − 5 × length), so one over about 23 characters runs past the list's left edge: `Mad_Concerto_for_the_Ruler` (26) by 15 pixels, a 30-character title to 8 pixels from the window's edge. The music room's buttons (Play, Stop, Pause, Close, Back) are English already. The system menu (`データセーブ (S)` …) is a Japanese `sys0` PNG. |
 
 - **Afterwards:** `vnt uninstall`. After rounds A–D the save folder was put back from a copy, checked by hash;
-  round E was played by hand, from a new game.
+  rounds E and F were played by hand, F with screenshots of the game's window.
 - **What vnt took from it:** patches switch to single-byte mode; translations are plain ASCII without `#`; codes
   are written as letters; the settings files' texts are translated; and test patches go into the first script the
   game plays (`spt/project.xtx`'s order).
@@ -240,7 +261,8 @@ settings.
 ## Not checked yet
 
 - **The `config.fxf` texts:** whether the settings screen draws them.
-- **ASCII in the `.xtx` lists,** such as the music room's titles.
+- **ASCII in the sound lists** (`bgmlist.xtx`, `selist.xtx`, `nya\configse.xtx`, `nya\systemse.xtx`). The music
+  room's titles are checked (round F).
 - **Pictures:** whether an entry can change type (a JPEG with a mask written back as a PNG), and which old pictures
   the Complete Edition shows.
 - **`nnnConfig2.exe`:** its font choice, and its own Japanese text.

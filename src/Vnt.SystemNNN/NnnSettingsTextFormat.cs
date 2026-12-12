@@ -68,18 +68,25 @@ internal sealed partial class NnnSettingsTextFormat : IScriptFormat
         return changed ? settings.ToBytes() : data;
     }
 
-    public IReadOnlyList<string> CheckTranslation(string translation)
+    public IReadOnlyList<string> CheckTranslation(string translation) => CheckWord(translation, "a settings text");
+
+    /// <summary>
+    /// The problems of a translation the engine reads as one word (<see cref="OneWord"/>): those of
+    /// <see cref="NnnCodes.Problems"/>, a space, comma or line break, and more than <see cref="MaxBytes"/> bytes.
+    /// <paramref name="what"/> names the text, as in "a settings text".
+    /// </summary>
+    internal static IReadOnlyList<string> CheckWord(string translation, string what)
     {
         List<string> problems = [.. NnnCodes.Problems(translation)];
-        string game = NnnCodes.ToGame(PrepareTranslation(translation), singleByte: true);
+        string game = NnnCodes.ToGame(NnnCodes.Prepare(translation), singleByte: true);
         if (game.IndexOfAny([' ', '\t', ',', '\r', '\n']) >= 0)
         {
-            problems.Add("a settings text can't hold spaces, commas or line breaks, since the game reads it only up to the first; join words with '_'");
+            problems.Add($"{what} can't hold spaces, commas or line breaks, since the game reads it only up to the first; join words with '_'");
         }
 
         if (NnnText.LenientShiftJis.GetByteCount(game) > MaxBytes)
         {
-            problems.Add($"a settings text can't be longer than {MaxBytes} characters");
+            problems.Add($"{what} can't be longer than {MaxBytes} characters");
         }
 
         return problems;

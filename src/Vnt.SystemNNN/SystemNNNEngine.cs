@@ -44,7 +44,7 @@ public sealed class SystemNNNEngine : IEngine
 
     public IArchiveFormat? Archive { get; } = new NnnFiles();
 
-    public IReadOnlyList<IScriptFormat> ScriptFormats { get; } = [new SptScriptFormat(), new NnnSettingsTextFormat()];
+    public IReadOnlyList<IScriptFormat> ScriptFormats { get; } = [new SptScriptFormat(), new NnnSettingsTextFormat(), new NnnMusicListFormat()];
 
     public PatchKind Patch => PatchKind.ReplacesArchive;
 
@@ -67,13 +67,34 @@ public sealed class SystemNNNEngine : IEngine
     /// <summary>The scripts' folder: a patch replaces each file it changes (<see cref="AssignPatchArchives"/>).</summary>
     public string ChoosePatchFileName(string gameDirectory) => ScriptFolder;
 
-    /// <summary>Each patched file replaces the game's file of the same path.</summary>
+    /// <summary>
+    /// Each patched file replaces the game's file of the same path, and each edited picture its pack
+    /// (<c>dwq/sys0.gpk/ta_md7_title01.png</c> → <c>dwq/sys0.gpk</c>), whose index the build replaces with it.
+    /// </summary>
     public IReadOnlyDictionary<string, string> AssignPatchArchives(string gameDirectory, IReadOnlyCollection<string> entryPaths) =>
-        entryPaths.Distinct(StringComparer.OrdinalIgnoreCase).ToDictionary(path => path, path => path, StringComparer.OrdinalIgnoreCase);
+        entryPaths.Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(path => path, path => NnnPictures.PackOf(path) ?? path, StringComparer.OrdinalIgnoreCase);
 
     public string GetOverrideKey(string entryPath) => entryPath.ToLowerInvariant();
 
     public bool IsReplaceable(string archivePath, string entryPath) => true;
+
+    /// <summary>
+    /// The pictures of the game's interface in its packs (<see cref="NnnPictures.IsInterface"/>): every picture of the
+    /// system pack, and those the interface names in the others. Only the pictures vnt can read are offered.
+    /// </summary>
+    public bool IsUiImage(string? archivePath, string entryPath) =>
+        archivePath is not null
+        && NnnPictures.PackOf(entryPath) is { } pack
+        && Core.Images.ImageInfo.HasImageExtension(entryPath)
+        && NnnPictures.IsInterface(pack, Path.GetFileNameWithoutExtension(entryPath), NamedByTheInterface(archivePath));
+
+    /// <summary>The picture names each game folder's interface uses (<see cref="NnnPictures.NamedByTheInterface"/>), read once per folder.</summary>
+    internal IReadOnlySet<string> NamedByTheInterface(string gameDirectory) =>
+        _interfaceNames.GetOrAdd(Path.GetFullPath(gameDirectory), NnnPictures.NamedByTheInterface);
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlySet<string>> _interfaceNames =
+        new(StringComparer.OrdinalIgnoreCase);
 
     public string GetPatchEntryPath(string scriptPath) => scriptPath;
 

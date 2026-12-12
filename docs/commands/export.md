@@ -18,8 +18,9 @@ vnt export
   `translation/scenario/ch01.ks.json`.
 - **`names.json`:** every speaker name, most frequent first, to translate once.
 - **`images`:** a copy of each interface picture to edit, at its path in the game; for a Shiina Rio `.S25` file,
-  a folder of that name with one PNG per piece, and for a KiriKiri `.pimg` menu, one with a PNG per layer, in
-  folders named after its groups. See [Menus and interface](../interface.md#interface-pictures).
+  a folder of that name with one PNG per piece, for a KiriKiri `.pimg` menu, one with a PNG per layer, in
+  folders named after its groups, and for a SystemNNN pack, one with its pictures, such as `dwq\sys0.gpk`. See
+  [Menus and interface](../interface.md#interface-pictures).
 
 The format of these files: [Translation files](../translation-files.md).
 

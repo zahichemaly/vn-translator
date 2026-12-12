@@ -110,6 +110,33 @@ public sealed class ReplacingPatchTests
         CollectionAssert.AreEqual(officialPatch, File.ReadAllBytes(Path.Combine(game, "patch.fakearc")));
     }
 
+    /// <summary>
+    /// A file that changes with an archive, like the index of a SystemNNN picture pack, is part of the patch: built beside
+    /// it, installed with its original renamed to NAME.BAK, and put back by uninstall.
+    /// </summary>
+    [TestMethod]
+    public async Task AFileThatChangesWithTheArchive_IsReplacedWithIt()
+    {
+        (TestCli cli, string game, string project) = await TranslatedAsync(new FakeEngine { ReplacesArchive = true, ArchiveCompanion = "data.fakeidx" });
+        using TestCli owned = cli;
+        string index = Path.Combine(game, "data.fakeidx");
+        File.WriteAllText(index, "the game's index");
+
+        CliResult repack = await cli.RunOkAsync("repack");
+        AssertMentions(repack.Out, $"Built {Path.Combine(project, "build", "data.fakearc")}");
+        AssertMentions(repack.Out, $"Built {Path.Combine(project, "build", "data.fakeidx")}");
+        StringAssert.Contains(File.ReadAllText(Path.Combine(project, "project.json")), "\"data.fakeidx\"");
+
+        CliResult install = await cli.RunOkAsync("install");
+        AssertMentions(install.Out, "Renamed the game's own data.fakeidx to data.fakeidx.BAK");
+        Assert.AreEqual("the index of data.fakearc", File.ReadAllText(index));
+
+        CliResult uninstall = await cli.RunOkAsync("uninstall");
+        AssertMentions(uninstall.Out, "Put the game's own data.fakeidx back from data.fakeidx.BAK");
+        Assert.AreEqual("the game's index", File.ReadAllText(index));
+        Assert.IsFalse(File.Exists(index + ".BAK"));
+    }
+
     [TestMethod]
     public async Task Uninstall_WithoutTheBak_LeavesTheArchiveAlone()
     {

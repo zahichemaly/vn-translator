@@ -27,7 +27,13 @@ public interface IArchiveFormat
 }
 
 /// <param name="Encryption">How the archive was encrypted to match the game, or null when it wasn't.</param>
-public sealed record ArchiveBuildResult(string? Encryption = null);
+/// <param name="Companions">
+/// For engines whose patch replaces archives (<see cref="PatchKind.ReplacesArchive"/>): other files of the game that
+/// change with the archive, which the build wrote beside it in the same folder, by file name. Such as the <c>.gtb</c>
+/// index of a SystemNNN <c>.gpk</c> picture pack, which gives each picture's place in the pack. The patch replaces them
+/// as it does the archive.
+/// </param>
+public sealed record ArchiveBuildResult(string? Encryption = null, IReadOnlyList<string>? Companions = null);
 
 /// <summary>An open archive.</summary>
 public interface IArchiveReader : IDisposable

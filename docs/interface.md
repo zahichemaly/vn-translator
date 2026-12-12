@@ -9,8 +9,8 @@ nav_order: 3
 # Menus and interface
 
 Besides the story, a player sees the game's interface: the title menu, buttons, the window's menu bar, yes/no
-questions and settings screens. vnt extracts the interface text and pictures of KiriKiri and Shiina Rio games
-along with the story, so you can translate them in the same project.
+questions and settings screens. vnt extracts the interface text and pictures of KiriKiri, Shiina Rio and SystemNNN
+games along with the story, so you can translate them in the same project.
 
 ## Interface text
 
@@ -36,7 +36,8 @@ per script, with `"kind": "system"` and a `note` saying where the text appears:
   and `《選択肢》`, the label of the choices you made in the text history. They're in the compiled `.SCN` system
   scripts.
 - **SystemNNN:** the few texts the game draws from its settings files in `init2`, such as the text history's heading
-  and its entry for a choice. Each is one word: write `_` for a space (see
+  and its entry for a choice, and the music room's track titles (`nya/listenbgmlist.xtx#1` for the first; keep
+  them short, as the list is narrow). Each is one word: write `_` for a space (see
   [validate](commands/validate.md#systemnnn-games)).
 - **Shortcut keys:** in a menu, `&` before a letter marks the key that opens it, as in `ファイル(&F)`. Keep one:
   write `&File`, or `File(&F)`.
@@ -127,6 +128,7 @@ Interface images: 3 of 337 edited.
 - **Undoing an edit:** copy the original back (see below) and run `vnt import`.
   - **KiriKiri:** from the project's `raw` folder; for a layer of a `.pimg` menu, from `store\originals`.
   - **Shiina Rio:** from `store\originals`.
+  - **SystemNNN:** from the project's `raw` folder.
 - **Story art isn't extracted:** backgrounds, character sprites, event CGs, transition masks and thumbnails.
 - **KiriKiri's own `.tlg` pictures** aren't offered on their own: ordinary image editors can't open them. The
   ones inside a `.pimg` menu are (see below).
@@ -200,9 +202,38 @@ translation\images\
 - **Files extracted by another tool** (`unpack --from-folder`): their `.S25` files aren't offered, since vnt can't
   tell which archive each came from.
 
+### SystemNNN pictures
+
+SystemNNN games keep their pictures in packs in the `dwq` folder, each an index and the pictures it lists, such as
+`sys0.gtb` and `sys0.gpk`. vnt offers each interface picture as the file the pack holds, a PNG, JPEG or BMP, in a
+folder named after the pack:
+
+```
+translation\images\
+  dwq\
+    sys0.gpk\
+      ta_md7_title01.png        the title screen's New Game button, in its states
+      ta_md7_dialog01.png       the "Quit the game?" question
+    bg0.gpk\
+      bg_md7_config1.png        the settings screen, with its labels
+```
+
+- **Where they come from:**
+  - **The system pack,** `sys0`: menus, buttons, dialogs, the settings, save and load screens, and notices.
+  - **Pictures the interface names in the other packs:** the backgrounds of the settings, save, load and gallery
+    screens, which the game's settings files or the script that draws those screens name.
+  - **Left out:** story art, such as backgrounds, event pictures, sprites and thumbnails.
+- **Not offered yet:** pictures stored with a separate mask (a BMP, packed BMP or JPEG with a mask). `vnt inspect`
+  says how many the interface has.
+- **Edit and save in the same format:** a PNG stays a PNG and a JPEG a JPEG. Keep a PNG's transparency where the
+  original has it.
+- **In the patch:** `repack` writes the edited pictures into a copy of the pack, with every other picture as it
+  was, and a new index to go with it. `vnt install` replaces both files, keeping the originals as `.BAK`.
+
 ## Which games
 
-Interface text and pictures are read from **KiriKiri** and **Shiina Rio** games. **SystemNNN** games have their
-settings files' text; their menus are pictures in the game's own format, which vnt doesn't convert yet.
+Interface text and pictures are read from **KiriKiri**, **Shiina Rio** and **SystemNNN** games. A SystemNNN game's
+interface text is the few texts it draws from its settings files, and its pictures stored with a mask aren't
+offered yet.
 
 <!-- {% endraw %} -->

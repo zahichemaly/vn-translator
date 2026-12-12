@@ -67,8 +67,9 @@ The patch switches these games to their single-byte mode, which draws English we
 - **Converted for you:** curly quotes, `…`, `—` and `–` become `"`, `'`, `...`, `--` and `-`.
 - **Speaker names** follow the same rule.
 - **Choices** are one line of at most 48 characters: the game shows each option on one row of the message window.
-- **Settings texts,** such as `init2/backlog.fxf#barMessage`, are one word of at most 127 characters, with no space
-  or comma: the game reads such a text only up to the first. Join words with `_`.
+- **Settings texts and music titles,** such as `init2/backlog.fxf#barMessage` and `nya/listenbgmlist.xtx#1`, are one
+  word of at most 127 characters, with no space or comma: the game reads such a text only up to the first. Join
+  words with `_`.
 
 ## Warnings
 

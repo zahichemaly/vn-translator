@@ -86,15 +86,32 @@ internal static class SystemNNNInspector
                 "which draws narrow English letters but shows any Japanese left untranslated as garbage.");
         }
 
-        string pictures = Path.Combine(gameDirectory, "dwq");
-        int packs = Directory.Exists(pictures) ? Directory.EnumerateFiles(pictures, "*.gtb").Count() : 0;
-        sections.Add(new InspectionSection("Pictures",
-        [
-            new InspectionRow("Picture packs", $"{N(packs)} in dwq (.gtb and .gpk)"),
-        ]));
-        if (packs > 0)
+        List<NnnPictures.PackListing> packs = NnnPictures.ReadPacks(gameDirectory);
+        if (packs.Count > 0)
         {
-            findings.Add("Interface pictures (dwq\\*.gpk) can't be edited yet: vnt translates the scripts' text only.");
+            IReadOnlySet<string> named = NnnPictures.NamedByTheInterface(gameDirectory);
+            List<NnnPictures.PackPicture> all = [.. packs.SelectMany(p => p.Pictures)];
+            List<NnnPictures.PackPicture> ui = [.. all.Where(p => NnnPictures.IsInterface(p.Pack, p.Name, named))];
+            int offered = ui.Count(p => p.Offered);
+            sections.Add(new InspectionSection("Pictures",
+            [
+                new InspectionRow("Picture packs", $"{N(packs.Count)} in {NnnPictures.Folder} (.gtb and .gpk), with {N(all.Count)} pictures"),
+                new InspectionRow("Kinds", string.Join(", ", all.GroupBy(p => p.Kind).OrderByDescending(g => g.Count()).Select(g => $"{N(g.Count())} {Describe(g.Key)}"))),
+                new InspectionRow("Interface", $"{N(ui.Count)} pictures in {string.Join(", ", ui.Select(p => Path.GetFileNameWithoutExtension(p.Pack)).Distinct())}; {N(offered)} to edit"),
+            ]));
+
+            if (ui.Count > offered)
+            {
+                int masked = ui.Count - offered;
+                findings.Add(
+                    $"{N(masked)} interface {(masked == 1 ? "picture is" : "pictures are")} stored with a mask " +
+                    $"(a BMP, packed BMP or JPEG with a mask), which vnt can't read yet, so 'vnt unpack' offers only the other {N(offered)}.");
+            }
+
+            foreach (NnnPictures.PackListing pack in packs.Where(p => p.Problem is not null))
+            {
+                findings.Add($"vnt can't read the picture pack {pack.Path}: {pack.Problem}.");
+            }
         }
 
         if (unreadable.Count > 0)
@@ -107,4 +124,15 @@ internal static class SystemNNNInspector
     }
 
     private static string N(int value) => value.ToString("N0", CultureInfo.InvariantCulture);
+
+    private static string Describe(Gpk.GpkKind kind) => kind switch
+    {
+        Gpk.GpkKind.Png => "PNG",
+        Gpk.GpkKind.Jpeg => "JPEG",
+        Gpk.GpkKind.Bmp => "BMP",
+        Gpk.GpkKind.BmpWithMask => "BMP with a mask",
+        Gpk.GpkKind.PackedBmpWithMask => "packed BMP with a mask",
+        Gpk.GpkKind.JpegWithMask => "JPEG with a mask",
+        _ => "of unknown kinds",
+    };
 }

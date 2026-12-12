@@ -94,8 +94,8 @@ The desktop app has the same steps as pages, with editors for the lines instead 
   - **KiriKiri:** the menu bar, captions and message boxes in `.tjs` scripts.
   - **Shiina Rio:** the menu bar, message boxes and the choice label in the `.SCN` system scripts; the `.S25`
     pictures are converted to PNG and back.
-  - **SystemNNN:** the few texts the game draws from its settings files, such as the backlog's heading. The menus
-    are pictures in the game's own format, which vnt doesn't convert yet.
+  - **SystemNNN:** the few texts the game draws from its settings files, such as the backlog's heading, and the
+    menus' pictures in its `.gpk` packs, offered as the PNG, JPEG or BMP files they are.
 {: .vnt-cards }
 
 ## What you need
