@@ -16,7 +16,7 @@ vnt app
 Opened the desktop app on 'SomeVN'.
 ```
 
-- **What it opens:** `bin\vnt-app.exe` next to `vnt.exe`, which comes in the same zip, on the project's Overview page.
+- **What it opens:** `app\vnt-app.exe` next to `vnt.exe`, which comes in the same zip, on the project's Overview page.
   Without an active project, it opens on the projects.
 - **`--project <name>`:** opens on that project instead, without making it the active one.
 - **It doesn't wait:** the prompt comes back at once, while the app opens.
@@ -25,7 +25,7 @@ Opened the desktop app on 'SomeVN'.
 If the app isn't there, it says where it looked:
 
 ```
-error: The desktop app isn't beside vnt.exe: there's no C:\Tools\vnt\bin\vnt-app.exe. It comes in the release zip, in the bin folder: unzip all of it into C:\Tools\vnt.
+error: The desktop app isn't beside vnt.exe: there's no C:\Tools\vnt\app\vnt-app.exe. It comes in the release zip, in the app folder: unzip all of it into C:\Tools\vnt.
 ```
 
 More: [Desktop app](../desktop-app.md).

@@ -1,7 +1,7 @@
 # Third-party notices
 
 vnt is written from scratch, apart from one piece of code ported from GARbro, and it includes data from the same
-project. Both programs carry the .NET runtime, so nothing needs installing, and the desktop app in `bin\` also
+project. Both programs carry the .NET runtime, so nothing needs installing, and the desktop app in `app\` also
 carries the Windows App SDK and the WebView2 loader. Their notices follow.
 
 ## GARbro
@@ -45,7 +45,7 @@ SOFTWARE.
 
 ## .NET
 
-- **What:** the .NET runtime and libraries, which `vnt.exe` and `bin\vnt-app.exe` carry, trimmed to what they use,
+- **What:** the .NET runtime and libraries, which `vnt.exe` and `app\vnt-app.exe` carry, trimmed to what they use,
   and in the app, the Windows API projection for .NET (`WinRT.Runtime.dll` and `Microsoft.Windows.SDK.NET.dll`, from
   C#/WinRT, <https://github.com/microsoft/CsWinRT>, also MIT).
 - **Project:** <https://github.com/dotnet/runtime>, whose third-party notices are in its `THIRD-PARTY-NOTICES.TXT`
@@ -77,18 +77,18 @@ SOFTWARE.
 
 ## Windows App SDK
 
-- **What:** WinUI 3 and the parts of the Windows App SDK it needs, in `bin\`: the files whose names start with
+- **What:** WinUI 3 and the parts of the Windows App SDK it needs, in `app\`: the files whose names start with
   `Microsoft.UI`, `Microsoft.Windows` (apart from `Microsoft.Windows.SDK.NET.dll`), `Microsoft.WindowsAppRuntime` or
   `Microsoft.WinUI`, the `Microsoft.UI.Xaml\` and `en-us\` folders, and the other DLLs that come with them, such as
   `MRM.dll` and `CoreMessagingXP.dll`.
 - **Project:** <https://github.com/microsoft/WindowsAppSDK>
 - **License:** the Microsoft Software License Terms for the Windows App SDK, which apply to those files and which you
-  accept by using them. Their full text is `bin\WindowsAppSDK-license.txt`, and the notices of the open-source
-  code inside the Windows App SDK are `bin\WindowsAppSDK-NOTICE.txt`.
+  accept by using them. Their full text is `app\WindowsAppSDK-license.txt`, and the notices of the open-source
+  code inside the Windows App SDK are `app\WindowsAppSDK-NOTICE.txt`.
 
 ## WebView2
 
-- **What:** `Microsoft.Web.WebView2.Core.dll` and `WebView2Loader.dll` in `bin\`, which WinUI brings along.
+- **What:** `Microsoft.Web.WebView2.Core.dll` and `WebView2Loader.dll` in `app\`, which WinUI brings along.
 - **Project:** <https://www.nuget.org/packages/Microsoft.Web.WebView2>
 - **License:** BSD-style
 

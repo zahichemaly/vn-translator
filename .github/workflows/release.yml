@@ -7,7 +7,7 @@
 #   commit it before tagging.
 # - A tag with a suffix, such as v0.7.0-beta.1, makes a pre-release.
 # - Tests aren't run here: run them locally before tagging.
-# - The release holds vnt-<version>-win-x64.zip and its SHA-256. The zip has vnt.exe, the app in bin\, LICENSE and
+# - The release holds vnt-<version>-win-x64.zip and its SHA-256. The zip has vnt.exe, the app in app\, LICENSE and
 #   THIRD-PARTY-NOTICES.md, which ships with them because GARbro's and the Windows App SDK's licenses ask for their
 #   notices in every copy.
 # - Both programs are checked before anything is released: vnt.exe prints its version, and the app passes its smoke
@@ -89,7 +89,7 @@ jobs:
           $staging = Join-Path $env:RUNNER_TEMP "vnt-$env:VNT_VERSION-win-x64"
           New-Item -ItemType Directory -Path $staging | Out-Null
           Copy-Item -Path artifacts/publish/Vnt.Cli/release_win-x64/vnt.exe, LICENSE, THIRD-PARTY-NOTICES.md -Destination $staging
-          Copy-Item -Path artifacts/publish/Vnt.App/release_win-x64 -Destination (Join-Path $staging bin) -Recurse
+          Copy-Item -Path artifacts/publish/Vnt.App/release_win-x64 -Destination (Join-Path $staging app) -Recurse
           Add-Content -Path $env:GITHUB_ENV -Value "VNT_STAGING=$staging"
           $files = Get-ChildItem $staging -Recurse -File
           "{0} files, {1:N0} MB" -f $files.Count, (($files | Measure-Object Length -Sum).Sum / 1MB)
@@ -101,7 +101,7 @@ jobs:
           $check = Join-Path $env:RUNNER_TEMP 'app-check'
           Copy-Item -Path $env:VNT_STAGING -Destination $check -Recurse
           $report = Join-Path $env:RUNNER_TEMP 'smoke-test.txt'
-          $app = Start-Process -FilePath (Join-Path $check 'bin/vnt-app.exe') -ArgumentList "--smoke-test `"$report`"" -PassThru
+          $app = Start-Process -FilePath (Join-Path $check 'app/vnt-app.exe') -ArgumentList "--smoke-test `"$report`"" -PassThru
           if (-not $app.WaitForExit(180000)) {
             $app.Kill()
             throw 'The app was still running after 3 minutes.'
@@ -145,8 +145,9 @@ jobs:
           $notes = @(
             "Download **vnt-$env:VNT_VERSION-win-x64.zip** and unzip all of it into a folder of its own, such as ``C:\Tools\vnt``. It needs no .NET install."
             ''
-            "- **The desktop app:** open ``bin\vnt-app.exe``, or run ``vnt app`` in that folder."
+            "- **The desktop app:** open ``app\vnt-app.exe``, or run ``vnt app`` in that folder."
             '- **The command-line tool:** run ``vnt.exe`` from PowerShell in that folder.'
+            '- **Updating from 0.7:** the app moved from the ``bin`` folder to ``app``. Delete the old ``bin`` folder, and pin ``app\vnt-app.exe`` again if you had pinned the app.'
             ''
             'Both keep your projects in the ``projects`` folder next to ``vnt.exe``, so you can switch between them.'
             ''

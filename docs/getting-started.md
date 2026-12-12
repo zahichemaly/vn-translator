@@ -9,7 +9,7 @@ A first translation from start to finish. Each step links to the command's own p
 
 {: .tip }
 **Rather click than type?** The desktop app in the same zip does every step below with pages and buttons, and
-edits the translations for you. Install vnt as below, then open `bin\vnt-app.exe` and see
+edits the translations for you. Install vnt as below, then open `app\vnt-app.exe` and see
 [Desktop app](desktop-app.md).
 
 ## Install vnt
@@ -28,7 +28,7 @@ Open a new PowerShell window and check that it runs:
 vnt --version
 ```
 
-- **What's in the zip:** `vnt.exe`, the desktop app in the `bin` folder, the license and the third-party notices.
+- **What's in the zip:** `vnt.exe`, the desktop app in the `app` folder, the license and the third-party notices.
   Keep them together.
 - **Nothing else to install:** both programs carry their own copy of .NET.
 - **Your projects** are kept in a `projects` folder next to `vnt.exe`, so choose a folder you can write to (not

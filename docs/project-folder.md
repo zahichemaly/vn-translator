@@ -13,7 +13,7 @@ Where vnt keeps its settings and your projects, and what's in a project.
 ```
 C:\Tools\vnt\                wherever you unzipped vnt
   vnt.exe                    the command-line tool
-  bin\                       the desktop app, vnt-app.exe, with the files it needs
+  app\                       the desktop app, vnt-app.exe, with the files it needs
   vnt.settings.json          remembers the active project
   projects\
     SomeVN\                  one folder per game
@@ -21,7 +21,7 @@ C:\Tools\vnt\                wherever you unzipped vnt
 ```
 
 - **Next to `vnt.exe`** by default, so vnt and its projects can be moved or copied together.
-- **Shared with the desktop app:** it uses the folder above `bin\`, so both programs see the same settings and
+- **Shared with the desktop app:** it uses the folder above `app\`, so both programs see the same settings and
   projects.
 - **If that folder can't be written to** (for example under Program Files), settings go to `%APPDATA%\vnt\` and
   projects to `Documents\VN Translator\projects`.

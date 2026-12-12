@@ -374,15 +374,15 @@ public sealed class ProjectCommandTests
     }
 
     [TestMethod]
-    public async Task App_WithoutTheBinFolder_SaysWhereTheAppComesFrom()
+    public async Task App_WithoutTheAppFolder_SaysWhereTheAppComesFrom()
     {
         using var cli = new TestCli();
 
         CliResult result = await cli.RunAsync("app");
 
         Assert.AreEqual(ExitCodes.Error, result.Code);
-        AssertMentions(result.Err, $"there's no {Path.Combine(cli.Services.Paths.ToolDirectory, "bin", "vnt-app.exe")}");
-        AssertMentions(result.Err, "It comes in the release zip, in the bin folder");
+        AssertMentions(result.Err, $"there's no {Path.Combine(cli.Services.Paths.ToolDirectory, "app", "vnt-app.exe")}");
+        AssertMentions(result.Err, "It comes in the release zip, in the app folder");
         Assert.AreEqual(0, cli.Shell.StartedApps.Count);
     }
 
@@ -397,7 +397,7 @@ public sealed class ProjectCommandTests
 
     private static string CreateApp(TestCli cli)
     {
-        string app = Path.Combine(cli.Services.Paths.ToolDirectory, "bin", "vnt-app.exe");
+        string app = Path.Combine(cli.Services.Paths.ToolDirectory, "app", "vnt-app.exe");
         Directory.CreateDirectory(Path.GetDirectoryName(app)!);
         File.WriteAllBytes(app, []);
         return app;

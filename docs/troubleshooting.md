@@ -19,9 +19,9 @@ Common messages and what to do about them. Errors start with `error:` and stop t
 
 | What you see | What to do |
 |---|---|
-| `The desktop app isn't beside vnt.exe: there's no …\bin\vnt-app.exe.` (`vnt app`) | Only `vnt.exe` was copied. Unzip the whole release into vnt's folder, `bin` folder included |
-| The app shows no projects, though `vnt projects` lists them | The `bin` folder isn't next to `vnt.exe`, so the app uses its own folder. Move `bin` back next to `vnt.exe` |
-| Settings says `vnt.exe` is another version: "they come from different releases" | Only one of them was updated. Unzip one release over the folder, so both are the same version |
+| `The desktop app isn't beside vnt.exe: there's no …\app\vnt-app.exe.` (`vnt app`) | Only `vnt.exe` was copied. Unzip the whole release into vnt's folder, `app` folder included |
+| The app shows no projects, though `vnt projects` lists them | The `app` folder isn't next to `vnt.exe`, so the app uses its own folder. Move `app` back next to `vnt.exe` |
+| Settings says `vnt.exe` is another version: "they come from different releases" | Only one of them was updated. Unzip one release over the folder, so both are the same version. Coming from 0.7, the old app is in a `bin` folder: delete it, and open `app\vnt-app.exe` |
 | **Save** is greyed out, with "Save waits for the translation to finish." | A translation is running. Save when it's done; your changes and its lines are both kept |
 | "A translation finished. Save your changes, then select Read again to see its lines." | Save first, then **Read again** shows the lines it translated |
 

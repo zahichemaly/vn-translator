@@ -46,7 +46,7 @@ their projects.
 ## Quick start
 
 Download the zip from the [latest release](https://github.com/zahichemaly/vn-translator/releases/latest) and unzip it
-into a folder such as `C:\Tools\vnt`. Open `bin\vnt-app.exe` for the desktop app, or run:
+into a folder such as `C:\Tools\vnt`. Open `app\vnt-app.exe` for the desktop app, or run:
 
 ```powershell
 vnt init "D:\Games\SomeVN"   # create a project for the game
@@ -77,7 +77,7 @@ dotnet publish src/Vnt.App -c Release              # publish the desktop app
 - **Published exe:** one self-contained file of about 14 MB in `artifacts/publish/Vnt.Cli/release_win-x64/`. It
   carries a trimmed, compressed copy of the .NET runtime, so it runs on a PC without .NET.
 - **Published app:** a self-contained folder of about 83 MB in `artifacts/publish/Vnt.App/release_win-x64/`, which
-  ships as `bin\` next to `vnt.exe`.
+  ships as `app\` next to `vnt.exe`.
 - **Real-game tests** run on the games listed in `tests/games.json` and skip any that aren't on the PC.
 - **Standard library only:** `vnt.exe` and the libraries use no NuGet packages. The app uses the Windows App SDK
   (WinUI 3), and nothing else. MSTest is used in tests only.
@@ -107,7 +107,7 @@ git push origin v0.7.0
 ```
 
 The [release workflow](.github/workflows/release.yml) publishes `vnt.exe` and the app, checks that both start, and
-creates the GitHub release, with a zip of the exe, the app in `bin\`, the license and the third-party notices. It
+creates the GitHub release, with a zip of the exe, the app in `app\`, the license and the third-party notices. It
 doesn't run the tests, so run them first. A tag with a suffix, such as `v0.8.0-beta.1`, makes a pre-release. Run the
 workflow by hand (Actions > Release > Run workflow) to rehearse a release without making one.
 

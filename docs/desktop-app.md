@@ -11,14 +11,16 @@ translations. It comes in the same zip as `vnt.exe`, and both work on the same p
 
 ## Start it
 
-- **Open `bin\vnt-app.exe`** in the folder you unzipped vnt into, such as `C:\Tools\vnt\bin\vnt-app.exe`. To keep it
+- **Open `app\vnt-app.exe`** in the folder you unzipped vnt into, such as `C:\Tools\vnt\app\vnt-app.exe`. To keep it
   at hand, right-click it and choose **Pin to Start**, or **Pin to taskbar** (on Windows 11, under **Show more
   options**).
 - **From PowerShell:** `vnt app` opens it on the active project. See [app](commands/app.md).
 - **Nothing to install:** it carries its own copy of .NET and of Windows' app framework (the Windows App SDK). It
   needs Windows 10 version 1809 or later.
 - **If Windows warns** that it protected your PC, see [Troubleshooting](troubleshooting.md#installing).
-- **Keep `bin\` next to `vnt.exe`:** that's how the app finds vnt's settings and projects.
+- **Keep `app\` next to `vnt.exe`:** that's how the app finds vnt's settings and projects.
+- **Updating from 0.7:** the app was in a `bin\` folder then. Delete it after unzipping the new release, and pin
+  `app\vnt-app.exe` again if you had pinned the app.
 
 ## One set of projects
 

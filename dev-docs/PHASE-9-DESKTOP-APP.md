@@ -727,6 +727,9 @@ Sizes are relative: S, M, L. The first release with the app comes at 9.5, with e
   - **Named `bin\`** (2026-12-06), first `app\`, with WinUI's strings in English only (see
     [Enhancements after 9.4](#enhancements-after-94)). A small launcher beside `vnt.exe`, or an installer, may
     come later.
+  - **Named `app\` again** (2026-12-12, from 0.8.0), so the folder says what it holds. `vnt.exe` stays one file
+    beside it; sharing one folder of DLLs between the two was turned down (see the 0.8.0 entry in
+    [PLAN.md](PLAN.md)).
 - **Self-contained** (2026-12-05): the app carries the .NET runtime and the Windows App SDK, so users install
   nothing, as with `vnt.exe`. The download is larger than relying on the Windows App Runtime, which users would
   have had to install once.

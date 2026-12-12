@@ -101,7 +101,7 @@ The desktop app has the same steps as pages, with editors for the lines instead 
 ## What you need
 
 - **Windows** and the zip from the [latest release](https://github.com/zahichemaly/vn-translator/releases/latest):
-  `vnt.exe`, and the desktop app in its `bin` folder. Unzip it into any folder; nothing else needs to be installed.
+  `vnt.exe`, and the desktop app in its `app` folder. Unzip it into any folder; nothing else needs to be installed.
 - **The game,** installed in a folder you can point vnt at.
 
 ## Where to go next

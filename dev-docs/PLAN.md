@@ -289,7 +289,7 @@ other engines can be added later without changing the core.
 - **Phase 9 (desktop app): done** (2026-12-06, version 0.7.0, the first release with the app). It was built on the
   `desktop-app` branch, now merged into `main`; plan in [PHASE-9-DESKTOP-APP.md](PHASE-9-DESKTOP-APP.md).
   - **The app:** `vnt-app.exe`, built with WinUI 3, calls `Vnt.Workflows` directly and covers every command. It
-    ships self-contained in a `bin\` folder beside `vnt.exe`, and both use the same projects.
+    ships self-contained in an `app\` folder beside `vnt.exe` (`bin\` in 0.7), and both use the same projects.
   - **9.0, the spike: done.** An empty app lists the projects. It builds with the `dotnet` CLI alone and publishes
     trimmed, and the release zip (41 MB) started in a clean Windows Sandbox.
   - **Mockups:** five clickable screens, all approved (2026-12-06).
@@ -327,7 +327,7 @@ other engines can be added later without changing the core.
     while `status` keeps describing `translation`. `vnt translate` never changes it and doesn't send lines with it
     unless asked. Older files without the field read it as empty. The app's Lines editor has a Reviewed box beside
     the translation, and its list shows the English the game will show.
-  - **0.7.1** (2026-12-08): the version for `vnt delete` and reviewed text, not yet tagged.
+  - **0.7.1** (2026-12-08): the version for `vnt delete` and reviewed text, never tagged; they ship in 0.8.0.
 - **Phase 10 (SystemNNN engine): the scripts, the music room's titles and the interface pictures built and checked
   in the game, in single-byte mode** (2026-12-12), in
   [PHASE-10-SYSTEMNNN.md](PHASE-10-SYSTEMNNN.md), from an evaluation of MinDeaD BlooD
@@ -365,11 +365,15 @@ other engines can be added later without changing the core.
     `#h`), and every Japanese text translated, the settings files' too, without spaces in those.
   - **Not done:** a plain BMP seen in the game (nothing found names the 16 for a screen), and whether the settings
     screen draws `charaname.xtx`'s names.
+- **0.8.0** (2026-12-12): the version for SystemNNN, not yet tagged. The release zip's app folder is renamed from
+  `bin\` to `app\`, so it says what it holds; the release notes and the Desktop app guide tell 0.7 users to delete
+  the old `bin\`. A flat folder sharing one set of DLLs was weighed and turned down: about 12 MB saved, for a custom
+  publish step and about 140 files beside `vnt.exe`.
 
 | Topic | Decision |
 |---|---|
 | Language | C# on .NET 10 (LTS) |
-| Distribution | One self-contained `vnt.exe` (single-file, trimmed). Users install nothing. From phase 9, the desktop app `vnt-app.exe` ships beside it in a `bin\` folder, self-contained too. |
+| Distribution | One self-contained `vnt.exe` (single-file, trimmed). Users install nothing. From phase 9, the desktop app `vnt-app.exe` ships beside it in an `app\` folder (`bin\` in 0.7), self-contained too. |
 | Projects | Choose the game folder once with `vnt init`. It creates `projects/<name>/` next to `vnt.exe` and makes it the active project, so later commands need no paths. The game folder isn't touched until `vnt install`. |
 | Dependencies | No third-party packages in `vnt.exe` and the libraries, only the .NET standard library. The desktop app also uses the Windows App SDK, and nothing else. MSTest is used for tests only and never ships. |
 | Format code | Everything KiriKiri-specific is written from scratch. Existing projects are documentation only (see [References](#references)). |
@@ -447,7 +451,7 @@ vnt install
 | `vnt projects` | Lists all projects and marks the active one |
 | `vnt use <name>` | Switches the active project |
 | `vnt open` | Opens the active project's folder in Explorer |
-| `vnt app` | Opens the desktop app (`bin\vnt-app.exe`) on the active project (phase 9) |
+| `vnt app` | Opens the desktop app (`app\vnt-app.exe`) on the active project (phase 9) |
 | `vnt config game <path>` | Updates the game folder if the game moved |
 | `vnt config workspace <path>` | Changes where projects are stored |
 | `vnt config wrap auto\|off` | Detects word-wrap settings from the game again, or turns word wrap off |

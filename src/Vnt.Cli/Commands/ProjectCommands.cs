@@ -213,7 +213,7 @@ internal static class ProjectCommands
     }
 
     /// <summary>
-    /// Starts the desktop app from the release's <c>bin\</c> folder, on the project's overview: the one named with
+    /// Starts the desktop app from the release's <c>app\</c> folder, on the project's overview: the one named with
     /// <c>--project</c>, or the active one. Without either, it opens on the projects.
     /// </summary>
     public static async Task<int> AppAsync(

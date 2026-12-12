@@ -4,19 +4,19 @@ namespace Vnt.Workflows;
 
 /// <summary>
 /// Which folder the desktop app treats as vnt's tool folder, the one holding <c>vnt.settings.json</c>,
-/// <c>projects\</c> and the personal templates. The app ships in a <c>bin\</c> folder beside <c>vnt.exe</c>, so it
+/// <c>projects\</c> and the personal templates. The app ships in an <c>app\</c> folder beside <c>vnt.exe</c>, so it
 /// uses <c>vnt.exe</c>'s folder and both programs see the same projects. Only the folder above matters, not its name.
 /// </summary>
 public static class ToolFolder
 {
     public const string CliFileName = "vnt.exe";
 
-    /// <summary>The app's folder beside <c>vnt.exe</c> in the release zip.</summary>
-    public const string AppFolderName = "bin";
+    /// <summary>The app's folder beside <c>vnt.exe</c> in the release zip (<c>bin\</c> until 0.8.0).</summary>
+    public const string AppFolderName = "app";
 
     public const string AppFileName = "vnt-app.exe";
 
-    /// <summary>Where the release puts the app: <c>bin\vnt-app.exe</c> in <c>vnt.exe</c>'s folder.</summary>
+    /// <summary>Where the release puts the app: <c>app\vnt-app.exe</c> in <c>vnt.exe</c>'s folder.</summary>
     public static string AppPath(string toolDirectory) => Path.Combine(toolDirectory, AppFolderName, AppFileName);
 
     /// <param name="appDirectory">The folder holding <c>vnt-app.exe</c>.</param>
