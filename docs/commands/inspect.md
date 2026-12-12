@@ -120,8 +120,9 @@ Message window (init2/printmessage.fxf):
   Name            at most 8 characters
 ```
 
-- **Text mode:** in the default mode the game gives every character a full-width cell, so English looks spread
-  out. The findings say that the patch narrows the letter spacing (`space`) in the message window's settings.
+- **Text mode:** in the default mode the game draws every character in a full-width cell, so English looks spread
+  out. The findings say that the patch switches the game to single-byte mode (`codeByte 1`), which draws narrow
+  English letters, but shows any Japanese left untranslated as garbage.
 - **Choices:** the options, and the question some choices show above them.
 - **Pictures:** the menus are pictures in the game's own `.gpk` packs, which vnt doesn't edit yet.
 - **While a patch is installed,** each replaced file is read from its `.BAK`.

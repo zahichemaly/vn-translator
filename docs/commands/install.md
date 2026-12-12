@@ -58,13 +58,14 @@ Run 'vnt uninstall' to put the original back. Installing again needs a new 'vnt 
 
 ### SystemNNN games
 
-These games read loose files, so the patch is the changed files themselves: each translated script in `spt`, and
-the message window's settings in `init2`. Installing replaces each file the same way as a Shiina Rio archive:
+These games read loose files, so the patch is the changed files themselves: each translated script in `spt`, the
+game's settings in `init2` with its text mode for English, and any settings file whose text you translated, such as
+the backlog's heading. Installing replaces each file the same way as a Shiina Rio archive:
 
 ```
-Renamed the game's own init2/printmessage.fxf to init2/printmessage.fxf.BAK, which keeps the original
-Renamed the game's own spt/a01.spt to spt/a01.spt.BAK, which keeps the original
-Installed init2/printmessage.fxf, spt/a01.spt into D:\Games\SomeVN
+Renamed the game's own init2/game.fxf to init2/game.fxf.BAK, which keeps the original
+Renamed the game's own spt/op.spt to spt/op.spt.BAK, which keeps the original
+Installed init2/game.fxf, spt/op.spt into D:\Games\SomeVN
 ```
 
 - **Each original stays next to its file,** as a `.BAK`, and vnt reads the original from there while the patch

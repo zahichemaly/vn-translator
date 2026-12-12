@@ -24,9 +24,10 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
     imported from GARbro's database by `.claude/skills/new-game-bringup/scripts/garbro_schemes.py`; regenerate it
     with that script, never edit it by hand. Credited in `THIRD-PARTY-NOTICES.md`.
 - **`src/Vnt.SystemNNN`:** SystemNNN, Black Cyc's engine (phase 10): `.spt` scripts (`Spt/`), `.fxf` settings
-  (`NnnSettings`), inspect. Its files are loose, so the game folder is the one "archive" (`NnnFiles`) and each
-  changed file replaces itself with a `.BAK`; every patch carries `printmessage.fxf` with the English letter spacing
-  (`IEngine.PatchSettings`). Plan: [dev-docs/PHASE-10-SYSTEMNNN.md](dev-docs/PHASE-10-SYSTEMNNN.md).
+  (`NnnSettings`) and the text the engine draws from them (`NnnSettingsTextFormat`), inspect. Its files are loose,
+  so the game folder is the one "archive" (`NnnFiles`) and each changed file replaces itself with a `.BAK`; every
+  patch carries `game.fxf` in single-byte mode for English (`IEngine.PatchSettings`), where text is plain ASCII and
+  codes are letters (`NnnCodes`). Plan: [dev-docs/PHASE-10-SYSTEMNNN.md](dev-docs/PHASE-10-SYSTEMNNN.md).
 - **`src/Vnt.Translation`:** AI translation (phase 7), with no engine or console code:
   - `Providers/`: Anthropic, OpenAI and local servers, over our own HTTP code (`Http/JsonHttp.cs`)
   - `Context/`: VNDB

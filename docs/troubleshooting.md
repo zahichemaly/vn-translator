@@ -87,3 +87,4 @@ Common messages and what to do about them. Errors start with `error:` and stop t
 | English runs past the right edge of the window | The width is too large. Check it with `vnt repack --wrap-test` ([Word wrap](word-wrap.md#checking-the-width-in-the-game)) |
 | Rows stop well before the right edge | The width is too small. Check it the same way |
 | A row covers the window's buttons | Lower `maxLines` in `project.json`, and allow smaller text with `vnt config wrap-min-scale 80` |
+| Garbage letters where Japanese was (SystemNNN) | The patch shows English in the game's single-byte mode, which can't draw Japanese. Translate the lines still in Japanese, the interface lines from `init2` too, and repack ([Word wrap](word-wrap.md#systemnnn-games)) |

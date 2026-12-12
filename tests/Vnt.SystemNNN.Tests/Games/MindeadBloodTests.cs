@@ -83,4 +83,30 @@ public sealed class MindeadBloodTests
         Assert.AreEqual(38_285, units.Count(u => u.Kind == TextKind.Dialogue));
         Assert.AreEqual(96, units.Count(u => u.Kind == TextKind.Choice), "93 options and 3 questions.");
     }
+
+    /// <summary>
+    /// The texts the engine draws from its settings files, which single-byte mode shows as garbage unless translated:
+    /// the 8 values with Japanese under the keys it draws, as fxf_japanese.py lists every init2\*.fxf value with Japanese.
+    /// The backlog's heading and its rule keep their colour codes.
+    /// </summary>
+    [TestMethod]
+    public void TheSettingsFiles_HoldTheTextsTheEngineDraws()
+    {
+        string game = GameOrSkip();
+        var format = new NnnSettingsTextFormat();
+        var profile = new GameProfile(new JsonObject());
+        List<TextUnit> units = [.. Directory.EnumerateFiles(Path.Combine(game, "init2"), "*.fxf").Order(StringComparer.Ordinal)
+            .SelectMany(f => format.Extract("init2/" + Path.GetFileName(f), File.ReadAllBytes(f), profile))];
+
+        CollectionAssert.AreEquivalent(
+            new[]
+            {
+                "init2/backlog.fxf#barMessage", "init2/backlog.fxf#firstMessage1",
+                "init2/config.fxf#windowMessage1", "init2/config.fxf#windowMessage3", "init2/config.fxf#windowMessage4",
+                "init2/config.fxf#nameWindowMessage", "init2/listenBGM.fxf#cannotMusicName", "init2/selectmessage.fxf#backlogMessage",
+            },
+            units.Select(u => u.Id).ToArray());
+        Assert.AreEqual("{#赤}" + new string('―', 25), units.Single(u => u.Id.EndsWith("#barMessage", StringComparison.Ordinal)).Source);
+        Assert.AreEqual("{#心}選択肢", units.Single(u => u.Id.EndsWith("#backlogMessage", StringComparison.Ordinal)).Source);
+    }
 }

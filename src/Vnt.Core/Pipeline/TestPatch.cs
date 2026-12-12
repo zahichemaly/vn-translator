@@ -118,7 +118,8 @@ internal static class TestPatch
 
     /// <summary>
     /// The script for the dialogue cases: the one asked for, or else the first story script, one with speakers and at
-    /// least three lines. Games also have menu, help and demo scripts the player may never see when starting a new game.
+    /// least three lines (first in the game's play order when it lists one: <see cref="InPlayOrder"/>). Games also have
+    /// menu, help and demo scripts the player may never see when starting a new game.
     /// </summary>
     public static (StoreFile Store, string Script) ChooseScript(
         IReadOnlyList<(StoreFile Store, string Script)> stores, string? wanted, string testName)
@@ -151,6 +152,22 @@ internal static class TestPatch
             ? chosen
             : throw new VntException(
                 $"No script has three dialogue lines to use for {testName}.", new VntFix(VntFixAction.Unpack, "Run 'vnt unpack' first."));
+    }
+
+    /// <summary>
+    /// The scripts with those the game lists in its play order (<see cref="IEngine.PlayOrder"/>) first, in that order,
+    /// so <see cref="ChooseScript"/> takes the first a new game plays; the others keep their order after them.
+    /// </summary>
+    public static IEnumerable<(StoreFile Store, string Script)> InPlayOrder(
+        IEnumerable<(StoreFile Store, string Script)> stores, IReadOnlyList<string> playOrder)
+    {
+        var rank = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (string script in playOrder)
+        {
+            rank.TryAdd(SafePaths.Normalize(script) ?? script, rank.Count);
+        }
+
+        return stores.OrderBy(s => rank.TryGetValue(s.Script, out int index) ? index : int.MaxValue);
     }
 
     /// <summary>The text repeated to exactly <see cref="RulerLength"/> characters.</summary>

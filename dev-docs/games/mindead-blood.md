@@ -1,17 +1,17 @@
 # MinDeaD BlooD
 
-The first game on SystemNNN, Black Cyc's engine, and vnt's first look at it. It was evaluated on 2026-12-12, before
-any code: vnt doesn't support the engine yet. Findings come from Python probes and a proof of concept that rebuilt
-the game's files and was checked in the running game, on a copy of the game. The plan built on them is
-[PHASE-10-SYSTEMNNN.md](../PHASE-10-SYSTEMNNN.md).
+The first game on SystemNNN, Black Cyc's engine. It was evaluated on 2026-12-12 with Python probes and a proof of
+concept that rebuilt the game's files and was checked in the running game, on a copy of the game. vnt's support
+(phase 10, [PHASE-10-SYSTEMNNN.md](../PHASE-10-SYSTEMNNN.md)) was built on those findings and checked in the game
+the same day with its own patches: see [vnt in the game](#vnt-in-the-game-2026-12-12).
 
 Leads from VNTools' README (read on 2026-12-12, see the plan's References) are marked as such: they come from
-another game and are unchecked here, except where a probe of this game's files is cited.
+another game. Each says whether this game or the engine's source bore it out.
 
 | | |
 |---|---|
 | Title | MinDeaD BlooD Complete Edition ～支配者の為の狂死曲～ (Black Cyc) |
-| Location | Not in the game map yet: `GameMapTests` accepts only the engines vnt has, so the entry comes with the engine (10.1). The checks used a copy in the repo's `games/` folder. |
+| Location | In the game map (`mindead-blood`). The checks used a copy in the repo's `games/` folder. |
 | Engine | SystemNNN, Black Cyc's engine (`bloodv7.exe`, a 32-bit build from 2010, not packed), an 800×600 window |
 | Archives | None for text: scripts and settings are loose files. Pictures are in `.gtb`/`.gpk` packs. |
 | Script system | 40 compiled `.spt` scripts, 28 with text: 38,285 messages, 1,143,846 characters |
@@ -75,10 +75,12 @@ another game and are unchecked here, except where a probe of this game's files i
 - **Lines are broken by hand** with `\r\n`. Counting full-width characters as 2 columns, nearly all are under 50
   columns (1,154 lines of 50–59, 7 longer).
 - **Rows:** after the name, 20,547 texts have 1 line, 16,047 have 2, 1,687 have 3 and 4 have 4.
-- **Codes:** colour codes such as `%#黄` (seen in choice options).
-- **`#` codes (VNTools):** `#` starts a code in SystemNNN text: `#姓` and `#名` insert the player's name, `#［…#］`
-  is ruby, `#強` is emphasis, `#０`–`#９` are colours. A `#` that starts no code breaks the line, so a translation's
-  own `#` must become `＃`. Which codes this game's text uses isn't surveyed yet.
+- **Codes:** `#` and the next character. The game's text uses `#赤` (red), `#朱` (vermilion), `#黄` (yellow) and
+  `#心` (a heart), and `%#黄` before a choice's question. VNTools lists more (`#姓`, `#名`, ruby, `#強`), which this
+  game doesn't use.
+- **Codes in single-byte mode:** the engine reads one byte after `#`. Colours are `B U R P G C Y W O`, the heart is
+  `h`; an unknown code drops `#` and one byte, so `#心` shows as `S`. vnt writes the game's codes as `#R`, `#O`
+  (the nearest to vermilion), `#Y` and `#h`. The mode can't show `#` itself.
 
 ## Choices
 
@@ -90,10 +92,17 @@ another game and are unchecked here, except where a probe of this game's files i
 - **Proof of concept:** six options of `op.spt` rebuilt in English re-read correctly, but none was seen in the
   game. `op.spt`'s first choice is in a part of the script a first playthrough doesn't reach: replacing the jump
   before it with a label didn't bring it on screen.
+- **The prologue's choices show only on a replay:** with vnt's test patch the choice case went into `op.spt`'s
+  first choice, and a new game played through the prologue without showing it. A story choice (`a01.spt`) needs a
+  save near it.
 
 ## Interface settings (`.fxf`)
 
-- **Format:** `key value` lines, scrambled with `0xFF` like the scripts.
+- **Format:** `key value` lines, scrambled with `0xFF` like the scripts. Some files indent their lines with tabs
+  (`config.fxf`), and a key can appear twice (`nameWindowMessage` in `config.fxf`).
+- **Read as words, not lines** (the engine's source): the file is split at spaces, tabs, commas and line breaks,
+  and the words are paired as key and value. A word is at most 127 bytes; a longer one stops the reading. There is
+  no quoting, escape or comment syntax.
 - **`printmessage.fxf`:** `fontSize 22`, `space 1`, `windowMessageNumber 5`, `printX 112`, `printY 450`,
   `nextY 30`, `nameLengthMax 8`.
 - **`backlog.fxf`:** its own `fontSize 22`, `printX 113`, `nextX 30`, `nextY 30` and `printLines 14`, and two strings:
@@ -101,10 +110,15 @@ another game and are unchecked here, except where a probe of this game's files i
   starts with a tab and a colour (`#赤`, `#朱`).
 - **`selectmessage.fxf`:** the choices' layout, and the label choices get in the backlog.
 - **`mainControl.fxf`:** the window title.
-- **A value ends at its first ASCII space:** the backlog header written as `...The world is full of blood and
-  lust...` showed as `...The`.
-- **Spaces as `?` (VNTools):** a space inside a value is written `?`, so the header would be
-  `...The?world?is?full?of?blood?and?lust...`. Unchecked.
+- **A value ends at its first ASCII space or comma:** the backlog header written as `...The world is full of
+  blood and lust...` showed as `...The`, and the words after it become keys and values of their own.
+- **Spaces as `?` (VNTools):** not borne out. The engine's reader replaces no character, so vnt writes `_` for a
+  space and `validate` asks for one word.
+- **The text the engine draws:** 8 values with Japanese, which single-byte mode would show as garbage, so vnt
+  offers them as interface lines: `backlog.fxf` `barMessage` and `firstMessage1`, `config.fxf` `windowMessage1`,
+  `windowMessage3`, `windowMessage4` and `nameWindowMessage`, `listenBGM.fxf` `cannotMusicName`, and
+  `selectmessage.fxf` `backlogMessage` (`#心選択肢`, the backlog's entry for a choice). Whether the `config.fxf`
+  texts are drawn wasn't seen: the settings screen is a picture.
 - **No `init\` folder:** the engine reads `init2\*.fxf` in place of `init\*.xtx` when there is one (VNTools); this
   game has only `init2\`.
 
@@ -112,8 +126,8 @@ another game and are unchecked here, except where a probe of this game's files i
 
 Plain Shift-JIS, mostly comma-separated:
 
-- **`charaname.xtx`** (199 lines): voice code to name (`mu,麻由`). It probably ties names to voices (the config has
-  per-character voice settings), so it must follow the translated names; unchecked.
+- **`charaname.xtx`** (199 lines): voice code to name (`mu,麻由`), probably for the config's per-character voice
+  settings. Voices don't need it: they play with English names (see below).
 - **`nya\listenbgmlist.xtx`:** the music room's 38 titles.
 - **`bgmlist.xtx`, `selist.xtx`, `nya\configse.xtx`, `nya\systemse.xtx`:** names of the music and sounds, which look
   like the developers' own. Whether ASCII in them is safe is unchecked.
@@ -154,24 +168,25 @@ Plain Shift-JIS, mostly comma-separated:
 
 - **Windows fonts:** `CreateFontA` and `TextOutA`, with MS Mincho or MS Gothic (chosen in `nnnConfig2.exe`).
 - **Every character gets a full-width cell,** so English at `space 1` is spread out, one letter per cell. VNTools'
-  README explains why: in the default text mode, `codeByte 2`, the engine turns each ASCII character into its
-  full-width form (`a` → `ａ`).
-- **Single-byte mode, a lead:** in `codeByte 1`, the README says, the engine draws ASCII half-width with an ANSI
-  font (`defaultFont`), so about twice as many letters fit, and only ASCII is allowed.
-  - **This game's program reads the setting:** `bloodv7.exe` holds `codeByte` among the game settings, beside
-    `defaultFont`, `fontWeight`, the ruby settings and `userFontNumber`/`userFont%dFileName`. `game.fxf` doesn't set
-    it, so the game runs in mode 2.
+  README explains why, and the game bore it out: in the default text mode, `codeByte 2`, the engine turns each ASCII
+  character into its full-width form (`a` → `ａ`). A cell is `fontSize` + `space` pixels.
+- **Single-byte mode** (`codeByte 1` in `game.fxf`, which the game doesn't set; `bloodv7.exe` reads it): one byte
+  per character, drawn narrow in Consolas. A cell is `fontSize` / 2 + `space`: 12 pixels, 48 columns in the 576
+  pixels of the window, at the game's own spacing. Every period is drawn, and so is the backlog, narrow too.
+  - **Only ASCII:** Japanese, in a script or a settings value, shows as garbage, and `#` starts a code.
   - **An older build:** it lacks the newer builds' `gothicFontName`, `minchoFontName`, `rightShift1Byte` and
-    `useDirect2D`. Whether its mode 1 draws English well is unchecked.
-- **`space` narrows it:** in `printmessage.fxf`, `space -10` gives about 48 columns per row and `space -11` about 52.
-  English in monospaced Mincho reads normally. No change to the program is needed.
+    `useDirect2D`, but its mode 1 works.
+- **`space` narrows mode 2:** in `printmessage.fxf`, `space -10` gives 48 columns per row and `space -11` about 52.
+  English in monospaced Mincho reads, but see the periods below.
 - **No wrapping:** the engine breaks rows only where the text has `\r\n`.
 - **Five rows:** the window shows 5 rows (`windowMessageNumber 5`), the name taking the first; a 6th row isn't
   drawn.
-- **Vanishing periods:** at a negative `space`, a `.` right after a letter or digit isn't drawn (`end.` shows as
-  `end`, `a.b` as `a b`), at a row's end too, and a full-width `．` neither. A `.` after a space or another `.` is
-  drawn, and so are `, ! ? ; : '`. At `space 1` every period was drawn.
-- **The backlog** ignores `space -10` in `backlog.fxf`: it stays about 23 px per character, and draws every period.
+- **Vanishing periods, in mode 2:** at a negative `space`, a `.` right after a letter or digit isn't drawn or merges
+  into it (`end.` shows as `end`, `a.b` as `a b`), at a row's end too, and a full-width `．` neither. A `.` after a
+  space or another `.` is drawn, and so are `, ! ? ; : '`. Brackets overlap their letters, and a row's last letter
+  is cut. At `space 1` every period was drawn.
+- **The backlog, in mode 2,** ignores `space -10` in `backlog.fxf`: this build's backlog reads no `space` key, so it
+  stays about 23 px per character and its English rows run off the screen.
 
 ## Proof of concept (2026-12-12)
 
@@ -189,21 +204,31 @@ the mouse and keys driven by the script.
   with the same strings, and every other record unchanged. An unchanged rebuild of `sys0` is byte for byte too.
 - **Afterwards:** the copy's changed files were put back from the install, checked by hash.
 
-## What vnt needs
+## vnt in the game (2026-12-12)
 
-The whole engine: a new project for scripts, settings, lists and picture packs, a patch of loose files, and the
-spacing setting. See [PHASE-10-SYSTEMNNN.md](../PHASE-10-SYSTEMNNN.md).
+Test patches built by vnt (`repack --test`, with test lines of our own) were installed in the copy, which a script
+drove with clicks and keys, taking screenshots; a Windows audio meter read the voices. A new game opens straight
+into `op.spt`: the copy never showed a title screen. Shift skips, `A` is auto, `S`/`L`/`C` open save, load and the
+settings.
+
+| Round | Patch | Seen in the game |
+|---|---|---|
+| A | single-byte mode; vnt's test lines in `op.spt` | Narrow Consolas, every period, 12 px per column. The name on the first row. A row longer than 48 runs past the window. The backlog narrow too, its Japanese heading garbage. |
+| B | mode 2 with `space -10`; period samples; `space -10` in `backlog.fxf` | The period rule above, brackets overlapping, a row's last letter cut. The backlog wide, its rows off the screen. |
+| C | single-byte mode; voiced lines with English names, a heart code, a choice in `op.spt` | Voices play with the English names (peaks 0.053 and 0.185, against 0.000 with the music off). `#心` shows as `S`. The save slot shows a picture and the date. The menus and the settings screen are pictures. The choice didn't appear. |
+| D | single-byte mode; codes and a choice in `a01.spt` | Stopped before reaching the choice. |
+
+- **Afterwards:** `vnt uninstall`, and the save folder put back from a copy, both checked by hash.
+- **What vnt took from it:** patches switch to single-byte mode; translations are plain ASCII without `#`; codes
+  are written as letters; the settings files' texts are translated; and test patches go into the first script the
+  game plays (`spt/project.xtx`'s order).
 
 ## Not checked yet
 
-- **Single-byte mode:** `codeByte 1` in `game.fxf`: half-width English, every period, and how many columns.
-- **Choices on screen:** needs a save at a choice.
-- **The vanishing periods,** if single-byte mode doesn't fix them: the engine's message drawing code (its source is
-  public) should say why. Otherwise another `space`, MS Gothic, or a stand-in character.
-- **The backlog's spacing:** which setting narrows it.
-- **Names and voices:** whether translated speaker names still play their voices, and what `charaname.xtx` does.
-- **Spaces in `.fxf` strings:** whether `?` keeps a value whole.
-- **ASCII in the `.xtx` lists.**
+- **Choices on screen** in single-byte mode, with `%#Y` before the question: needs a save near a story choice.
+- **The backlog's entry for a choice** in English.
+- **The `config.fxf` texts:** whether the settings screen draws them.
+- **ASCII in the `.xtx` lists,** such as the music room's titles.
 - **Choice layout:** `selectmessage.fxf` with English options.
 - **Pictures:** whether an entry can change type (a JPEG with a mask written back as a PNG), and which old pictures
   the Complete Edition shows.

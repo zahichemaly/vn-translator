@@ -10,15 +10,22 @@ namespace Vnt.SystemNNN;
 /// <summary>
 /// SystemNNN, Black Cyc's engine (dev-docs/PHASE-10-SYSTEMNNN.md): its scripts (<c>spt\*.spt</c>), settings
 /// (<c>init2\*.fxf</c>) and lists are loose files in the game folder (<see cref="NnnFiles"/>). A patch replaces each
-/// changed file, with the original renamed to <c>.BAK</c>, and always carries the message window's settings for
-/// English (<see cref="PatchSettings"/>).
+/// changed file, with the original renamed to <c>.BAK</c>, and always carries the text mode for English
+/// (<see cref="PatchSettings"/>).
 /// </summary>
 public sealed class SystemNNNEngine : IEngine
 {
     /// <summary>
-    /// The letter spacing the patch sets in the message window (<c>space</c> in <c>printmessage</c>) when the project's
-    /// profile names none. The engine gives every character a full-width cell; at -10, English reads with normal
-    /// spacing in 12-pixel cells (dev-docs/games/mindead-blood.md).
+    /// The text mode patches set (<c>codeByte</c> in <c>game</c>) unless the project's profile names another: single
+    /// bytes, which the engine draws as narrow letters. In the game's own mode (2) it draws every character in a
+    /// full-width cell, which loses periods when squeezed (dev-docs/games/mindead-blood.md).
+    /// </summary>
+    public const int SingleByteMode = 1;
+
+    /// <summary>
+    /// The letter spacing patches set in the message window (<c>space</c> in <c>printmessage</c>) when the profile
+    /// chooses the game's own text mode (<c>codeByte 2</c>) and names no spacing: English in full-width cells then has
+    /// normal spacing in 12-pixel cells, though a period after a letter isn't drawn.
     /// </summary>
     public const int EnglishSpace = -10;
 
@@ -37,7 +44,7 @@ public sealed class SystemNNNEngine : IEngine
 
     public IArchiveFormat? Archive { get; } = new NnnFiles();
 
-    public IReadOnlyList<IScriptFormat> ScriptFormats { get; } = [new SptScriptFormat()];
+    public IReadOnlyList<IScriptFormat> ScriptFormats { get; } = [new SptScriptFormat(), new NnnSettingsTextFormat()];
 
     public PatchKind Patch => PatchKind.ReplacesArchive;
 
@@ -71,20 +78,20 @@ public sealed class SystemNNNEngine : IEngine
     public string GetPatchEntryPath(string scriptPath) => scriptPath;
 
     /// <summary>
-    /// The settings that make the game draw English well: the message window's letter spacing (<c>space</c>, from the
-    /// profile or <see cref="EnglishSpace"/>), and the text mode (<c>codeByte</c> in <c>game</c>) when the profile names
-    /// one. Only settings whose value changes are written.
+    /// The settings that make the game draw English well: the text mode (<c>codeByte</c> in <c>game</c>), and the
+    /// message window's letter spacing (<c>space</c> in <c>printmessage</c>) when one is set (<see cref="TextSettings"/>).
+    /// Only settings whose value changes are written.
     /// </summary>
     public IReadOnlyList<PatchSetting> PatchSettings(string gameDirectory, GameProfile profile)
     {
         var settings = new List<PatchSetting>();
-        (int? codeByte, int? space) = TextSettings(profile);
-        if (space is int letterSpace && Edit(gameDirectory, "printmessage", "space", letterSpace) is { } message)
+        (int codeByte, int? space) = TextSettings(profile);
+        if (space is int letterSpace && Edit(gameDirectory, "printmessage", "space", letterSpace, missing: 1) is { } message)
         {
             settings.Add(message);
         }
 
-        if (codeByte is int mode && Edit(gameDirectory, "game", "codeByte", mode) is { } game)
+        if (Edit(gameDirectory, "game", "codeByte", codeByte, missing: 2) is { } game)
         {
             settings.Add(game);
         }
@@ -93,23 +100,46 @@ public sealed class SystemNNNEngine : IEngine
     }
 
     /// <summary>
-    /// The text mode and letter spacing for a project: <c>codeByte</c> and <c>space</c> in its profile. In the default
-    /// mode (full-width cells) the spacing is <see cref="EnglishSpace"/> unless the profile gives one; in single-byte
-    /// mode (<c>codeByte 1</c>) the game's own is kept unless the profile gives one.
+    /// The text mode and letter spacing for a project: <c>codeByte</c> and <c>space</c> in its profile. The mode is
+    /// <see cref="SingleByteMode"/> unless the profile names another. In single-byte mode the game's spacing is kept
+    /// unless the profile gives one; in the game's own mode (full-width cells) it's <see cref="EnglishSpace"/> unless
+    /// the profile gives one.
     /// </summary>
-    internal static (int? CodeByte, int? Space) TextSettings(GameProfile profile)
+    internal static (int CodeByte, int? Space) TextSettings(GameProfile profile)
     {
-        int? codeByte = Number(profile, "codeByte");
+        int codeByte = Number(profile, "codeByte") ?? SingleByteMode;
         int? space = Number(profile, "space");
-        return (codeByte, codeByte == 1 ? space : space ?? EnglishSpace);
+        return (codeByte, codeByte == SingleByteMode ? space : space ?? EnglishSpace);
+    }
+
+    /// <summary>Whether a project's patch puts the game in single-byte mode (<see cref="TextSettings"/>), as it does unless its profile says otherwise.</summary>
+    internal static bool IsSingleByte(GameProfile profile) => TextSettings(profile).CodeByte == SingleByteMode;
+
+    /// <summary>
+    /// The scripts in the order <c>spt/project.xtx</c> lists them, which is the order the game plays them: a new game
+    /// opens with the first that has text (<c>op</c> in MinDeaD BlooD, after <c>sys</c>).
+    /// </summary>
+    public IReadOnlyList<string> PlayOrder(string gameDirectory)
+    {
+        string list = Path.Combine(gameDirectory, ScriptFolder, "project.xtx");
+        if (!File.Exists(list))
+        {
+            return [];
+        }
+
+        return [.. NnnText.Decode(File.ReadAllBytes(list)).Split('\n')
+            .Select(line => line.Trim())
+            .Where(name => name.Length > 0 && !name.StartsWith("//", StringComparison.Ordinal))
+            .Select(name => $"{ScriptFolder}/{(name.EndsWith(".spt", StringComparison.OrdinalIgnoreCase) ? name : name + ".spt")}")];
     }
 
     public Task<InspectionReport> InspectAsync(string gameDirectory, string? ownPatchFileName, CancellationToken cancellationToken) =>
         Task.FromResult(SystemNNNInspector.Inspect(gameDirectory, cancellationToken));
 
     /// <summary>
-    /// Rows of <see cref="RowPixels"/> in cells of the message font's size plus <see cref="EnglishSpace"/> (48 columns
-    /// for MinDeaD BlooD's 22-pixel font), and the window's rows less the first, which shows the speaker's name.
+    /// Rows of <see cref="RowPixels"/> in single-byte cells, half the message font's size plus its letter spacing (48
+    /// columns for MinDeaD BlooD's 22-pixel font and spacing 1), and the window's rows less the first, which shows the
+    /// speaker's name.
     /// </summary>
     public Task<WrapSettings?> SuggestWrapAsync(
         string gameDirectory, string projectDirectory, string? extractedFolder, CancellationToken cancellationToken)
@@ -117,7 +147,7 @@ public sealed class SystemNNNEngine : IEngine
         NnnSettings? message = ReadSettings(gameDirectory, "printmessage");
         int fontSize = message?.GetNumber("fontSize") ?? 22;
         int rows = message?.GetNumber("windowMessageNumber") ?? 5;
-        int cell = Math.Max(1, fontSize + EnglishSpace);
+        int cell = Math.Max(1, fontSize / 2 + (message?.GetNumber("space") ?? 1));
         return Task.FromResult<WrapSettings?>(new WrapSettings
         {
             Mode = WrapMode.Fixed,
@@ -154,13 +184,16 @@ public sealed class SystemNNNEngine : IEngine
         return File.Exists(file) ? NnnSettings.Read(File.ReadAllBytes(file), NnnSettings.IsScrambled(path)) : null;
     }
 
-    /// <summary>The settings file with one value changed, or null when it already has that value.</summary>
-    private static PatchSetting? Edit(string gameDirectory, string name, string key, int value)
+    /// <summary>
+    /// The settings file with one value changed, or null when it already has that value (<paramref name="missing"/>,
+    /// the engine's default, when the file doesn't set it).
+    /// </summary>
+    private static PatchSetting? Edit(string gameDirectory, string name, string key, int value, int missing)
     {
         string path = SettingsPath(gameDirectory, name);
         NnnSettings settings = ReadSettings(gameDirectory, name)
             ?? throw new VntException($"{path} isn't in {gameDirectory}, so the patch can't set {key} in it.");
-        if (settings.GetNumber(key) == value)
+        if ((settings.GetNumber(key) ?? missing) == value)
         {
             return null;
         }

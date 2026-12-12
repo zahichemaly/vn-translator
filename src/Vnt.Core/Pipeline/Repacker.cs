@@ -163,7 +163,8 @@ public sealed class Repacker
             }
 
             // A test line in a file of shown names would never be seen: other scripts draw those.
-            List<(StoreFile Store, string Script)> testable = [.. stores.Where(s => !HasShownKeys(engine, s.Store))];
+            List<(StoreFile Store, string Script)> testable = [.. TestPatch.InPlayOrder(
+                stores.Where(s => !HasShownKeys(engine, s.Store)), engine.PlayOrder(project.Config.GameDirectory))];
             TestPatchContent content = TestPatch.Build(
                 testable, engine.ScriptFormats, wrap, fitter, options.Test ?? TestPatch.WrapTestCases, options.TestScript,
                 options.WrapTest ? "the word-wrap test" : "the test patch", canSetSpeakers);

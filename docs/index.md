@@ -80,8 +80,8 @@ The desktop app has the same steps as pages, with editors for the lines instead 
 - **Word wrap**
 
   English lines are broken to fit the game's message window. A line too long for it is drawn smaller (KiriKiri)
-  or split into more messages (Shiina Rio). In SystemNNN games, the patch also narrows the letter spacing, which
-  the game sets for Japanese. See [Word wrap](word-wrap.md).
+  or split into more messages (Shiina Rio). In SystemNNN games, the patch also switches the game to its
+  single-byte mode, which draws English letters narrow. See [Word wrap](word-wrap.md).
 - **AI translation**
 
   `vnt translate` fills empty lines with Claude, GPT or a model on your own machine, guided by a translation brief
@@ -94,7 +94,8 @@ The desktop app has the same steps as pages, with editors for the lines instead 
   - **KiriKiri:** the menu bar, captions and message boxes in `.tjs` scripts.
   - **Shiina Rio:** the menu bar, message boxes and the choice label in the `.SCN` system scripts; the `.S25`
     pictures are converted to PNG and back.
-  - **SystemNNN:** not yet. The menus are pictures in the game's own format, which vnt doesn't convert yet.
+  - **SystemNNN:** the few texts the game draws from its settings files, such as the backlog's heading. The menus
+    are pictures in the game's own format, which vnt doesn't convert yet.
 {: .vnt-cards }
 
 ## What you need

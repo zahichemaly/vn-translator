@@ -31,17 +31,16 @@ internal static class NnnText
         }
     }
 
-    /// <summary>Whether Shift-JIS can hold the character.</summary>
-    public static bool CanEncode(char c)
+    /// <summary>The Shift-JIS bytes of a line's text for a patch; <paramref name="id"/> names the line when a character can't be written.</summary>
+    public static byte[] Encode(string text, string id)
     {
         try
         {
-            ShiftJis.GetByteCount([c]);
-            return true;
+            return ShiftJis.GetBytes(text);
         }
-        catch (EncoderFallbackException)
+        catch (EncoderFallbackException ex)
         {
-            return false;
+            throw new Vnt.Core.VntException($"The translation of {id} has characters Shift-JIS can't hold: '{ex.CharUnknown}'.", ex);
         }
     }
 

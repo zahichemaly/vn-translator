@@ -75,6 +75,13 @@ public interface IEngine
     IReadOnlyList<PatchSetting> PatchSettings(string gameDirectory, GameProfile profile) => [];
 
     /// <summary>
+    /// The scripts in the order the game plays them, as paths in <c>raw/</c>, when the game lists that order (SystemNNN's
+    /// <c>spt/project.xtx</c>). Test patches go into the first of them that has enough dialogue, so a new game shows
+    /// them. Empty when the game doesn't list it: test patches then take the first story script by name.
+    /// </summary>
+    IReadOnlyList<string> PlayOrder(string gameDirectory) => [];
+
+    /// <summary>
     /// Whether an image belongs to the game's interface (title screen, buttons, menus, dialogs), where text a
     /// translation should replace may be drawn. <c>unpack</c> extracts these for editing; story art isn't. Only
     /// formats people can edit count (see <see cref="Images.ImageInfo"/>).

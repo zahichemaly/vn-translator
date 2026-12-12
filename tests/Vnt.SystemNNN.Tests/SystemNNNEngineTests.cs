@@ -59,13 +59,13 @@ public sealed class SystemNNNEngineTests
     }
 
     [TestMethod]
-    public void PatchSettings_NarrowTheLetterSpacing_ByDefault()
+    public void PatchSettings_SwitchToSingleByteMode_ByDefault()
     {
         PatchSetting setting = new SystemNNNEngine().PatchSettings(_game, Profile()).Single();
 
-        Assert.AreEqual("init2/printmessage.fxf", setting.Path);
-        Assert.AreEqual("-10", Setting(setting, "space"));
-        Assert.AreEqual("22", Setting(setting, "fontSize"));
+        Assert.AreEqual("init2/game.fxf", setting.Path);
+        Assert.AreEqual("1", Setting(setting, "codeByte"));
+        Assert.AreEqual("800", Setting(setting, "windowSizeX"));
     }
 
     [TestMethod]
@@ -78,19 +78,32 @@ public sealed class SystemNNNEngineTests
     }
 
     [TestMethod]
-    public void PatchSettings_InSingleByteMode_KeepTheGamesSpacing()
+    public void PatchSettings_InTheGamesOwnMode_NarrowTheLetterSpacing()
     {
-        PatchSetting setting = new SystemNNNEngine().PatchSettings(_game, Profile("""{"codeByte": 1}""")).Single();
+        PatchSetting setting = new SystemNNNEngine().PatchSettings(_game, Profile("""{"codeByte": 2}""")).Single();
 
-        Assert.AreEqual("init2/game.fxf", setting.Path);
+        Assert.AreEqual("init2/printmessage.fxf", setting.Path, "The game has codeByte 2 already, as the engine's default.");
+        Assert.AreEqual(SystemNNNEngine.EnglishSpace.ToString(System.Globalization.CultureInfo.InvariantCulture), Setting(setting, "space"));
+        Assert.AreEqual("22", Setting(setting, "fontSize"));
     }
 
     [TestMethod]
     public void PatchSettings_WriteNothing_WhenTheGameHasTheValuesAlready()
     {
-        WriteSettings("printmessage.fxf", "fontSize 22\r\nspace -10\r\n");
+        WriteSettings("game.fxf", "windowSizeX 800\r\ncodeByte 1\r\n");
 
         Assert.AreEqual(0, new SystemNNNEngine().PatchSettings(_game, Profile()).Count);
+    }
+
+    [TestMethod]
+    public void PlayOrder_IsTheScriptList()
+    {
+        File.WriteAllText(Path.Combine(_game, "spt", "project.xtx"), "sys\r\nop\r\na01\r\n\r\n");
+
+        CollectionAssert.AreEqual(
+            new[] { "spt/sys.spt", "spt/op.spt", "spt/a01.spt" }, new SystemNNNEngine().PlayOrder(_game).ToArray());
+        File.Delete(Path.Combine(_game, "spt", "project.xtx"));
+        Assert.AreEqual(0, new SystemNNNEngine().PlayOrder(_game).Count);
     }
 
     [TestMethod]
@@ -113,6 +126,6 @@ public sealed class SystemNNNEngineTests
         string rows = string.Join("\n", report.Sections.SelectMany(s => s.Rows).Select(r => $"{r.Label}: {r.Value}"));
         StringAssert.Contains(rows, "Scripts: 1 in spt, 1 with text");
         StringAssert.Contains(rows, "Letter spacing: 1");
-        Assert.IsTrue(report.Findings.Any(f => f.Contains("space -10", StringComparison.Ordinal)));
+        Assert.IsTrue(report.Findings.Any(f => f.Contains("codeByte 1", StringComparison.Ordinal)));
     }
 }

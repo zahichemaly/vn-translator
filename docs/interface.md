@@ -35,6 +35,9 @@ per script, with `"kind": "system"` and a `note` saying where the text appears:
 - **Shiina Rio:** the window's menu bar, message boxes for players (such as the request to insert the game disc),
   and `《選択肢》`, the label of the choices you made in the text history. They're in the compiled `.SCN` system
   scripts.
+- **SystemNNN:** the few texts the game draws from its settings files in `init2`, such as the text history's heading
+  and its entry for a choice. Each is one word: write `_` for a space (see
+  [validate](commands/validate.md#systemnnn-games)).
 - **Shortcut keys:** in a menu, `&` before a letter marks the key that opens it, as in `ファイル(&F)`. Keep one:
   write `&File`, or `File(&F)`.
 - **Placeholders:** values the game fills in, such as `{$name}`, codes like `{%d}`, and tabs (`{\t}`, which line
@@ -199,6 +202,7 @@ translation\images\
 
 ## Which games
 
-Interface text and pictures are read from **KiriKiri** and **Shiina Rio** games.
+Interface text and pictures are read from **KiriKiri** and **Shiina Rio** games. **SystemNNN** games have their
+settings files' text; their menus are pictures in the game's own format, which vnt doesn't convert yet.
 
 <!-- {% endraw %} -->

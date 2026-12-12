@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.RegularExpressions;
 using Vnt.Core;
 using Vnt.Core.Engines;
 using Vnt.Core.Models;
@@ -17,12 +16,12 @@ namespace Vnt.SystemNNN.Spt;
 /// wrapped again by <c>repack</c>.
 /// </para>
 /// <para>
-/// Codes start with <c>#</c> (<c>#心</c>, a heart) or <c>%#</c> (<c>%#黄</c>, a colour before a choice's question) and
-/// become <c>{placeholders}</c>. A <c>#</c> of the translation's own becomes <c>＃</c>, since the engine would read
-/// it as a code.
+/// Codes start with <c>#</c> (<c>#心</c>, a heart) or <c>%#</c> (<c>%#黄</c>, a colour for a choice's question) and
+/// become <c>{placeholders}</c>; <see cref="NnnCodes"/> writes them back in the patch's text mode, and says what a
+/// translation may hold.
 /// </para>
 /// </summary>
-internal sealed partial class SptScriptFormat : IScriptFormat
+internal sealed class SptScriptFormat : IScriptFormat
 {
     /// <summary>The first characters of speech, after the line with the speaker's name.</summary>
     private const string SpeechStarts = "「『（(";
@@ -65,7 +64,7 @@ internal sealed partial class SptScriptFormat : IScriptFormat
                 {
                     Id = ChoiceId(path, symbol),
                     Kind = TextKind.Choice,
-                    Source = ToSource(text),
+                    Source = NnnCodes.ToSource(text),
                     Context = new TextContext(units.Count + 1, Note: note),
                 });
             }
@@ -102,6 +101,7 @@ internal sealed partial class SptScriptFormat : IScriptFormat
     public byte[] Inject(string path, byte[] data, PatchContent content, GameProfile profile)
     {
         SptFile script = Read(path, data);
+        bool singleByte = SystemNNNEngine.IsSingleByte(profile);
         var texts = script.Texts.ToList();
         var symbols = script.Symbols.ToList();
         bool changed = false;
@@ -146,7 +146,7 @@ internal sealed partial class SptScriptFormat : IScriptFormat
 
             if (translated)
             {
-                string game = ToGame(PrepareTranslation(translation!)).ReplaceLineEndings("\r\n");
+                string game = NnnCodes.ToGame(PrepareTranslation(translation!), singleByte).ReplaceLineEndings("\r\n");
                 bytes.AddRange(Encode(game, id));
                 if (message.EndsWithBreak)
                 {
@@ -165,9 +165,9 @@ internal sealed partial class SptScriptFormat : IScriptFormat
         for (int i = 0; i < symbols.Count; i++)
         {
             if (content.Translations.TryGetValue(ChoiceId(path, i), out string? translation)
-                && translation != ToSource(NnnText.Decode(symbols[i])))
+                && translation != NnnCodes.ToSource(NnnText.Decode(symbols[i])))
             {
-                string game = ToGame(PrepareTranslation(translation)).ReplaceLineEndings(" ");
+                string game = NnnCodes.ToGame(PrepareTranslation(translation), singleByte).ReplaceLineEndings(" ");
                 symbols[i] = Encode(game, ChoiceId(path, i));
                 changed = true;
             }
@@ -176,54 +176,17 @@ internal sealed partial class SptScriptFormat : IScriptFormat
         return changed ? script.Build(texts, symbols) : data;
     }
 
-    public IReadOnlyList<string> CheckTranslation(string translation)
-    {
-        string game = ToGame(PrepareTranslation(translation));
-        var missing = game.Where(c => c is not ('\n' or '\r') && !NnnText.CanEncode(c)).Distinct().ToList();
-        return missing.Count == 0
-            ? []
-            : [$"{string.Join(" ", missing.Select(c => $"'{c}'"))} can't be written in Shift-JIS, the only encoding the game reads"];
-    }
+    public IReadOnlyList<string> CheckTranslation(string translation) => NnnCodes.Problems(translation);
 
-    public IReadOnlyList<string> TranslationRules { get; } =
-    [
-        "Use plain English letters and punctuation only: no accented letters or emoji.",
-    ];
+    public IReadOnlyList<string> TranslationRules => NnnCodes.Rules;
 
-    /// <summary>Curly quotes, the ellipsis and the dash become ASCII before word wrap measures the line.</summary>
-    public string PrepareTranslation(string translation) => translation
-        .Replace('“', '"').Replace('”', '"')
-        .Replace('‘', '\'').Replace('’', '\'')
-        .Replace("…", "...", StringComparison.Ordinal)
-        .Replace("—", "--", StringComparison.Ordinal);
+    /// <summary>Typography becomes ASCII before word wrap measures the line (<see cref="NnnCodes.Prepare"/>).</summary>
+    public string PrepareTranslation(string translation) => NnnCodes.Prepare(translation);
 
     public IReadOnlyList<string> CheckName(string name) => NameProblems(name);
 
     /// <summary>A message's name is its first row, so any translated message can show another, or none.</summary>
     public bool CanSetSpeakers(string path, byte[] data) => true;
-
-    /// <summary>The English of a translation as the script stores it: codes from their placeholders, and <c>#</c> escaped.</summary>
-    internal static string ToGame(string translation)
-    {
-        var game = new StringBuilder(translation.Length);
-        foreach ((string piece, bool isPlaceholder) in Placeholders.Split(translation))
-        {
-            if (isPlaceholder && Code().Match(piece[1..^1]) is { Success: true } code && code.Length == piece.Length - 2)
-            {
-                game.Append(code.Value);
-            }
-            else
-            {
-                game.Append(piece.Replace("{{", "{", StringComparison.Ordinal).Replace("}}", "}", StringComparison.Ordinal).Replace('#', '＃'));
-            }
-        }
-
-        return game.ToString();
-    }
-
-    /// <summary>Japanese as stored in a script, as a line's source: braces doubled, and codes as placeholders.</summary>
-    internal static string ToSource(string game) =>
-        Code().Replace(game.Replace("{", "{{", StringComparison.Ordinal).Replace("}", "}}", StringComparison.Ordinal), m => "{" + m.Value + "}");
 
     /// <summary>The parts of a message: its speaker, and its rows joined.</summary>
     /// <param name="Speaker">The name on the message's first line, or null for narration.</param>
@@ -260,7 +223,7 @@ internal sealed partial class SptScriptFormat : IScriptFormat
             joined.Append(row);
         }
 
-        return new NnnMessage(speaker, ToSource(joined.ToString()), endsWithBreak);
+        return new NnnMessage(speaker, NnnCodes.ToSource(joined.ToString()), endsWithBreak);
     }
 
     /// <summary>
@@ -292,9 +255,9 @@ internal sealed partial class SptScriptFormat : IScriptFormat
     internal static IReadOnlyList<string> NameProblems(string name)
     {
         var problems = new List<string>();
-        if (name.Any(c => !NnnText.CanEncode(c)))
+        if (name.Any(c => !NnnCodes.IsShown(c) && c is not ('\n' or '\r')))
         {
-            problems.Add("it has characters Shift-JIS can't hold");
+            problems.Add("it has characters the game can't show in English: only plain ASCII, without '#'");
         }
 
         if (name.Contains('\n') || name.Contains('\r'))
@@ -336,21 +299,7 @@ internal sealed partial class SptScriptFormat : IScriptFormat
             ? throw new VntException($"The speaker name '{english}' (for {name}) can't be used: {string.Join("; ", problems)}.")
             : english;
 
-    private static byte[] Encode(string text, string id)
-    {
-        try
-        {
-            return NnnText.ShiftJis.GetBytes(text);
-        }
-        catch (EncoderFallbackException ex)
-        {
-            throw new VntException($"The translation of {id} has characters Shift-JIS can't hold: '{ex.CharUnknown}'.", ex);
-        }
-    }
+    private static byte[] Encode(string text, string id) => NnnText.Encode(text, id);
 
     private static int IndexOfLineBreak(byte[] text) => text.AsSpan().IndexOf("\r\n"u8);
-
-    /// <summary>A code: <c>#</c> and the character after it, or <c>%#</c> and the character after that.</summary>
-    [GeneratedRegex("%?#.", RegexOptions.CultureInvariant)]
-    private static partial Regex Code();
 }

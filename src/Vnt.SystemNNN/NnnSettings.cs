@@ -51,7 +51,8 @@ internal sealed class NnnSettings
     public int? GetNumber(string key) => int.TryParse(Get(key), out int value) ? value : null;
 
     /// <summary>
-    /// Sets the value of the first line with this key, or adds a line at the end. The value is ASCII, like the keys.
+    /// Sets the value of the first line with this key, keeping its indent, or adds a line at the end. The value is
+    /// ASCII, like the keys.
     /// </summary>
     public void Set(string key, string value)
     {
@@ -59,13 +60,8 @@ internal sealed class NnnSettings
         if (Find(key) is int index)
         {
             byte[] old = _lines[index];
-            int end = old.Length;
-            while (end > 0 && old[end - 1] is (byte)'\r' or (byte)'\n')
-            {
-                end--;
-            }
-
-            _lines[index] = [.. line, .. old.AsSpan(end)];
+            (int keyStart, _, _, int valueEnd) = Split(old)!.Value;
+            _lines[index] = [.. old.AsSpan(0, keyStart), .. line, .. old.AsSpan(valueEnd)];
             return;
         }
 
@@ -75,6 +71,47 @@ internal sealed class NnnSettings
         }
 
         _lines.Add([.. line, (byte)'\r', (byte)'\n']);
+    }
+
+    /// <summary>
+    /// Every line's key and value. Lines may be indented. A value is the text after the key and the spaces or tabs that
+    /// follow it, to the end of the line: unlike <see cref="Get"/>, full-width spaces at either end stay.
+    /// </summary>
+    public IEnumerable<(string Key, string Value)> Entries()
+    {
+        foreach (byte[] line in _lines)
+        {
+            if (Split(line) is (int keyStart, int keyEnd, int valueStart, int valueEnd))
+            {
+                yield return (
+                    NnnText.Decode(line.AsSpan(keyStart, keyEnd - keyStart)),
+                    NnnText.Decode(line.AsSpan(valueStart, valueEnd - valueStart)));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Replaces the value of every line with this key (see <see cref="Entries"/>) with Shift-JIS text, keeping the
+    /// indent, the key, the spaces or tabs after it, and the line's end. MinDeaD BlooD's settings screen gives one
+    /// label twice.
+    /// </summary>
+    public void SetText(string key, byte[] value)
+    {
+        bool found = false;
+        for (int i = 0; i < _lines.Count; i++)
+        {
+            byte[] line = _lines[i];
+            if (Split(line) is (int keyStart, int keyEnd, int valueStart, int valueEnd) && IsKey(line, keyStart, keyEnd, key))
+            {
+                _lines[i] = [.. line.AsSpan(0, valueStart), .. value, .. line.AsSpan(valueEnd)];
+                found = true;
+            }
+        }
+
+        if (!found)
+        {
+            throw new ArgumentException($"No line has the key {key}.", nameof(key));
+        }
     }
 
     /// <summary>The file as stored.</summary>
@@ -97,22 +134,69 @@ internal sealed class NnnSettings
         return null;
     }
 
-    /// <summary>The value after <paramref name="key"/> on this line, or null when the line has another key.</summary>
-    private static string? Value(byte[] line, string key)
+    /// <summary>
+    /// Where a line's key starts and ends after the line's indent, and where its value starts and ends before the line
+    /// break; null for a line without a key and a space or tab after it.
+    /// </summary>
+    private static (int KeyStart, int KeyEnd, int ValueStart, int ValueEnd)? Split(byte[] line)
     {
-        if (line.Length <= key.Length || !(line[key.Length] is (byte)' ' or (byte)'\t'))
+        static bool IsSpace(byte b) => b is (byte)' ' or (byte)'\t';
+        static bool IsBreak(byte b) => b is (byte)'\r' or (byte)'\n';
+
+        int keyStart = 0;
+        while (keyStart < line.Length && IsSpace(line[keyStart]))
+        {
+            keyStart++;
+        }
+
+        int keyEnd = keyStart;
+        while (keyEnd < line.Length && !IsSpace(line[keyEnd]) && !IsBreak(line[keyEnd]))
+        {
+            keyEnd++;
+        }
+
+        if (keyEnd == keyStart || keyEnd == line.Length || !IsSpace(line[keyEnd]))
         {
             return null;
         }
 
+        int valueStart = keyEnd;
+        while (valueStart < line.Length && IsSpace(line[valueStart]))
+        {
+            valueStart++;
+        }
+
+        int valueEnd = line.Length;
+        while (valueEnd > valueStart && IsBreak(line[valueEnd - 1]))
+        {
+            valueEnd--;
+        }
+
+        return (keyStart, keyEnd, valueStart, valueEnd);
+    }
+
+    /// <summary>Whether the line's key (from <see cref="Split"/>) is <paramref name="key"/>, case ignored.</summary>
+    private static bool IsKey(byte[] line, int keyStart, int keyEnd, string key)
+    {
+        if (keyEnd - keyStart != key.Length)
+        {
+            return false;
+        }
+
         for (int i = 0; i < key.Length; i++)
         {
-            if (char.ToLowerInvariant((char)line[i]) != char.ToLowerInvariant(key[i]))
+            if (char.ToLowerInvariant((char)line[keyStart + i]) != char.ToLowerInvariant(key[i]))
             {
-                return null;
+                return false;
             }
         }
 
-        return NnnText.Decode(line.AsSpan(key.Length)).Trim();
+        return true;
     }
+
+    /// <summary>The value after <paramref name="key"/> on this line, trimmed, or null when the line has another key.</summary>
+    private static string? Value(byte[] line, string key) =>
+        Split(line) is (int keyStart, int keyEnd, int valueStart, int valueEnd) && IsKey(line, keyStart, keyEnd, key)
+            ? NnnText.Decode(line.AsSpan(valueStart, valueEnd - valueStart)).Trim()
+            : null;
 }

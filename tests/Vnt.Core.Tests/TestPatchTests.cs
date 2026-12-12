@@ -184,6 +184,20 @@ public sealed class TestPatchTests
     }
 
     [TestMethod]
+    public void InPlayOrder_TheFirstScriptTheGamePlays_IsChosen()
+    {
+        (StoreFile Store, string Script) a01 = Script("spt/a01.txt", "ハル: 一。", "地の文。", "ナツ: 三。");
+        (StoreFile Store, string Script) menu = Script("spt/menu.txt", "ハル: 一。", "地の文。", "ナツ: 三。");
+        (StoreFile Store, string Script) op = Script("spt/op.txt", "ハル: 一。", "地の文。", "ナツ: 三。");
+
+        List<(StoreFile Store, string Script)> ordered = [.. TestPatch.InPlayOrder([a01, menu, op], ["spt/sys.txt", "spt/OP.txt", "spt/a01.txt"])];
+
+        CollectionAssert.AreEqual(new[] { "spt/op.txt", "spt/a01.txt", "spt/menu.txt" }, ordered.Select(s => s.Script).ToArray());
+        Assert.AreEqual("spt/op.txt", TestPatch.ChooseScript(ordered, null, "the test patch").Script);
+        CollectionAssert.AreEqual(new[] { "spt/a01.txt", "spt/menu.txt", "spt/op.txt" }, TestPatch.InPlayOrder([a01, menu, op], []).Select(s => s.Script).ToArray());
+    }
+
+    [TestMethod]
     public void ScriptTooShort_LeavesTheLastCasesOut()
     {
         (StoreFile Store, string Script) story = Script("short.txt", "一。", "二。", "三。");

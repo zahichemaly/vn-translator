@@ -1,16 +1,18 @@
 # Phase 10 — SystemNNN engine (plan)
 
-**Status:** the scripts built (2026-12-12): 10.1 to 10.4, except what needs the game. A proof of concept showed that
-the test game takes rebuilt scripts with longer English text, and a rebuilt interface picture pack, with no change
-to its program. The findings this plan rests on are in [mindead-blood.md](games/mindead-blood.md).
+**Status:** the scripts built and checked in the game (2026-12-12): 10.0 to 10.4, but choices on screen. A proof of
+concept showed that the test game takes rebuilt scripts with longer English text, and a rebuilt interface picture
+pack, with no change to its program. The findings this plan rests on are in [mindead-blood.md](games/mindead-blood.md).
 - **Built:** the project and its registration, `inspect`, the `.spt` reader and writer, messages, names, choices
-  and codes as lines, patches of loose files with `space -10`, `install`/`uninstall` with a `.BAK` per file, word wrap
-  at 48 columns and 4 rows, tests and user docs. See [What was built](#what-was-built).
-- **Still to do:** 10.0 in the game (single-byte mode, periods, backlog, choices on screen, names and voices), then
-  `charaname.xtx` as it decides, and 10.5.
-- **Leads added the same day** from VNTools' README (see [References](#references)): a single-byte text mode
-  (`codeByte 1`) that this game's program reads, `?` for spaces in settings values, and the `#` text codes. The
-  engine's source is public too. Each lead is checked in 10.0 before the code relies on it.
+  and codes as lines, the text of the settings files, patches of loose files in single-byte mode (`codeByte 1`),
+  `install`/`uninstall` with a `.BAK` per file, word wrap at 48 columns and 4 rows, tests and user docs. See
+  [What was built](#what-was-built).
+- **10.0 decided the spacing:** single-byte mode, not `space -10`. See [In the game](#in-the-game-2026-12-12).
+- **Still to do:** choices on screen (the prologue's appear only on a replay, so a save at a story choice is
+  needed), `charaname.xtx` (not needed for voices), and 10.5.
+- **Leads from VNTools' README** (see [References](#references)), checked: single-byte mode works in this build;
+  `?` doesn't stand for a space in settings values (the engine's reader has no such rule); the `#` codes are
+  letters in single-byte mode.
 
 ## Goal
 
@@ -40,12 +42,11 @@ Details are in [mindead-blood.md](games/mindead-blood.md). In short:
   two sections of NUL-terminated Shift-JIS strings, and the code refers to them by index only. Longer text moves
   nothing but what follows the two sections, whose addresses are in the header.
 - **Messages:** one text each, the speaker's name as its first line, rows broken by hand.
-- **Spacing:** the engine gives every character a full-width cell. `space -10` in `printmessage.fxf` fixes that for
-  English (48 columns, 5 rows), with no change to the program. At that setting, a period right after a letter isn't
-  drawn.
-- **Single-byte mode, a lead:** VNTools' README says the full-width cells come from the default text mode,
-  `codeByte 2`, which turns ASCII into full-width characters, and that `codeByte 1` draws ASCII half-width with an
-  ANSI font. This game's program reads `codeByte` among its game settings; `game.fxf` doesn't set it.
+- **Spacing:** in its own text mode (`codeByte 2`) the engine turns ASCII into full-width characters, one cell
+  each. `space -10` in `printmessage.fxf` squeezes them to 48 columns, but a period right after a letter isn't drawn.
+- **Single-byte mode** (`codeByte 1` in `game.fxf`, which the game doesn't set): narrow English in Consolas, every
+  character drawn, 48 columns at the game's own spacing. Japanese shows as garbage in it. Checked in the game in
+  10.0.
 - **Pictures:** `.gtb` indexes and `.gpk` packs of entries with a 64-byte header. The Complete Edition's interface
   is 133 PNG entries in `sys0`; older ones are BMP, PACKBMP or JPEG, some with a mask. A repacked `sys0` with a
   re-encoded PNG of another size loads.
@@ -60,16 +61,16 @@ Details are in [mindead-blood.md](games/mindead-blood.md). In short:
 | Reading | The files as they are: no keys, no extraction. `.spt` and `.fxf` are unscrambled with `0xFF`. |
 | Writing scripts | Rebuild the text and symbol sections, keeping each unchanged string's original bytes (padding included), and move the header's addresses that point past them. The code is copied as it is. VNTools does it another way: a longer string goes at the file's end and its table entry is repointed, leaving the header alone. That stays in reserve for a game that rejects the rebuilt layout. |
 | Delivering the patch | **Replace the loose files.** `install` renames each original to `NAME.BAK` and puts ours in its place; `uninstall` renames them back. The same model as Shiina Rio's replaced archives, with each changed file in the role of an archive. How the pipeline lists "archives" for a folder of loose files is settled in 10.3. |
-| Spacing | **Single-byte mode** (`codeByte 1` in `game.fxf`) if 10.0 shows this build draws English well in it. **Otherwise** the full-width mode with `space -10` (or what 10.0 settles) in `printmessage.fxf`. Either way, the patch always carries the settings files the choice needs. |
-| Text encoding | Shift-JIS, the only encoding the engine reads. In single-byte mode, ASCII only: vnt turns curly quotes, dashes and accented letters into plain ones, and `validate` reports anything else. Speaker names are then always translated. |
-| Text codes | The `#` codes (`#姓`, `#名`, `#［…#］` ruby, `#強`, `#０`–`#９`) and the `%#黄` kind seen in choices are placeholders. A `#` of the translation's own becomes `＃` (or what single-byte mode allows). The codes the game uses are surveyed in 10.2. |
+| Spacing | **Single-byte mode** (`codeByte 1` in `game.fxf`), which 10.0 showed draws English well. A project can choose the game's own mode instead (`"profile": { "codeByte": 2 }`), with `space -10` in `printmessage.fxf`. The patch always carries the settings files the choice needs. |
+| Text encoding | Shift-JIS, the only encoding the engine reads. In single-byte mode, printable ASCII only: vnt turns curly quotes and dashes into plain ones, and `validate` reports anything else. Speaker names are then always translated. |
+| Text codes | `#` and the next character, `%#` and the next (seen in choices' questions), are placeholders. In single-byte mode the engine reads one byte after `#`, so vnt writes the kanji codes the game uses as letters (`#心` → `#h`, `#赤` → `#R`, `#黄` → `#Y`, `#朱` → `#O`), and leaves out a code without one. The mode can't show `#` itself: `validate` reports it. In the game's own mode a `#` of the translation's own becomes `＃`. |
 | Line breaks | The Japanese rows and full-width indents are layout only. `export` joins a message's rows into one line (the speaker apart), and `repack` wraps the English. |
 | Speaker names | The message's first line becomes a speaker name, translated through `names.json` like the other engines'. `charaname.xtx` follows the same names once 10.0 shows what it does. |
 | Choices | The options are the symbols that choice records name. They keep their index; only their string changes. No other symbol is text. |
-| Word wrap | `fixed` mode in columns: 48 at `space -10`, about twice as many in single-byte mode with a monospaced font (calibrated in 10.0). 4 rows after a name, 5 without. A proportional `defaultFont` would be wrapped by its widths, as for KiriKiri's fonts. |
+| Word wrap | `fixed` mode in columns: 48 in single-byte mode, half the font size plus the spacing (12 pixels) per column, as in the game's own mode at `space -10`. 4 rows after a name, 5 without. |
 | Long translations | Not split into more messages at first: that means adding code records, which moves code addresses (jump tables, type-3 tables). `validate` reports lines that don't fit. Splitting, or a smaller font through the settings, comes later if needed. |
 | Interface pictures | Exported as PNG for editing. An edited picture goes back as a PNG entry (`PACKTYPE=8A`), whatever its original type, if 10.0 shows the engine takes that. Reading JPEG and PACKBMP entries needs our own decoders (the standard library has none); GARbro, which reads these packs, shows how. PNG entries are read with the PNG code vnt has. |
-| Interface text | Strings in `.fxf` files and the shown `.xtx` lists, as `system` lines. Never a key, a file name or a sound name. In `.fxf` values, each space is written `?`. |
+| Interface text | The values of the `.fxf` keys the engine draws (the backlog's heading and choice entry, the settings screen's help, the music room's locked track), as `system` lines; later the shown `.xtx` lists. Never a key, a file name or a sound name. The engine reads a settings file as words, so a value can't hold a space or a comma: `validate` reports them and `repack` writes `_`. |
 
 ## References
 
@@ -99,7 +100,8 @@ the engine's source can answer a question, it's read first, and the game confirm
 - **Choices:** English options on screen, from a save at a choice, and the game going on after one.
 - **Names and voices:** a translated speaker name still plays its voice. What `charaname.xtx` changes.
 - **Rows:** a sixth row is dropped. Do 4 rows after a name hold, and can `fontSize`/`nextY` fit more?
-- **`.fxf` strings:** `?` for each space keeps a value whole (the backlog header).
+- **`.fxf` strings:** `?` for each space keeps a value whole (the backlog header). The engine's source says no:
+  see [In the game](#in-the-game-2026-12-12).
 - **`.xtx` lists:** ASCII in the shown lists (music room titles), and in the sound lists.
 - **Pictures:** an entry of another type (JPEG with a mask) replaced by a PNG entry.
 
@@ -140,7 +142,8 @@ the engine's source can answer a question, it's read first, and the game confirm
 
 ### 10.5: The interface (part 2)
 
-- **`.fxf` strings:** the backlog header, the window title, the choices' backlog label.
+- **`.fxf` strings:** done in 10.4 (`NnnSettingsTextFormat`): the backlog header, the choices' backlog label, the
+  settings screen's help. The window title stays: Windows draws it, whatever the mode.
 - **Shown `.xtx` lists:** the music room titles.
 - **Pictures:** `.gtb`/`.gpk` reader and writer, PNG entries first (the 133 `ta_md7_*`), then the JPEG and
   PACKBMP decoders for the rest. Exported and edited like the other engines' images.
@@ -156,7 +159,9 @@ the engine's source can answer a question, it's read first, and the game confirm
 
 - **`Vnt.SystemNNN`:** `NnnText` (Shift-JIS, and the XOR 0xFF of `.spt` and `.fxf`), `Spt/SptFile` (records, header,
   the two string sections, the message and choice records), `Spt/SptScriptFormat` (lines), `NnnSettings` (`.fxf` and
-  `.xtx` settings), `NnnFiles` (the game folder as the one "archive"), `SystemNNNEngine` and `SystemNNNInspector`.
+  `.xtx` settings), `NnnSettingsTextFormat` (the text the engine draws from them), `NnnCodes` (codes, the characters
+  a translation may hold), `NnnFiles` (the game folder as the one "archive"), `SystemNNNEngine` and
+  `SystemNNNInspector`.
 - **Line IDs:** `spt/a01.spt#12` for text 12, `spt/a01.spt#s3` for symbol 3 (an option or a question), as the code
   names them.
 - **Order:** messages first, then the choices. The choice records are in the script's control part, before every
@@ -166,23 +171,49 @@ the engine's source can answer a question, it's read first, and the game confirm
 - **Speakers:** the game draws the name as the message's first row, so the speaker is a reading of the text: a row
   followed by speech (`「『（(`) that isn't a sentence (no `、` or `。`), or, in a patch, a row of at most 24
   characters followed by a row starting with ASCII. 218 names on 19,157 messages.
-- **Codes:** `#` and the next character, `%#` and the next, as placeholders (`{#心}`, `{%#黄}`). A `#` of the
-  translation's own becomes `＃`.
+- **Codes:** `#` and the next character, `%#` and the next, as placeholders (`{#心}`, `{%#黄}`), written back as
+  letters in single-byte mode (`NnnCodes`).
+- **Translations:** printable ASCII without `#` (`validate` reports the rest); curly quotes, `…`, dashes and the
+  no-break space become ASCII first.
+- **Settings text:** `init2/*.fxf` values with Japanese under the keys the engine draws, `system` lines with IDs such
+  as `init2/backlog.fxf#barMessage`; 8 in MinDeaD BlooD. Lines may be indented, a key may appear twice (every line
+  gets the translation), and a value is written as one word of at most 127 bytes.
 - **Patches:** each changed file is its own "archive", named by its path in the game (`ReplacesArchive`), so
-  `install` renames `spt/a01.spt` to `spt/a01.spt.BAK`. `IEngine.PatchSettings` adds `init2/printmessage.fxf` with
-  `space -10` (or the profile's `space`), and `init2/game.fxf` when the profile sets `codeByte`.
-- **Word wrap:** `fixed`, 576 pixels over cells of `fontSize` + `space` (48 columns), and `windowMessageNumber` less
-  one row for the name (4).
+  `install` renames `spt/a01.spt` to `spt/a01.spt.BAK`. `IEngine.PatchSettings` adds `init2/game.fxf` with
+  `codeByte 1`, or with the profile's `codeByte`; in the game's own mode, `init2/printmessage.fxf` with `space -10`
+  (or the profile's `space`).
+- **Test patches** go into `op.spt`, the script a new game opens with: `IEngine.PlayOrder` gives `spt/project.xtx`'s
+  order, and `TestPatch.InPlayOrder` puts those scripts first.
+- **Word wrap:** `fixed`, 576 pixels over single-byte cells of `fontSize` / 2 + `space` (48 columns), and
+  `windowMessageNumber` less one row for the name (4).
+
+## In the game (2026-12-12)
+
+Four rounds of test patches built by vnt (`repack --test`) on the game copy, driven by a script that clicked, pressed
+keys and took screenshots, with a Windows audio meter for the voices. Afterwards `vnt uninstall`, the save folder
+put back, both checked by hash.
+
+| Round | Patch | Seen |
+|---|---|---|
+| A | single-byte mode; the built-in cases in `op.spt` | Narrow Consolas, every period, 12 px per column. Names on the first row. Long rows past the window aren't wrapped. The backlog narrow too, but its Japanese heading garbage. |
+| B | the game's own mode, `space -10`; period samples; `space -10` in `backlog.fxf` | A period after a letter or digit lost or merged into it, at a row's end too; after a space or a period it shows. Brackets overlap their letters; a row's last letter is cut. The backlog at 23 px per column, its rows off the screen: this build's backlog reads no `space`. |
+| C | single-byte mode; voiced lines with English names, a heart, a choice in `op.spt` | Voices play with the English names (peak 0.053 and 0.185 against 0.000 with the music off). `#心` shows as `S`. The save slot shows a picture and the date; the menus and settings screen are pictures. The prologue's choices never appeared: they show only on a replay. |
+| D | single-byte mode; codes and a choice in `a01.spt` | Stopped before the choice. |
+
+- **From the engine's source** (read only): in single-byte mode a code is `#` and one byte: the colours `B U R P G C
+  Y W O`, the heart `h`, and a few other letters; an unknown code drops `#` and its byte. A settings file is read as
+  words split at spaces, tabs, commas and line breaks, at most 127 bytes each, paired as key and value, with no
+  escape and no comment syntax.
+- **Still open:** a choice on screen in single-byte mode, with `%#Y` before its question.
 
 ## Risks
 
-1. **Vanishing periods.** Single-byte mode may avoid them, and the engine's source should say why they vanish. If no
-   setting fixes them, the fix is a stand-in character or a change to the program, which vnt has avoided so far.
+1. **Japanese left in single-byte mode** shows as garbage: an untranslated line, a name, or a settings text vnt
+   doesn't know is drawn. Translating everything avoids it; a game whose interface draws more Japanese text needs
+   those keys added.
 2. **Long English lines.** 4–5 rows of 48 columns is less room than the Japanese, and messages can't be split yet.
-   Single-byte mode would about double the room.
-3. **Names tied to voices.** If the engine finds a voice by the displayed name, the names need a lookup the engine
-   keeps.
+3. **Names tied to voices:** settled. Voices are named in their own records, not by the displayed name.
 4. **Picture formats.** JPEG and PACKBMP decoders are new code; writing back as PNG depends on the engine taking it.
 5. **Other games.** Only one game has been looked at; other SystemNNN games may use other script layouts.
-6. **Leads from another game.** VNTools' advice comes from Mugen Kairou 2 and a newer build of the engine; this
-   game's 2010 build may lack parts of single-byte mode. 10.0 checks each lead before the code relies on it.
+6. **Leads from another game.** VNTools' advice comes from Mugen Kairou 2 and a newer build of the engine. Single-byte
+   mode held in this game's 2010 build; `?` for a space in settings didn't.

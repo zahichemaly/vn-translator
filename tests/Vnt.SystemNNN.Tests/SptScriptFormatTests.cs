@@ -30,8 +30,10 @@ public sealed class SptScriptFormatTests
 
     private static Dictionary<string, TextUnit> Extract(byte[] data) => Format.Extract(Path, data, Profile).ToDictionary(u => u.Id);
 
-    private static byte[] Inject(byte[] data, Dictionary<string, string> translations, Dictionary<string, string>? names = null, Dictionary<string, string>? speakers = null) =>
-        Format.Inject(Path, data, new PatchContent(translations, names ?? new Dictionary<string, string>(), speakers), Profile);
+    private static byte[] Inject(
+        byte[] data, Dictionary<string, string> translations, Dictionary<string, string>? names = null,
+        Dictionary<string, string>? speakers = null, GameProfile? profile = null) =>
+        Format.Inject(Path, data, new PatchContent(translations, names ?? new Dictionary<string, string>(), speakers), profile ?? Profile);
 
     [TestMethod]
     public void Extract_GivesMessagesWithTheirSpeaker_ThenTheChoices()
@@ -93,7 +95,7 @@ public sealed class SptScriptFormatTests
     }
 
     [TestMethod]
-    public void Inject_CodesComeBack_AndAHashOfTheTranslationsOwnIsFullWidth()
+    public void Inject_CodesBecomeSingleByte_AndAHashOfTheTranslationsOwnIsLeftOut()
     {
         byte[] data = Sample().Build();
 
@@ -105,11 +107,27 @@ public sealed class SptScriptFormatTests
         });
 
         SptFile script = SptFile.Read(patched);
-        Assert.AreEqual("I look outside. The sky is blue#心 ＃1\r\n", NnnText.Decode(script.Texts[1]));
-        Assert.AreEqual("%#黄Watch it?", NnnText.Decode(script.Symbols[1]));
+        Assert.AreEqual("I look outside. The sky is blue#h 1\r\n", NnnText.Decode(script.Texts[1]));
+        Assert.AreEqual("%#YWatch it?", NnnText.Decode(script.Symbols[1]));
         Assert.AreEqual("Watch {it}", NnnText.Decode(script.Symbols[2]));
         Assert.AreEqual("見ない", NnnText.Decode(script.Symbols[3]));
         Assert.AreEqual("label1", NnnText.Decode(script.Symbols[0]));
+    }
+
+    [TestMethod]
+    public void Inject_InTheGamesOwnMode_CodesComeBack_AndAHashOfTheTranslationsOwnIsFullWidth()
+    {
+        var fullWidth = new GameProfile(new JsonObject { ["codeByte"] = 2 });
+
+        byte[] patched = Inject(Sample().Build(), new()
+        {
+            ["spt/a01.spt#1"] = "I look outside. The sky is blue{#心} #1",
+            ["spt/a01.spt#s1"] = "{%#黄}Watch it?",
+        }, profile: fullWidth);
+
+        SptFile script = SptFile.Read(patched);
+        Assert.AreEqual("I look outside. The sky is blue#心 ＃1\r\n", NnnText.Decode(script.Texts[1]));
+        Assert.AreEqual("%#黄Watch it?", NnnText.Decode(script.Symbols[1]));
     }
 
     [TestMethod]
@@ -137,8 +155,17 @@ public sealed class SptScriptFormatTests
 
         VntException error = Assert.ThrowsExactly<VntException>(() => Inject(data, new() { ["spt/a01.spt#1"] = "Café ☃" }));
         StringAssert.Contains(error.Message, "spt/a01.spt#1");
+    }
+
+    [TestMethod]
+    public void CheckTranslation_AllowsOnlyPlainAscii_WithoutAHash()
+    {
+        Assert.AreEqual(0, Format.CheckTranslation("“Quotes” — and dots… – and a dash").Count, "Typography becomes ASCII first.");
+        Assert.AreEqual(0, Format.CheckTranslation("A heart{#心}, and {%#黄}a code").Count, "Codes are the game's own.");
         Assert.AreEqual(1, Format.CheckTranslation("A snowman ☃").Count);
-        Assert.AreEqual(0, Format.CheckTranslation("“Quotes” — and dots…").Count, "Typography becomes ASCII first.");
+        Assert.AreEqual(1, Format.CheckTranslation("Café").Count);
+        Assert.AreEqual(1, Format.CheckTranslation("Full-width！").Count);
+        StringAssert.Contains(Format.CheckTranslation("Room #5").Single(), "'#'");
     }
 
     [TestMethod]
@@ -157,8 +184,10 @@ public sealed class SptScriptFormatTests
     public void CheckName_ReportsNamesTheGameCantShow()
     {
         Assert.AreEqual(0, Format.CheckName("Shizuru").Count);
-        Assert.AreEqual(1, Format.CheckName("「Shizuru").Count);
+        Assert.AreEqual(2, Format.CheckName("「Shizuru").Count, "Not ASCII, and it marks speech.");
         Assert.AreEqual(1, Format.CheckName("Shizuru\nKurosaki").Count);
         Assert.AreEqual(1, Format.CheckName("Maximilian Testa the Second").Count);
+        Assert.AreEqual(1, Format.CheckName("しずる").Count);
+        Assert.AreEqual(1, Format.CheckName("Guard #2").Count);
     }
 }

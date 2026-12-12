@@ -40,6 +40,44 @@ public sealed class NnnSettingsTests
     }
 
     [TestMethod]
+    public void Entries_KeepTheValuesFullWidthSpaces_AndSkipIndents()
+    {
+        byte[] file = NnnText.ShiftJis.GetBytes(
+            "printLines 14\r\nbarMessage \t#赤―\r\n//comment\r\n\twindowMessage1 透明度\r\ncannotMusicName 　　？？？\r\nlast");
+
+        var entries = NnnSettings.Read(file, scrambled: false).Entries().ToList();
+
+        CollectionAssert.AreEqual(
+            new[] { ("printLines", "14"), ("barMessage", "#赤―"), ("windowMessage1", "透明度"), ("cannotMusicName", "　　？？？") },
+            entries.ToArray());
+    }
+
+    [TestMethod]
+    public void IndentedLines_AreReadAndSet_KeepingTheIndent()
+    {
+        NnnSettings settings = NnnSettings.Read(Encoding.ASCII.GetBytes("\tfontSize 22\r\n  space 1\r\n"), scrambled: false);
+
+        settings.Set("space", "-10");
+
+        Assert.AreEqual(22, settings.GetNumber("fontSize"));
+        Assert.AreEqual("\tfontSize 22\r\n  space -10\r\n", Encoding.ASCII.GetString(settings.ToBytes()));
+    }
+
+    [TestMethod]
+    public void SetText_ReplacesEveryLinesValue_AndKeepsTheKeyItsSpacesAndTheLineEnd()
+    {
+        byte[] file = NnnText.ShiftJis.GetBytes("printLines 14\r\nbarMessage \t#赤―\r\n\tnameWindowMessage 名前\r\n\tnameWindowMessage 名前\r\nnextY 30");
+        NnnSettings settings = NnnSettings.Read(file, scrambled: false);
+
+        settings.SetText("barMessage", Encoding.ASCII.GetBytes("#R--"));
+        settings.SetText("nameWindowMessage", Encoding.ASCII.GetBytes("Names"));
+
+        Assert.AreEqual(
+            "printLines 14\r\nbarMessage \t#R--\r\n\tnameWindowMessage Names\r\n\tnameWindowMessage Names\r\nnextY 30",
+            Encoding.ASCII.GetString(settings.ToBytes()));
+    }
+
+    [TestMethod]
     public void ToBytes_Unchanged_IsTheFile()
     {
         byte[] file = NnnText.Scramble(Text);

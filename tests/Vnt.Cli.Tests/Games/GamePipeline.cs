@@ -22,6 +22,9 @@ internal sealed class GamePipeline : IDisposable
 
     public const string Interface = "Interface check";
 
+    /// <summary>The interface check as one word, for texts that can't hold a space (SystemNNN's settings files).</summary>
+    public const string InterfaceWord = "Interface_check";
+
     public const string Choice = "The first choice";
 
     /// <summary>Under the 18 bytes a Shiina Rio name plate shows.</summary>
@@ -118,15 +121,17 @@ internal sealed class GamePipeline : IDisposable
         Translate(storyFile, StoryScript, line, Dialogue);
         DialogueId = line["id"]!.GetValue<string>();
 
-        // Interface lines the format takes this translation for. With a patch that's a new archive, only in a subfolder:
-        // a file at the archive's root may be one the patch can't replace. Not names the game looks things up by, whose
-        // files never go into the patch (Tsukikage's sprite viewer names).
+        // Interface lines the format takes this translation for, or its one-word form. With a patch that's a new archive,
+        // only in a subfolder: a file at the archive's root may be one the patch can't replace. Not names the game looks
+        // things up by, whose files never go into the patch (Tsukikage's sprite viewer names).
+        string? InterfaceFor(string script, JsonObject unit) =>
+            new[] { Interface, InterfaceWord }.FirstOrDefault(english => Takes(script, unit, english));
         if (files.SelectMany(f => Units(f.Root).Select(u => (f.File, Script: f.Root["script"]!.GetValue<string>(), Unit: u)))
-                .FirstOrDefault(x => Kind(x.Unit) == "system" && Usable(x.Unit) && Takes(x.Script, x.Unit, Interface)
+                .FirstOrDefault(x => Kind(x.Unit) == "system" && Usable(x.Unit) && InterfaceFor(x.Script, x.Unit) is not null
                     && !Engine.ScriptFormats.First(f => f.CanHandle(x.Script)).HasShownKeys
                     && (Engine.Patch == PatchKind.ReplacesArchive || x.Script.Contains('/', StringComparison.Ordinal))) is { Unit: not null } ui)
         {
-            Translate(ui.File, ui.Script, ui.Unit, Interface);
+            Translate(ui.File, ui.Script, ui.Unit, InterfaceFor(ui.Script, ui.Unit)!);
         }
 
         if (files.SelectMany(f => Units(f.Root).Select(u => (f.File, Script: f.Root["script"]!.GetValue<string>(), Unit: u)))

@@ -98,20 +98,27 @@ Word wrap: 48 columns, up to 3 lines (detected from the game; check it with 'vnt
 
 ## SystemNNN games
 
-These games draw every character in a cell as wide as a Japanese one, so English looks spread out. Every patch
-narrows the letter spacing in the message window's settings (`space -10` in `printmessage.fxf`), and the rows
-are counted in columns of that spacing:
+In their own text mode, these games draw every character in a cell as wide as a Japanese one, so English looks
+spread out. Every patch switches the game to its single-byte mode (`codeByte 1` in `game.fxf`), which draws
+English in narrow, evenly spaced letters, and the rows are counted in those letters:
 
 ```
 Word wrap: 48 columns, up to 4 lines (detected from the game; check it with 'vnt repack --wrap-test').
 ```
 
 - **Rows:** the window shows 5. A speaker's name takes the first, so a spoken line has 4.
-- **Columns:** a letter, digit or space is one column; a Japanese character takes two.
+- **Columns:** every character is one column.
 - **Long lines** aren't drawn smaller or split: `validate` lists those that need more rows, to shorten.
-- **Punctuation:** curly quotes, `…` and `—` are written as `"`, `'`, `...` and `--`, and measured that way.
-- **Another spacing:** set `space` in the `profile` section of `project.json` (`"profile": { "space": -11 }`),
-  then change `width` to match and run `vnt repack`.
+- **Only plain ASCII shows:** single-byte mode draws each byte as one character, so `validate` reports accented
+  letters, full-width characters and `#`, which starts the game's codes. Curly quotes, `…` and dashes are written as
+  `"`, `'`, `...`, `--` and `-`.
+- **Japanese left untranslated** shows as garbage in this mode, the backlog's heading too: translate every line,
+  and the interface lines from the settings files.
+- **Settings texts** (the backlog's heading, its entry for a choice) can't hold spaces or commas: the game reads
+  one only up to the first. Join words with `_`; vnt writes any space left that way.
+- **The game's own mode instead:** set `"profile": { "codeByte": 2 }` in `project.json`. The patch then narrows the
+  letter spacing (`space -10` in `printmessage.fxf`), which also gives 48 columns, but the game doesn't draw a
+  period right after a letter, and the backlog's rows run off the screen.
 
 ## The settings
 

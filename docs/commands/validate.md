@@ -54,6 +54,21 @@ These games can't show some characters, so `validate` reports each one as an err
 - **Long lines** aren't warnings: `repack` splits them into more messages (see
   [Word wrap](../word-wrap.md#shiina-rio-games)), and `validate` counts them.
 
+## SystemNNN games
+
+The patch switches these games to their single-byte mode, which draws English well but shows only plain ASCII
+(see [Word wrap](../word-wrap.md#systemnnn-games)). `validate` reports as an error:
+
+| Characters | Why |
+|---|---|
+| `#` | It starts the game's codes, so the game can't show it. Write "number" or "No." instead |
+| `é`, `★`, full-width and Japanese characters | The game draws them as garbage |
+
+- **Converted for you:** curly quotes, `…`, `—` and `–` become `"`, `'`, `...`, `--` and `-`.
+- **Speaker names** follow the same rule.
+- **Settings texts,** such as `init2/backlog.fxf#barMessage`, are one word of at most 127 characters, with no space
+  or comma: the game reads such a text only up to the first. Join words with `_`.
+
 ## Warnings
 
 Warnings are worth a look but don't stop anything:

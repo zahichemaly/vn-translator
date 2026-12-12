@@ -68,16 +68,22 @@ internal static class SystemNNNInspector
                 new InspectionRow("Name", $"at most {window.Get("nameLengthMax") ?? "?"} characters"),
             ]));
 
-            if (codeByte != 1)
-            {
-                findings.Add(
-                    $"The game gives every character a full-width cell, so English looks spread out. The patch sets " +
-                    $"'space {SystemNNNEngine.EnglishSpace}' in {path} for normal letter spacing.");
-            }
         }
         else
         {
-            findings.Add("No message window settings (printmessage) were found, so the patch can't set the letter spacing for English.");
+            findings.Add("No message window settings (printmessage) were found, so the word wrap width is a guess: check it with 'vnt repack --test'.");
+        }
+
+        if (game is null)
+        {
+            findings.Add($"No game settings ({SystemNNNEngine.SettingsPath(gameDirectory, "game")}) were found, so the patch can't set the text mode for English.");
+        }
+        else if (codeByte != SystemNNNEngine.SingleByteMode)
+        {
+            findings.Add(
+                "The game draws every character in a full-width cell, so English looks spread out. The patch switches it to " +
+                $"single-byte mode ('codeByte {SystemNNNEngine.SingleByteMode}' in {SystemNNNEngine.SettingsPath(gameDirectory, "game")}), " +
+                "which draws narrow English letters but shows any Japanese left untranslated as garbage.");
         }
 
         string pictures = Path.Combine(gameDirectory, "dwq");
