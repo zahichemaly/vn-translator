@@ -26,6 +26,13 @@
     <PropertyGroup>
       <_AppPublishDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(PublishDir)', 'app'))</_AppPublishDir>
     </PropertyGroup>
+    <!--
+      vnt.exe doesn't reference the app, so this publish's restore leaves it out: a fresh clone has no packages for
+      it. Restore it first, with the publish's settings (trimming needs its own package), in an evaluation of its
+      own, so the publish below sees what the restore wrote.
+    -->
+    <MSBuild Projects="..\Vnt.App\Vnt.App.csproj" Targets="Restore"
+             Properties="Configuration=$(Configuration);_IsPublishing=true;MSBuildRestoreSessionId=$([System.Guid]::NewGuid())" />
     <MSBuild Projects="..\Vnt.App\Vnt.App.csproj" Targets="Publish"
              Properties="Configuration=$(Configuration);_IsPublishing=true;PublishDir=$(_AppPublishDir)" />
     <Copy SourceFiles="..\..\LICENSE;..\..\THIRD-PARTY-NOTICES.md" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
