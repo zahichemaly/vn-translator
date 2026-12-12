@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Vnt.Core;
 using Vnt.Core.Engines;
@@ -16,7 +17,7 @@ namespace Vnt.SystemNNN.Spt;
 /// wrapped again by <c>repack</c>.
 /// </para>
 /// <para>
-/// Codes start with <c>#</c> (<c>#心</c>, a heart) or <c>%#</c> (<c>%#黄</c>, a colour for a choice's question) and
+/// Codes start with <c>#</c> (<c>#心</c>, pink) or <c>%#</c> (<c>%#黄</c>, a colour for a choice's question) and
 /// become <c>{placeholders}</c>; <see cref="NnnCodes"/> writes them back in the patch's text mode, and says what a
 /// translation may hold.
 /// </para>
@@ -178,7 +179,44 @@ internal sealed class SptScriptFormat : IScriptFormat
 
     public IReadOnlyList<string> CheckTranslation(string translation) => NnnCodes.Problems(translation);
 
-    public IReadOnlyList<string> TranslationRules => NnnCodes.Rules;
+    /// <summary>
+    /// The characters, and for a choice's option or question, one row: the game draws it as it is, with no wrapping.
+    /// </summary>
+    public IReadOnlyList<string> CheckTranslation(TextUnit unit, string translation)
+    {
+        IReadOnlyList<string> problems = CheckTranslation(translation);
+        if (unit.Kind != TextKind.Choice)
+        {
+            return problems;
+        }
+
+        List<string> all = [.. problems];
+        string shown = string.Concat(Placeholders.Split(PrepareTranslation(translation)).Where(p => !p.IsPlaceholder).Select(p => p.Text));
+        if (shown.Contains('\n', StringComparison.Ordinal))
+        {
+            all.Add("a choice is one line: remove the line break");
+        }
+        else if (shown.Length > MaxChoiceColumns)
+        {
+            all.Add(
+                $"a choice of {shown.Length.ToString(CultureInfo.InvariantCulture)} characters is too long for its row, " +
+                $"which fits {MaxChoiceColumns.ToString(CultureInfo.InvariantCulture)}");
+        }
+
+        return all;
+    }
+
+    /// <summary>
+    /// The most characters an option or a question shows on its row: MinDeaD BlooD's 576 pixels in 12-pixel cells, the
+    /// same as a message's row. A 47-character option fitted in the game (dev-docs/games/mindead-blood.md).
+    /// </summary>
+    public const int MaxChoiceColumns = 48;
+
+    public IReadOnlyList<string> TranslationRules { get; } =
+    [
+        .. NnnCodes.Rules,
+        $"Choices are one line of at most {MaxChoiceColumns} characters.",
+    ];
 
     /// <summary>Typography becomes ASCII before word wrap measures the line (<see cref="NnnCodes.Prepare"/>).</summary>
     public string PrepareTranslation(string translation) => NnnCodes.Prepare(translation);

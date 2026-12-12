@@ -1,6 +1,6 @@
 # Phase 10 — SystemNNN engine (plan)
 
-**Status:** the scripts built and checked in the game (2026-12-12): 10.0 to 10.4, but choices on screen. A proof of
+**Status:** the scripts built and checked in the game (2026-12-12): 10.0 to 10.4. A proof of
 concept showed that the test game takes rebuilt scripts with longer English text, and a rebuilt interface picture
 pack, with no change to its program. The findings this plan rests on are in [mindead-blood.md](games/mindead-blood.md).
 - **Built:** the project and its registration, `inspect`, the `.spt` reader and writer, messages, names, choices
@@ -8,8 +8,8 @@ pack, with no change to its program. The findings this plan rests on are in [min
   `install`/`uninstall` with a `.BAK` per file, word wrap at 48 columns and 4 rows, tests and user docs. See
   [What was built](#what-was-built).
 - **10.0 decided the spacing:** single-byte mode, not `space -10`. See [In the game](#in-the-game-2026-12-12).
-- **Still to do:** choices on screen (the prologue's appear only on a replay, so a save at a story choice is
-  needed), `charaname.xtx` (not needed for voices), and 10.5.
+- **Still to do:** 10.5, the interface pictures. `charaname.xtx` isn't needed for voices; whether the settings
+  screen draws its names is unchecked.
 - **Leads from VNTools' README** (see [References](#references)), checked: single-byte mode works in this build;
   `?` doesn't stand for a space in settings values (the engine's reader has no such rule); the `#` codes are
   letters in single-byte mode.
@@ -197,14 +197,14 @@ put back, both checked by hash.
 |---|---|---|
 | A | single-byte mode; the built-in cases in `op.spt` | Narrow Consolas, every period, 12 px per column. Names on the first row. Long rows past the window aren't wrapped. The backlog narrow too, but its Japanese heading garbage. |
 | B | the game's own mode, `space -10`; period samples; `space -10` in `backlog.fxf` | A period after a letter or digit lost or merged into it, at a row's end too; after a space or a period it shows. Brackets overlap their letters; a row's last letter is cut. The backlog at 23 px per column, its rows off the screen: this build's backlog reads no `space`. |
-| C | single-byte mode; voiced lines with English names, a heart, a choice in `op.spt` | Voices play with the English names (peak 0.053 and 0.185 against 0.000 with the music off). `#心` shows as `S`. The save slot shows a picture and the date; the menus and settings screen are pictures. The prologue's choices never appeared: they show only on a replay. |
+| C | single-byte mode; voiced lines with English names, the `#心` code, a choice in `op.spt` | Voices play with the English names (peak 0.053 and 0.185 against 0.000 with the music off). `#心` shows as `S`. The save slot shows a picture and the date; the menus and settings screen are pictures. The prologue's choices never appeared: they show only on a replay. |
 | D | single-byte mode; codes and a choice in `a01.spt` | Stopped before the choice. |
+| E | single-byte mode; English for every choice and the settings texts, through `import`; one word changed in `op.spt` and `a01.spt` so a choice shows first | Questions in yellow from `%#Y`, options in white, whole. A 47-character option fits: options have 48 columns, which `validate` now checks. The backlog's English heading (its underscores shown), the red rule, `Choice` in pink, and the picked option in orange. |
 
 - **From the engine's source** (read only): in single-byte mode a code is `#` and one byte: the colours `B U R P G C
-  Y W O`, the heart `h`, and a few other letters; an unknown code drops `#` and its byte. A settings file is read as
+  Y W O`, pink `h`, and a few other letters; an unknown code drops `#` and its byte. A settings file is read as
   words split at spaces, tabs, commas and line breaks, at most 127 bytes each, paired as key and value, with no
   escape and no comment syntax.
-- **Still open:** a choice on screen in single-byte mode, with `%#Y` before its question.
 
 ## Risks
 

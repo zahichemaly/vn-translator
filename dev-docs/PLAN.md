@@ -342,13 +342,14 @@ other engines can be added later without changing the core.
     every patch (`IEngine.PatchSettings`), and test patches go into the first script the game plays when it lists
     them (`IEngine.PlayOrder`).
   - **Checked in the game (10.0):** single-byte mode draws English narrow and whole, every period included, 48
-    columns to a row, and the backlog fits. Translated names keep their voices. Save slots show a picture and the
+    columns to a row, and the backlog fits. Choices show their English options and yellow questions, in 48 columns
+    too. Translated names keep their voices. Save slots show a picture and the
     date; menus and the settings screen are pictures. In the game's own mode, squeezed with `space -10`, periods
     after letters vanish and the backlog's rows run off the screen, so patches no longer use it.
   - **What single-byte mode needs:** plain ASCII (`validate` reports the rest, and `#`), codes as letters (`#心` →
     `#h`), and every Japanese text translated, the settings files' too, without spaces in those.
-  - **Not done:** choices seen on screen in single-byte mode (the prologue's are reached only on a replay),
-    `charaname.xtx`, and part 2 (10.5, the interface pictures).
+  - **Not done:** part 2 (10.5, the interface pictures), and whether the settings screen draws `charaname.xtx`'s
+    names.
 
 | Topic | Decision |
 |---|---|
@@ -863,7 +864,7 @@ Built in phase 7. Only the parts listed under "Prepared now" are built earlier. 
 | 6 | **Polish** *(done)*: `status`, `validate`, `names.json`, `glossary.json`, word wrap, merging when unpacking again, docs | Usable for a real translation |
 | 7 | **AI translation:** `Vnt.Translation` with one translator given rich context: golden prompt, VNDB characters and story (`vnt context`), names, glossary. Anthropic, OpenAI and local OpenAI-compatible providers, scene batching, checks, cache, `--estimate`, `--batch` | `vnt translate` fills a test script with a Claude, a GPT and a local model, placeholders survive, a re-run skips finished lines, refusals are reported, and `vnt context` gets both test games' characters right |
 | 8 | **Shiina Rio engine** *(done)*: `Vnt.ShiinaRio` with WARC archives and archive-replacing patches. Part 1: `.TXT` story scripts; part 2: choices in `SRC_MAIN.SCN`. See [PHASE-8-SHIINA-RIO.md](PHASE-8-SHIINA-RIO.md) | The fifth test game shows translated lines, names and choices in English, and `vnt uninstall` restores its archives |
-| 10 | **SystemNNN engine** *(scripts built and checked in the game; choices on screen and the interface to do)*: `Vnt.SystemNNN` with `.spt` scripts, `.fxf` settings and `.gtb`/`.gpk` pictures, and patches that replace loose files. See [PHASE-10-SYSTEMNNN.md](PHASE-10-SYSTEMNNN.md) | MinDeaD BlooD shows translated lines, names, choices and interface in English, and `vnt uninstall` restores its files |
+| 10 | **SystemNNN engine** *(scripts built and checked in the game; the interface pictures to do)*: `Vnt.SystemNNN` with `.spt` scripts, `.fxf` settings and `.gtb`/`.gpk` pictures, and patches that replace loose files. See [PHASE-10-SYSTEMNNN.md](PHASE-10-SYSTEMNNN.md) | MinDeaD BlooD shows translated lines, names, choices and interface in English, and `vnt uninstall` restores its files |
 | Later | Per-game decryption and patch encryption ([Unsupported encryption](#unsupported-encryption-later)), our own `version.dll` replacement, CSV/PO export, UI text in `.csv` tables, `.tlg` pictures, more engines | |
 
 Phase 5 swaps with phase 3 if `inspect` shows the game only uses `.scn` files.

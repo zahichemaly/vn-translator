@@ -8,7 +8,7 @@ namespace Vnt.SystemNNN;
 /// How English is written into SystemNNN text, the scripts' and the settings files' alike: codes and their
 /// placeholders, the characters the game can show, and typography made ASCII.
 /// <para>
-/// A code is <c>#</c> and the character after it (<c>#心</c>, a heart), or <c>%#</c> and one (<c>%#黄</c>, a colour
+/// A code is <c>#</c> and the character after it (<c>#心</c>, pink), or <c>%#</c> and one (<c>%#黄</c>, a colour
 /// for a choice's question). In the game's own text mode the engine reads two bytes after <c>#</c>, so the codes are
 /// kanji. In single-byte mode (<c>codeByte 1</c>), which patches use for English (see
 /// <see cref="SystemNNNEngine.PatchSettings"/>), it reads one byte, and the same codes are letters: <c>#h</c>,
@@ -20,7 +20,8 @@ internal static partial class NnnCodes
 {
     /// <summary>
     /// The single-byte form of the kanji codes MinDeaD BlooD uses: the engine's single-byte colours are B, U, R, P, G,
-    /// C, Y, W and O (black, blue, red, purple, green, cyan, yellow, white, orange), and h is its heart.
+    /// C, Y, W and O (black, blue, red, purple, green, cyan, yellow, white, orange), and h is pink (seen in the
+    /// game's backlog, where <c>#h</c> stands for <c>#心</c>).
     /// </summary>
     private static readonly Dictionary<char, char> SingleByteCodes = new()
     {

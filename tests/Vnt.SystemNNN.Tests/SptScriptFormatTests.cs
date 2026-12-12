@@ -161,11 +161,27 @@ public sealed class SptScriptFormatTests
     public void CheckTranslation_AllowsOnlyPlainAscii_WithoutAHash()
     {
         Assert.AreEqual(0, Format.CheckTranslation("“Quotes” — and dots… – and a dash").Count, "Typography becomes ASCII first.");
-        Assert.AreEqual(0, Format.CheckTranslation("A heart{#心}, and {%#黄}a code").Count, "Codes are the game's own.");
+        Assert.AreEqual(0, Format.CheckTranslation("Pink{#心}, and {%#黄}a code").Count, "Codes are the game's own.");
         Assert.AreEqual(1, Format.CheckTranslation("A snowman ☃").Count);
         Assert.AreEqual(1, Format.CheckTranslation("Café").Count);
         Assert.AreEqual(1, Format.CheckTranslation("Full-width！").Count);
         StringAssert.Contains(Format.CheckTranslation("Room #5").Single(), "'#'");
+    }
+
+    [TestMethod]
+    public void CheckTranslation_KeepsAChoiceToOneRow()
+    {
+        TextUnit Unit(TextKind kind) => new() { Id = "spt/a01.spt#s5", Kind = kind, Source = "先に進まない", Context = new TextContext(0) };
+        string fits = "Stay here and look around a little longer first.";
+        Assert.AreEqual(48, fits.Length);
+
+        Assert.AreEqual(0, Format.CheckTranslation(Unit(TextKind.Choice), fits).Count, "48 characters fit, as 47 did in the game.");
+        Assert.AreEqual(0, Format.CheckTranslation(Unit(TextKind.Choice), "{%#黄}" + fits).Count, "Codes aren't drawn.");
+        StringAssert.Contains(Format.CheckTranslation(Unit(TextKind.Choice), "Wait… " + new string('x', 41)).Single(), "49 characters", "'…' is written as '...'.");
+        StringAssert.Contains(Format.CheckTranslation(Unit(TextKind.Choice), fits + "!").Single(), "49 characters");
+        StringAssert.Contains(Format.CheckTranslation(Unit(TextKind.Choice), "Go\non").Single(), "one line");
+        Assert.AreEqual(0, Format.CheckTranslation(Unit(TextKind.Dialogue), fits + fits).Count, "Messages are wrapped instead.");
+        Assert.IsTrue(Format.TranslationRules.Any(r => r.Contains("48", StringComparison.Ordinal)));
     }
 
     [TestMethod]

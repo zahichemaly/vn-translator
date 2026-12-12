@@ -76,10 +76,10 @@ another game. Each says whether this game or the engine's source bore it out.
   columns (1,154 lines of 50–59, 7 longer).
 - **Rows:** after the name, 20,547 texts have 1 line, 16,047 have 2, 1,687 have 3 and 4 have 4.
 - **Codes:** `#` and the next character. The game's text uses `#赤` (red), `#朱` (vermilion), `#黄` (yellow) and
-  `#心` (a heart), and `%#黄` before a choice's question. VNTools lists more (`#姓`, `#名`, ruby, `#強`), which this
+  `#心` (pink), and `%#黄` before a choice's question. VNTools lists more (`#姓`, `#名`, ruby, `#強`), which this
   game doesn't use.
-- **Codes in single-byte mode:** the engine reads one byte after `#`. Colours are `B U R P G C Y W O`, the heart is
-  `h`; an unknown code drops `#` and one byte, so `#心` shows as `S`. vnt writes the game's codes as `#R`, `#O`
+- **Codes in single-byte mode:** the engine reads one byte after `#`. Colours are `B U R P G C Y W O`, and `h` is
+  pink (the backlog's `Choice` entry shows it); an unknown code drops `#` and one byte, so `#心` shows as `S`. vnt writes the game's codes as `#R`, `#O`
   (the nearest to vermilion), `#Y` and `#h`. The mode can't show `#` itself.
 
 ## Choices
@@ -93,8 +93,18 @@ another game. Each says whether this game or the engine's source bore it out.
   game. `op.spt`'s first choice is in a part of the script a first playthrough doesn't reach: replacing the jump
   before it with a label didn't bring it on screen.
 - **The prologue's choices show only on a replay:** with vnt's test patch the choice case went into `op.spt`'s
-  first choice, and a new game played through the prologue without showing it. A story choice (`a01.spt`) needs a
-  save near it.
+  first choice, and a new game played through the prologue without showing it.
+- **How control reaches a choice:** the control part is code under labels (`33330051` records, each named by a
+  symbol such as `★★★Ａ１しずる・１３選択肢`). The type-3 table holds each label's address, and `55560009 <n> <id>`
+  calls the label at entry `n` (`55560007` seems to return). The script's top tests story variables and calls the
+  event they select, so when a choice comes depends on the story's state.
+- **On screen (round E):** a question and its options are drawn in the message window, one row each, in the
+  message font. An option has the same 48 columns as a message row; `validate` reports a longer one.
+- **Showing a choice first, for a test:** one word changed in each script. In `op.spt`, the test of variable
+  `0xc8` (set after the opening) before `gosub` "ＯＰ選択肢" (`@0x96`, `90000001` → `90000000`) makes a new game ask
+  "Watch the opening?". In `a01.spt`, the top's `gosub` to the trial-version check (`@0x25`, entry `0x18`) pointed
+  at entry `3`, the label of the first choice, which then shows as soon as the script starts. Not something vnt
+  does: it skips the story's own setup.
 
 ## Interface settings (`.fxf`)
 
@@ -110,6 +120,8 @@ another game. Each says whether this game or the engine's source bore it out.
   starts with a tab and a colour (`#赤`, `#朱`).
 - **`selectmessage.fxf`:** the choices' layout, and the label choices get in the backlog.
 - **`mainControl.fxf`:** the window title.
+- **One word on screen:** the heading written as `...The_world_is_full_of_blood_and_lust...` shows its
+  underscores. This build has no setting that turns a character into a space (no `messageReplaceChara`).
 - **A value ends at its first ASCII space or comma:** the backlog header written as `...The world is full of
   blood and lust...` showed as `...The`, and the words after it become keys and values of their own.
 - **Spaces as `?` (VNTools):** not borne out. The engine's reader replaces no character, so vnt writes `_` for a
@@ -215,21 +227,20 @@ settings.
 |---|---|---|
 | A | single-byte mode; vnt's test lines in `op.spt` | Narrow Consolas, every period, 12 px per column. The name on the first row. A row longer than 48 runs past the window. The backlog narrow too, its Japanese heading garbage. |
 | B | mode 2 with `space -10`; period samples; `space -10` in `backlog.fxf` | The period rule above, brackets overlapping, a row's last letter cut. The backlog wide, its rows off the screen. |
-| C | single-byte mode; voiced lines with English names, a heart code, a choice in `op.spt` | Voices play with the English names (peaks 0.053 and 0.185, against 0.000 with the music off). `#心` shows as `S`. The save slot shows a picture and the date. The menus and the settings screen are pictures. The choice didn't appear. |
+| C | single-byte mode; voiced lines with English names, the `#心` code, a choice in `op.spt` | Voices play with the English names (peaks 0.053 and 0.185, against 0.000 with the music off). `#心` shows as `S`. The save slot shows a picture and the date. The menus and the settings screen are pictures. The choice didn't appear. |
 | D | single-byte mode; codes and a choice in `a01.spt` | Stopped before reaching the choice. |
+| E | single-byte mode; English for every choice and question, and the settings texts, through `import`; two one-word test edits (below) | The questions in yellow from `%#Y`, the options in white, every letter whole. A 47-character option ends just inside the window. The backlog: the heading `...The_world_is_full_of_blood_and_lust...` in orange, the red rule of 48 `-` across, each choice as `Choice` in pink, its question, and its options with the one picked in orange. |
 
-- **Afterwards:** `vnt uninstall`, and the save folder put back from a copy, both checked by hash.
+- **Afterwards:** `vnt uninstall`. After rounds A–D the save folder was put back from a copy, checked by hash;
+  round E was played by hand, from a new game.
 - **What vnt took from it:** patches switch to single-byte mode; translations are plain ASCII without `#`; codes
   are written as letters; the settings files' texts are translated; and test patches go into the first script the
   game plays (`spt/project.xtx`'s order).
 
 ## Not checked yet
 
-- **Choices on screen** in single-byte mode, with `%#Y` before the question: needs a save near a story choice.
-- **The backlog's entry for a choice** in English.
 - **The `config.fxf` texts:** whether the settings screen draws them.
 - **ASCII in the `.xtx` lists,** such as the music room's titles.
-- **Choice layout:** `selectmessage.fxf` with English options.
 - **Pictures:** whether an entry can change type (a JPEG with a mask written back as a PNG), and which old pictures
   the Complete Edition shows.
 - **`nnnConfig2.exe`:** its font choice, and its own Japanese text.
