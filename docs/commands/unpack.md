@@ -29,7 +29,8 @@ vnt unpack [--from-folder <dir>] [--all] [--decrypt]
 4. **Extracts the interface pictures** (title screen, buttons, dialogs) for editing. Story art isn't extracted.
    Pictures in a game's own formats are converted to PNG and kept in `store\originals`: one per piece of a Shiina
    Rio `.S25` file, one per layer of a KiriKiri `.pimg` menu. The pictures of a SystemNNN pack are taken out as the
-   PNG, JPEG or BMP files it holds. See [Menus and interface](../interface.md).
+   PNG and JPEG files it holds, and its BMPs and pictures with a mask as PNG, one each. See
+   [Menus and interface](../interface.md).
 5. **Keeps your translations:** if you unpack again (for example after a game update), translations you already
    imported stay with every line whose text didn't change, and edited pictures stay while the game's original is
    the same.

@@ -95,7 +95,7 @@ The desktop app has the same steps as pages, with editors for the lines instead 
   - **Shiina Rio:** the menu bar, message boxes and the choice label in the `.SCN` system scripts; the `.S25`
     pictures are converted to PNG and back.
   - **SystemNNN:** the few texts the game draws from its settings files, such as the backlog's heading, and the
-    menus' pictures in its `.gpk` packs, offered as the PNG, JPEG or BMP files they are.
+    menus' pictures in its `.gpk` packs, offered as the PNG and JPEG files they are, or converted to PNG and back.
 {: .vnt-cards }
 
 ## What you need

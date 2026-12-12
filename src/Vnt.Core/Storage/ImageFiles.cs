@@ -15,7 +15,8 @@ public sealed record ImagesFile : IVersionedFile
 
 /// <param name="Path">
 /// The image's path in <c>raw/</c>, with <c>/</c> separators. For a picture inside a file of the engine's own format
-/// (<see cref="Container"/>), the file's path and the picture's PNG name, such as <c>SYSTEM.S25/0011.png</c>.
+/// (<see cref="Container"/>), where its format offers it (<see cref="Images.IImageContainerFormat.PicturePath"/>): usually
+/// the file's path and the picture's PNG name, such as <c>SYSTEM.S25/0011.png</c>.
 /// </param>
 /// <param name="Format"><c>png</c>, <c>jpeg</c> or <c>bmp</c>.</param>
 /// <param name="Container">

@@ -10,9 +10,11 @@ namespace Vnt.SystemNNN;
 /// <summary>
 /// SystemNNN's pictures: packs of an index and pictures (<see cref="GpkPack"/>) in the game's <c>dwq</c> folder. In the
 /// game folder's file list (<see cref="NnnFiles"/>) each pack is a folder of pictures named after its <c>.gpk</c>, such
-/// as <c>dwq/sys0.gpk/ta_md7_title01.png</c>. A picture is offered as the file it's stored as, a PNG, JPEG or BMP;
-/// those stored with a mask can't be read yet. A patch rebuilds each pack with its edited pictures, each kept in its
-/// own format, and the pack's index with it.
+/// as <c>dwq/sys0.gpk/ta_md7_title01.png</c>. A picture is offered as the file it's stored as, a PNG or JPEG, and a BMP
+/// or one stored with a mask as its whole entry (<c>dwq/sys0.gpk/ta_title_bt01.dwq</c>), which the engine's image hook
+/// offers as a PNG (<see cref="DwqPictureFormat"/>): image editors don't read those as the engine does. A patch
+/// rebuilds each pack with its edited pictures, a PNG or JPEG kept in its own format and the others in the entry the
+/// hook made, and the pack's index with it.
 /// </summary>
 internal static class NnnPictures
 {
@@ -25,10 +27,11 @@ internal static class NnnPictures
 
     /// <summary>A picture in a pack, as a file of the game folder.</summary>
     /// <param name="Path">
-    /// Its path in the game folder's file list, such as <c>dwq/sys0.gpk/ta_md7_title01.png</c>; without an extension
-    /// for a kind vnt can't read yet.
+    /// Its path in the game folder's file list, such as <c>dwq/sys0.gpk/ta_md7_title01.png</c>, or
+    /// <c>dwq/sys0.gpk/ta_title_bt01.dwq</c> for a BMP or one with a mask; without an extension for a kind vnt doesn't
+    /// know.
     /// </param>
-    /// <param name="Size">The size of its file: the entry's data, without the header.</param>
+    /// <param name="Size">The size of its file: the entry's data without the header, or the whole entry for a <c>.dwq</c>.</param>
     /// <param name="Pack">The pack's path, such as <c>dwq/sys0.gpk</c>.</param>
     /// <param name="Source">The file it's read from: the pack, or its <c>.BAK</c> while a patch is installed.</param>
     /// <param name="DataOffset">Where its file starts in <paramref name="Source"/>.</param>
@@ -198,7 +201,8 @@ internal static class NnnPictures
     /// Builds a pack with edited pictures (<paramref name="files"/>, at paths such as
     /// <c>dwq/sys0.gpk/ta_md7_title01.png</c>) in place of the originals at <paramref name="outputPath"/>, from the
     /// original pack and its index, and writes the new index beside it. Each picture must be in the format it's stored
-    /// in. Returns the index's file name as the build's companion: it changes with the pack.
+    /// in; a BMP or one with a mask comes as the whole entry that replaces it (<c>.dwq</c>), which the image hook made.
+    /// Returns the index's file name as the build's companion: it changes with the pack.
     /// </summary>
     public static async Task<ArchiveBuildResult> BuildPackAsync(
         string outputPath, string pack, IReadOnlyList<PackFile> files, string originalPack, CancellationToken cancellationToken)
@@ -257,15 +261,22 @@ internal static class NnnPictures
                 throw new VntException($"Couldn't read {entry.Name} in {pack}: {ex.Message}.");
             }
 
-            if (header.Extension is null || header.Format is null || !header.Extension.Equals(Path.GetExtension(fileName), StringComparison.OrdinalIgnoreCase))
+            if (header.Extension is null || !header.Extension.Equals(Path.GetExtension(fileName), StringComparison.OrdinalIgnoreCase))
             {
                 throw new VntException($"{pack} doesn't store {entry.Name} as a {Path.GetExtension(fileName).TrimStart('.').ToUpperInvariant()} file.");
             }
 
             byte[] data = await File.ReadAllBytesAsync(file.SourcePath, cancellationToken);
-            ImageInfo info = ImageInfo.Read(data) is { } read && read.Format == header.Format
+            if (header.IsConverted)
+            {
+                replacements[entry.Index] = WholeEntry(data, file.EntryPath);
+                continue;
+            }
+
+            string format = header.Format ?? throw new VntException($"{pack} doesn't store {entry.Name} as a file vnt can write.");
+            ImageInfo info = ImageInfo.Read(data) is { } read && read.Format == format
                 ? read
-                : throw new VntException($"The edited {file.EntryPath} isn't a {header.Format.ToUpperInvariant()} file, which is what {pack} stores there.");
+                : throw new VntException($"The edited {file.EntryPath} isn't a {format.ToUpperInvariant()} file, which is what {pack} stores there.");
             replacements[entry.Index] = [.. header.WithPicture(data.Length, info.Width, info.Height), .. data];
         }
 
@@ -284,6 +295,47 @@ internal static class NnnPictures
 
         await File.WriteAllBytesAsync(Path.Combine(Path.GetDirectoryName(outputPath)!, indexName), index, cancellationToken);
         return new ArchiveBuildResult(Companions: [indexName]);
+    }
+
+    /// <summary>
+    /// An entry that replaces a BMP or a picture with a mask, as the image hook wrote it: a PNG entry whose header gives
+    /// the PNG's size, width and height, as the engine needs, a BMP entry vnt can read back, or the entry as it was.
+    /// </summary>
+    private static byte[] WholeEntry(byte[] data, string path)
+    {
+        GpkHeader header;
+        try
+        {
+            header = GpkHeader.Read(data);
+        }
+        catch (InvalidDataException)
+        {
+            throw new VntException($"{path} isn't a picture entry: it's shorter than its header.");
+        }
+
+        if (header.Kind == GpkKind.Png
+            && !(header.DataSize == data.Length - GpkHeader.Size
+                && ImageInfo.Read(data.AsSpan(GpkHeader.Size)) is { Format: "png" } png
+                && png.Width == header.Width && png.Height == header.Height))
+        {
+            throw new VntException($"{path} is a PNG entry whose header doesn't match its PNG.");
+        }
+
+        if (header.Kind == GpkKind.Bmp)
+        {
+            try
+            {
+                DwqPicture.Decode(data);
+            }
+            catch (InvalidDataException ex)
+            {
+                throw new VntException($"{path} is a BMP entry vnt can't read back: {ex.Message}.");
+            }
+        }
+
+        return header.Kind == GpkKind.Unknown
+            ? throw new VntException($"{path} isn't a picture entry the engine can read.")
+            : data;
     }
 
     /// <summary>The file a game file is read from: its <c>.BAK</c> while a patch is installed, else itself; null when neither is there.</summary>

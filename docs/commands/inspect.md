@@ -122,7 +122,7 @@ Message window (init2/printmessage.fxf):
 Pictures:
   Picture packs  6 in dwq (.gtb and .gpk), with 2,086 pictures
   Kinds          788 JPEG, 604 JPEG with a mask, 265 PNG, 231 BMP, 176 packed BMP with a mask, 22 BMP with a mask
-  Interface      368 pictures in bg0, ev0, sys0, ta0; 189 to edit
+  Interface      368 pictures in bg0, ev0, sys0, ta0; 368 to edit
 ```
 
 - **Text mode:** in the default mode the game draws every character in a full-width cell, so English looks spread
@@ -130,9 +130,9 @@ Pictures:
   English letters, but shows any Japanese left untranslated as garbage.
 - **Choices:** the options, and the question some choices show above them.
 - **Pictures:** the packs in `dwq` and the kinds of pictures they hold. The interface is every picture of the
-  system pack (`sys0`) and those the interface names in the others; vnt offers the ones stored as PNG, JPEG or
-  BMP, and the findings say how many are stored with a mask, which it can't read yet. See
-  [Menus and interface](../interface.md#systemnnn-pictures).
+  system pack (`sys0`) and those the interface names in the others. vnt offers them all: the ones stored as PNG or
+  JPEG as they are, and the BMPs and the ones stored with a mask as PNG, a mask as their transparency. The findings
+  say how many have a mask and how many are BMPs. See [Menus and interface](../interface.md#systemnnn-pictures).
 - **While a patch is installed,** each replaced file is read from its `.BAK`.
 
 ## When to run it

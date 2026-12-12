@@ -100,12 +100,27 @@ internal static class SystemNNNInspector
                 new InspectionRow("Interface", $"{N(ui.Count)} pictures in {string.Join(", ", ui.Select(p => Path.GetFileNameWithoutExtension(p.Pack)).Distinct())}; {N(offered)} to edit"),
             ]));
 
+            int masked = ui.Count(p => p.Kind is Gpk.GpkKind.BmpWithMask or Gpk.GpkKind.PackedBmpWithMask or Gpk.GpkKind.JpegWithMask);
+            int bmps = ui.Count(p => p.Kind == Gpk.GpkKind.Bmp);
+            if (masked + bmps > 0)
+            {
+                const string withAMask = "with a mask (a BMP, packed BMP or JPEG with a mask)";
+                string asBmps = $"as {(bmps == 1 ? "a plain BMP" : "plain BMPs")}, whose rows and colours the engine reads in its own order";
+                string how = masked > 0 && bmps > 0 ? $"in the engine's own ways: {N(masked)} {withAMask}, and {N(bmps)} {asBmps}"
+                    : masked > 0 ? withAMask
+                    : asBmps;
+                findings.Add(
+                    $"{N(masked + bmps)} interface {(masked + bmps == 1 ? "picture is" : "pictures are")} stored {how}. " +
+                    "'vnt unpack' offers each as a PNG, a mask as its transparency, and the patch stores an edited one so the " +
+                    "engine reads it as it is.");
+            }
+
             if (ui.Count > offered)
             {
-                int masked = ui.Count - offered;
+                int unknown = ui.Count - offered;
                 findings.Add(
-                    $"{N(masked)} interface {(masked == 1 ? "picture is" : "pictures are")} stored with a mask " +
-                    $"(a BMP, packed BMP or JPEG with a mask), which vnt can't read yet, so 'vnt unpack' offers only the other {N(offered)}.");
+                    $"{N(unknown)} interface {(unknown == 1 ? "picture is" : "pictures are")} stored in a way vnt doesn't know, " +
+                    $"so 'vnt unpack' offers only the other {N(offered)}.");
             }
 
             foreach (NnnPictures.PackListing pack in packs.Where(p => p.Problem is not null))

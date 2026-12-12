@@ -14,6 +14,14 @@ public interface IImageContainerFormat
     /// <summary>Reads the file's list of pictures.</summary>
     /// <exception cref="InvalidDataException">The file isn't in this format, or is damaged; the message says why.</exception>
     IImageContainer Open(byte[] data);
+
+    /// <summary>
+    /// Where a picture of the file at <paramref name="path"/> is offered: in a folder named after the file, as
+    /// <c>&lt;name&gt;.png</c> (<c>SYSTEM.S25/0011.png</c>). A format whose files each hold one picture may offer it
+    /// beside the file instead, such as SystemNNN's <c>dwq/sys0.gpk/ta_title_bt01.dwq</c> as
+    /// <c>dwq/sys0.gpk/ta_title_bt01.png</c>, as long as no other picture of the game is offered at that path.
+    /// </summary>
+    string PicturePath(string path, string picture) => Storage.ImageEntry.PicturePath(path, picture);
 }
 
 /// <summary>One file of an <see cref="IImageContainerFormat"/>, opened.</summary>
@@ -23,7 +31,8 @@ public interface IImageContainer
     /// The pictures' names, in the file's order. Each is unique in the file, ignoring case, and the same every time the
     /// file is read: a plain name, such as <c>0011</c> for the frame in slot 11, or names joined by <c>/</c> for a
     /// picture in groups, such as <c>title/buttons/off</c>, each a name Windows accepts for a file or folder. The
-    /// picture is offered as <c>&lt;name&gt;.png</c>, in a folder named after the file.
+    /// picture is offered at <see cref="IImageContainerFormat.PicturePath"/>: as <c>&lt;name&gt;.png</c>, in a folder
+    /// named after the file, unless the format says otherwise.
     /// </summary>
     IReadOnlyList<string> Pictures { get; }
 

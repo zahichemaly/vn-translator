@@ -1,6 +1,7 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Vnt.Cli.Tests.Fakes;
 using Vnt.Core.Engines;
+using Vnt.Core.Images;
 using Vnt.Core.Models;
 using Vnt.SystemNNN;
 using Vnt.SystemNNN.Gpk;
@@ -37,13 +38,13 @@ public sealed class SystemNNNGameTests
     /// <summary>
     /// The interface pictures <c>vnt unpack</c> offers for each game.
     /// <list type="bullet">
-    /// <item><b>mindead-blood:</b> of the 325 pictures of <c>sys0</c> and the 43 its back script draws from other
-    /// packs, the 189 stored as PNG, JPEG or BMP, as gpkprobe.py lists the packs' kinds.</item>
+    /// <item><b>mindead-blood:</b> all 325 pictures of <c>sys0</c> and the 43 its back script draws from other packs: 189
+    /// stored as PNG, JPEG or BMP, and 179 with a mask, offered as PNG, as gpkprobe.py lists the packs' kinds.</item>
     /// </list>
     /// </summary>
     private static readonly Dictionary<string, string> Pictures = new()
     {
-        ["mindead-blood"] = "Found 189 interface images to edit",
+        ["mindead-blood"] = "Found 368 interface images to edit",
     };
 
     /// <summary>The script a new game opens with, which test patches use: the first with text in <c>spt/project.xtx</c>.</summary>
@@ -96,10 +97,12 @@ public sealed class SystemNNNGameTests
     }
 
     /// <summary>
-    /// A dialogue line and its speaker's name, a choice option and an interface picture go from <c>export</c> through
+    /// A dialogue line and its speaker's name, a choice option and two interface pictures go from <c>export</c> through
     /// <c>import</c>, <c>validate</c> and <c>repack</c> into the patch's files. Each is translated, every line of the
     /// speaker in that script shows the translated name, the patch switches the game to single-byte mode for English,
-    /// and the picture is in its rebuilt pack, whose new index the patch carries too.
+    /// and the pictures are in their rebuilt packs, whose new indexes the patch carries too: one offered as it is, in
+    /// its entry unchanged but for its bytes, and one vnt converted to PNG, with the edited pixels: a plain BMP left
+    /// opaque still a BMP entry, and one stored with a mask now a PNG entry.
     /// </summary>
     [TestMethod]
     [DynamicData(nameof(Games))]
@@ -134,16 +137,46 @@ public sealed class SystemNNNGameTests
         byte[] game = await ReadPatchAsync(pipeline, settings);
         StringAssert.Contains(SystemNNNText(game), $"\ncodeByte {SystemNNNEngine.SingleByteMode}\r\n");
 
-        // The picture, read from the patch's pack through the patch's index as the game reads it.
+        // The pictures, read from the patch's packs through the patch's indexes as the game reads them.
         (string picture, byte[] edited) = pipeline.EditedImage ?? throw new AssertFailedException("Every test game has interface pictures in its packs.");
+        byte[] entry = await ReadEntryAsync(pipeline, picture);
+        CollectionAssert.AreEqual(edited, entry[GpkHeader.Size..], picture);
+
+        (string converted, _, RgbaImage pixels) = pipeline.EditedPicture ?? throw new AssertFailedException("Every test game has interface pictures vnt converts.");
+        StringAssert.Contains(pipeline.Repack.Out, "Added 2 edited interface images.");
+        GpkKind original = NnnPictures.ReadPacks(pipeline.Game.Folder).SelectMany(p => p.Pictures).Single(p => p.Path == converted).Kind;
+        byte[] replaced = await ReadEntryAsync(pipeline, converted);
+        GpkHeader header = GpkHeader.Read(replaced);
+        if (original == GpkKind.Bmp)
+        {
+            Assert.AreEqual(GpkKind.Bmp, header.Kind, $"{converted}, a plain BMP edited but still opaque, is still a BMP entry.");
+            CollectionAssert.AreEqual(pixels.Pixels, DwqPicture.Decode(replaced).Pixels, $"{converted}: the edited pixels, as the engine reads them.");
+        }
+        else
+        {
+            Assert.AreEqual(GpkKind.Png, header.Kind, $"{converted}, stored with a mask, is now a PNG entry.");
+            Assert.AreEqual((0, 0, 0, 0), header.Margins);
+            Assert.AreEqual((pixels.Width, pixels.Height, replaced.Length - GpkHeader.Size), (header.Width, header.Height, header.DataSize));
+            RgbaImage drawn = Png.Decode(replaced[GpkHeader.Size..]);
+            CollectionAssert.AreEqual(pixels.Pixels, drawn.Pixels, $"{converted}: the edited pixels, with the mask as their alpha.");
+        }
+
+        pipeline.AssertNothingInstalled();
+    }
+
+    /// <summary>
+    /// A picture's whole entry in the patch: its pack and index are both in the build folder, the index named in the
+    /// repack's output.
+    /// </summary>
+    private static async Task<byte[]> ReadEntryAsync(GamePipeline pipeline, string picture)
+    {
         string pack = NnnPictures.PackOf(picture) ?? throw new AssertFailedException($"{picture} is in a pack.");
         string index = Path.ChangeExtension(pack, NnnPictures.IndexExtension);
         StringAssert.Contains(pipeline.Repack.Out, $"Built {Path.Combine(pipeline.Project, "build", index.Replace('/', Path.DirectorySeparatorChar))}");
         byte[] built = await ReadPatchAsync(pipeline, pack);
         GpkEntry entry = GpkPack.Read(await ReadPatchAsync(pipeline, index), built.Length).Entries
             .Single(e => e.Name == Path.GetFileNameWithoutExtension(picture));
-        CollectionAssert.AreEqual(edited, built.AsSpan((int)entry.Offset + GpkHeader.Size, (int)entry.Length - GpkHeader.Size).ToArray(), picture);
-        pipeline.AssertNothingInstalled();
+        return built.AsSpan((int)entry.Offset, (int)entry.Length).ToArray();
     }
 
     /// <summary>

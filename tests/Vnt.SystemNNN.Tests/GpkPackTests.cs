@@ -41,18 +41,20 @@ public sealed class GpkPackTests
     }
 
     [TestMethod]
-    public void EachKind_IsOfferedAsTheFileItsStoredAs_ExceptThoseWithAMask()
+    public void APngOrJpeg_IsOfferedAsTheFileItsStoredAs_AndABmpOrOneWithAMaskAsItsWholeEntry()
     {
         (byte[] index, byte[] data) = Sample();
         GpkPack pack = GpkPack.Read(index, data.Length);
 
-        CollectionAssert.AreEqual(new[] { ".png", ".jpg", ".bmp", null, ".png" }, pack.Entries.Select(e => HeaderOf(data, e).Extension).ToArray());
+        CollectionAssert.AreEqual(new[] { ".png", ".jpg", ".dwq", ".dwq", ".png" }, pack.Entries.Select(e => HeaderOf(data, e).Extension).ToArray());
+        Assert.AreEqual((0L, pack.Entries[3].Length), HeaderOf(data, pack.Entries[3]).Data(pack.Entries[3].Length), "Header and mask included.");
         (long start, long length) = HeaderOf(data, pack.Entries[0]).Data(pack.Entries[0].Length);
         CollectionAssert.AreEqual(Title, data.AsSpan((int)start, (int)length).ToArray());
         GpkEntry bmp = pack.Entries[2];
         GpkHeader note = HeaderOf(data, bmp);
         Assert.AreEqual("IF PACKTYPE==0", note.Type, "Some BMPs have a note in place of the header's fields.");
-        Assert.AreEqual((GpkHeader.Size, (long)Effect.Length), note.Data(bmp.Length), "A BMP is the rest of its entry.");
+        Assert.AreEqual((0L, (long)GpkHeader.Size + Effect.Length), note.Data(bmp.Length), "A BMP is its whole entry too.");
+        Assert.AreEqual((true, false), (note.IsConverted, note.IsMasked));
     }
 
     [TestMethod]

@@ -128,7 +128,8 @@ Interface images: 3 of 337 edited.
 - **Undoing an edit:** copy the original back (see below) and run `vnt import`.
   - **KiriKiri:** from the project's `raw` folder; for a layer of a `.pimg` menu, from `store\originals`.
   - **Shiina Rio:** from `store\originals`.
-  - **SystemNNN:** from the project's `raw` folder.
+  - **SystemNNN:** from the project's `raw` folder; for a BMP or a picture stored with a mask, from
+    `store\originals`.
 - **Story art isn't extracted:** backgrounds, character sprites, event CGs, transition masks and thumbnails.
 - **KiriKiri's own `.tlg` pictures** aren't offered on their own: ordinary image editors can't open them. The
   ones inside a `.pimg` menu are (see below).
@@ -205,8 +206,9 @@ translation\images\
 ### SystemNNN pictures
 
 SystemNNN games keep their pictures in packs in the `dwq` folder, each an index and the pictures it lists, such as
-`sys0.gtb` and `sys0.gpk`. vnt offers each interface picture as the file the pack holds, a PNG, JPEG or BMP, in a
-folder named after the pack:
+`sys0.gtb` and `sys0.gpk`. vnt offers each interface picture in a folder named after the pack: as the file the pack
+holds when that's a PNG or JPEG, and as a PNG when the pack stores it as a BMP or with a separate mask, which becomes
+the PNG's transparency:
 
 ```
 translation\images\
@@ -214,6 +216,7 @@ translation\images\
     sys0.gpk\
       ta_md7_title01.png        the title screen's New Game button, in its states
       ta_md7_dialog01.png       the "Quit the game?" question
+      ta_sysmenu_bt01.png       a system menu button, stored with a mask
     bg0.gpk\
       bg_md7_config1.png        the settings screen, with its labels
 ```
@@ -223,17 +226,20 @@ translation\images\
   - **Pictures the interface names in the other packs:** the backgrounds of the settings, save, load and gallery
     screens, which the game's settings files or the script that draws those screens name.
   - **Left out:** story art, such as backgrounds, event pictures, sprites and thumbnails.
-- **Not offered yet:** pictures stored with a separate mask (a BMP, packed BMP or JPEG with a mask). `vnt inspect`
-  says how many the interface has.
+- **Pictures with a mask:** many buttons and captions are a BMP, a packed BMP or a JPEG with a separate mask that
+  says how see-through each pixel is. `vnt inspect` says how many the interface has.
+- **BMPs:** the game reads its BMPs in its own order, which image editors would show upside down, so vnt offers them
+  as PNGs the right way up.
 - **Edit and save in the same format:** a PNG stays a PNG and a JPEG a JPEG. Keep a PNG's transparency where the
-  original has it.
+  original has it: for a picture with a mask, the game draws only what the transparency lets through.
 - **In the patch:** `repack` writes the edited pictures into a copy of the pack, with every other picture as it
-  was, and a new index to go with it. `vnt install` replaces both files, keeping the originals as `.BAK`.
+  was, and a new index to go with it. A picture that had a mask goes in as a PNG, which the game reads with its
+  transparency. A BMP goes back in the game's own order, or as a PNG if you gave it transparency. `vnt install`
+  replaces both files, keeping the originals as `.BAK`.
 
 ## Which games
 
 Interface text and pictures are read from **KiriKiri**, **Shiina Rio** and **SystemNNN** games. A SystemNNN game's
-interface text is the few texts it draws from its settings files, and its pictures stored with a mask aren't
-offered yet.
+interface text is the few texts it draws from its settings files.
 
 <!-- {% endraw %} -->

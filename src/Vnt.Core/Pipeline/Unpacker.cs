@@ -474,7 +474,7 @@ public sealed class Unpacker
                     {
                         cancellationToken.ThrowIfCancellationRequested();
                         RgbaImage picture = container.Decode(name);
-                        pictures.Add((new ImageEntry(ImageEntry.PicturePath(path, name), "png", picture.Width, picture.Height, path, name), picture));
+                        pictures.Add((new ImageEntry(format.PicturePath(path, name), "png", picture.Width, picture.Height, path, name), picture));
                     }
                 }
                 catch (InvalidDataException ex)

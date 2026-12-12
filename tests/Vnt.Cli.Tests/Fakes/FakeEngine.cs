@@ -195,11 +195,18 @@ internal sealed class FakeEngine : IEngine
 /// <summary>
 /// A file of named pictures standing in for an engine's own image format, such as Shiina Rio's <c>.S25</c>:
 /// <c>SHEET</c>, the number of pictures, then for each its name's length and name, width, height (4 bytes each) and
-/// RGBA pixels. A picture named <c>damaged</c> can't be decoded.
+/// RGBA pixels. A picture named <c>damaged</c> can't be decoded. A <c>.fakepic</c> file is the same, holding one
+/// picture, which is offered beside it as a PNG of its name, as SystemNNN offers a picture with a mask.
 /// </summary>
 internal sealed class FakeSheetFormat : Vnt.Core.Images.IImageContainerFormat
 {
-    public bool CanHandle(string path) => path.EndsWith(".fakesheet", StringComparison.OrdinalIgnoreCase);
+    public bool CanHandle(string path) =>
+        path.EndsWith(".fakesheet", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".fakepic", StringComparison.OrdinalIgnoreCase);
+
+    public string PicturePath(string path, string picture) =>
+        path.EndsWith(".fakepic", StringComparison.OrdinalIgnoreCase)
+            ? Path.ChangeExtension(path, ".png")
+            : Vnt.Core.Storage.ImageEntry.PicturePath(path, picture);
 
     public Vnt.Core.Images.IImageContainer Open(byte[] data) => new Sheet(Read(data));
 

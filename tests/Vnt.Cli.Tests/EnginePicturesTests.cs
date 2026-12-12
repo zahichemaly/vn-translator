@@ -78,6 +78,35 @@ public sealed class EnginePicturesTests
     }
 
     [TestMethod]
+    public async Task APictureTheFormatOffersBesideItsFile_GoesBackIntoThatFile()
+    {
+        using var cli = new TestCli(new FakeEngine { UiImageFolder = "ui" });
+        string project = cli.ProjectDirectory("Some Game");
+        string game = FakeGame.Create(cli.Temp);
+        FakeGame.AddToArchive(Path.Combine(game, "data.fakearc"), new()
+        {
+            ["ui/title.fakepic"] = FakeSheetFormat.Write([("picture", Start)]),
+        });
+        await cli.RunOkAsync("init", game);
+
+        AssertMentions((await cli.RunOkAsync("unpack")).Out, "Found 1 interface image to edit");
+        Assert.IsTrue(File.Exists(Path.Combine(project, "store", "originals", "ui", "title.png")), "The picture is beside its file, not in a folder named after it.");
+        StringAssert.Contains(File.ReadAllText(Path.Combine(project, "store", "images.json")), "\"container\": \"ui/title.fakepic\"");
+
+        await cli.RunOkAsync("export");
+        string copy = Path.Combine(project, "translation", "images", "ui", "title.png");
+        RgbaImage english = Painted(Start, 200);
+        File.WriteAllBytes(copy, Png.Encode(english));
+        AssertMentions((await cli.RunOkAsync("import")).Out, "Interface images: 1 of 1 edited.");
+        AssertMentions((await cli.RunOkAsync("validate")).Out, "Checked 0 translated lines and 1 edited image: 0 errors, 0 warnings.");
+
+        AssertMentions((await cli.RunOkAsync("repack")).Out, "Added 1 edited interface image.");
+        string patch = Path.Combine(project, "build", "patch2.fakearc");
+        CollectionAssert.AreEqual(new[] { "ui/title.fakepic" }, FakeGame.ReadArchive(patch).Keys.ToList(), "The file goes into the patch, not the PNG.");
+        Assert.IsTrue(FakeSheetFormat.Read(FakeGame.ReadArchiveFile(patch, "ui/title.fakepic")).Single().Picture.LooksLike(english));
+    }
+
+    [TestMethod]
     public async Task ACopySavedAgainWithTheSamePixels_IsNotEdited()
     {
         using var cli = new TestCli(new FakeEngine { UiImageFolder = "ui" });

@@ -1,7 +1,7 @@
 # Phase 10 — SystemNNN engine (plan)
 
-**Status:** the scripts, the music room's titles and the interface pictures stored as PNG, JPEG or BMP built and
-checked in the game (2026-12-12): 10.0 to 10.4, and most of 10.5. A proof of
+**Status:** the scripts, the music room's titles and all the interface pictures, those stored with a mask included,
+built and checked in the game (2026-12-12): 10.0 to 10.5. A proof of
 concept showed that the test game takes rebuilt scripts with longer English text, and a rebuilt interface picture
 pack, with no change to its program. The findings this plan rests on are in [mindead-blood.md](games/mindead-blood.md).
 - **Built:** the project and its registration, `inspect`, the `.spt` reader and writer, messages, names, choices
@@ -10,9 +10,15 @@ pack, with no change to its program. The findings this plan rests on are in [min
   (10.5) the `.gtb`/`.gpk` picture packs, whose interface pictures are exported, edited and patched like the other
   engines' images, and the music room's titles as lines. See [What was built](#what-was-built).
 - **10.0 decided the spacing:** single-byte mode, not `space -10`. See [In the game](#in-the-game-2026-12-12).
-- **Still to do:** the rest of 10.5, the 179 interface pictures stored with a mask (BMP, packed BMP or JPEG with a
-  mask), which need decoders; how the engine stores them is in [Masked pictures](#masked-pictures-from-the-engines-source).
-  `charaname.xtx` isn't needed for voices; whether the settings screen draws its names is unchecked.
+- **The pictures with a mask (10.5):** the 179 interface pictures stored as a BMP, packed BMP or JPEG with a mask
+  are offered as PNG, the mask as alpha, and an edit goes back as a PNG entry, which the game draws in the
+  original's place with its transparency. See [Masked pictures](#masked-pictures-from-the-engines-source).
+- **Plain BMPs (10.5):** the 16 interface pictures stored as plain BMPs (`PACKTYPE=0`), whose rows the engine reads
+  top first though most give a positive height, are offered as PNG too, upright; an edit left opaque goes back as a
+  BMP entry in the engine's order, one with transparency as a PNG entry. Not seen in the game: nothing found names
+  them for a screen. See [Plain BMPs](#plain-bmps).
+- **Still to do:** `charaname.xtx` isn't needed for voices; whether the settings screen draws its names is
+  unchecked.
 - **Leads from VNTools' README** (see [References](#references)), checked: single-byte mode works in this build;
   `?` doesn't stand for a space in settings values (the engine's reader has no such rule); the `#` codes are
   letters in single-byte mode.
@@ -106,7 +112,8 @@ the engine's source can answer a question, it's read first, and the game confirm
 - **`.fxf` strings:** `?` for each space keeps a value whole (the backlog header). The engine's source says no:
   see [In the game](#in-the-game-2026-12-12).
 - **`.xtx` lists:** ASCII in the shown lists (music room titles), and in the sound lists.
-- **Pictures:** an entry of another type (JPEG with a mask) replaced by a PNG entry.
+- **Pictures:** an entry of another type (JPEG with a mask) replaced by a PNG entry. Checked in 10.5 (round G), for
+  a BMP and a JPEG with a mask.
 
 ### 10.1: Detection and `inspect`
 
@@ -150,7 +157,8 @@ the engine's source can answer a question, it's read first, and the game confirm
 - **Shown `.xtx` lists:** the music room titles. Done (`NnnMusicListFormat`).
 - **Pictures:** `.gtb`/`.gpk` reader and writer, PNG entries first (the 133 `ta_md7_*`), then the JPEG and
   PACKBMP decoders for the rest. Exported and edited like the other engines' images. Done for the pictures stored
-  as PNG, JPEG or BMP (189 of the 368 interface pictures); the masked kinds are still to do.
+  as PNG or JPEG (173 of the 368 interface pictures), then for the 179 with a mask, offered as PNG and written back
+  as PNG entries, and the 16 plain BMPs, offered as PNG and written back as BMP entries in the engine's order.
 
 ### Later
 
@@ -194,11 +202,24 @@ the engine's source can answer a question, it's read first, and the game confirm
   entries byte for byte; `Gpk/GpkHeader` reads and updates an entry's 64-byte header. All six packs rebuild byte for
   byte.
 - **Pictures as files:** `NnnPictures` lists each pack as a folder named after it (`dwq/sys0.gpk/ta_md7_title01.png`),
-  each picture with the extension of what it stores: `.png`, `.jpg` or `.bmp`. The masked kinds aren't listed yet.
-  An edit keeps its format: a JPEG entry takes a JPEG.
+  a PNG or JPEG with the extension of what it stores, `.png` or `.jpg`, and a plain BMP or a picture with a mask as
+  its whole entry, `.dwq`, the layout of the engine's loose picture files (`GpkHeader.IsConverted`). An edit keeps
+  its format: a JPEG entry takes a JPEG.
+- **Pictures vnt converts:** `Gpk/DwqPicture` decodes a plain BMP (its size from its own BMP header, since many have
+  the note in the entry's), and the BMP, packed BMP and JPEG with a mask, the mask as alpha; `Gpk/DwqPictureFormat`,
+  the engine's image hook, offers a `.dwq` entry as one PNG beside it (`dwq/sys0.gpk/ta_bgm_bt00.png`, through
+  `IImageContainerFormat.PicturePath`, new in Core). An edit goes back as a PNG entry: `PNG`, `PACKTYPE=8A`, zero
+  margins and the PNG's width and height, the header of the game's own 138 PNG entries without margins. A plain
+  BMP edited but left opaque goes back as a BMP entry instead: its own header (the note, or the new width and
+  height where it gives them), then a 24-bit BMP, rows top first and pixels red first, with a negative height.
+  `NnnPictures.BuildPackAsync` takes a `.dwq` as the whole entry, after checking that a PNG entry's header agrees
+  with its PNG, and that a BMP entry reads back.
+- **JPEG:** `Core/Images/Jpeg` decodes baseline JPEG (Huffman, 8-bit, grey or YCbCr at any sampling, restart
+  markers), with the standard library only. It refuses progressive, lossless, arithmetic-coded and 12-bit files.
 - **Interface pictures:** every picture of `sys0` (packs whose name starts with `sys`), and those the interface names
   in the other packs: the words of every settings file, and the symbols of the back scripts they name
-  (`backScriptName`). 368 in MinDeaD BlooD, 189 offered.
+  (`backScriptName`). 368 in MinDeaD BlooD, all offered: 173 as they are, and as PNG 179 with a mask and 16 plain
+  BMPs.
 - **Pictures in patches:** `AssignPatchArchives` maps a picture to its pack, and `NnnFiles.BuildAsync` rebuilds the
   pack and writes its new `.gtb` beside it. The build names the index as a companion
   (`ArchiveBuildResult.Companions`), and `Repacker` adds it to the patch's files, so `install` and `uninstall`
@@ -206,7 +227,8 @@ the engine's source can answer a question, it's read first, and the game confirm
 - **Music room titles:** `NnnMusicListFormat` offers the first word of each 8-word track of
   `nya/listenbgmlist.xtx` as a `system` line (`nya/listenbgmlist.xtx#1`), written as one word like the settings
   texts. 27 in MinDeaD BlooD.
-- **`inspect`:** a Pictures section with the packs, their kinds, the interface pictures and how many can be edited.
+- **`inspect`:** a Pictures section with the packs, their kinds, the interface pictures and how many can be edited,
+  and a finding with how many of them have a mask or are plain BMPs, offered as PNG.
 
 ## In the game (2026-12-12)
 
@@ -222,6 +244,7 @@ put back, both checked by hash.
 | D | single-byte mode; codes and a choice in `a01.spt` | Stopped before the choice. |
 | E | single-byte mode; English for every choice and the settings texts, through `import`; one word changed in `op.spt` and `a01.spt` so a choice shows first | Questions in yellow from `%#Y`, options in white, whole. A 47-character option fits: options have 48 columns, which `validate` now checks. The backlog's English heading (its underscores shown), the red rule, `Choice` in pink, and the picked option in orange. |
 | F | round E's lines, through `import` and `repack`: the settings screen (`bg_md7_config1` in `bg0`) and the quit question (`ta_md7_dialog01` in `sys0`) edited as PNG, and the 27 music titles in English | Both pictures from their rebuilt packs, every label in place. The music room draws the titles as text, eight at a time, with their underscores; `&` and brackets show. It centres each title on a point left of the list's middle, so one over about 23 characters runs past the list's left edge (30 reached 8 pixels from the window's). The system menu (`データセーブ (S)` …) is another `sys0` PNG, still Japanese. |
+| G | no lines; through `import` and `repack`, the title logo (`ta_title_pt18`, a BMP with a mask) and copyright line (`ta_title_pt19`, a JPEG with a mask) in `ta0` recoloured green, alpha unchanged, as PNG entries | Both green on the title screen, their soft edges and glow blending into the background, no box. Found by their opaque pixels at the same place as the originals in an unpatched capture: the logo at 34,11, the line at 540,566. The unpatched logo is red where vnt read it blue, which showed the 24-bit order (see [Masked pictures](#masked-pictures-from-the-engines-source)). The music room's buttons are PNGs (`ta_md7_bgm_*`), not the masked `ta_bgm_bt00`. |
 
 - **From the engine's source** (read only): in single-byte mode a code is `#` and one byte: the colours `B U R P G C
   Y W O`, pink `h`, and a few other letters; an unknown code drops `#` and its byte. A settings file is read as
@@ -230,8 +253,8 @@ put back, both checked by hash.
 
 ## Masked pictures (from the engine's source)
 
-The 179 interface pictures vnt can't offer yet are BMPs, packed BMPs and JPEGs with a mask. The engine's public
-source (`nyanPictureLib/Picture.cpp`, read for this, not run) says how it loads them:
+179 of the interface pictures are BMPs, packed BMPs and JPEGs with a mask. The engine's public source
+(`nyanPictureLib/Picture.cpp`, read for this, not run) says how it loads them:
 
 - **Per entry:** `CPicture::LoadDWQ` reads the 64-byte header of each entry it loads. The character after
   `PACKTYPE=` (0x39) picks the kind: 2 BMP with a mask, 3 packed BMP with a mask, 5 JPEG, 7 JPEG with a mask, 8 PNG,
@@ -245,9 +268,51 @@ source (`nyanPictureLib/Picture.cpp`, read for this, not run) says how it loads 
 - **JPEG:** the engine's own decoder, for baseline JPEG only (`SOF0`, `DHT`, `DQT`, `DRI`, `SOS`).
 - **PNG:** read with libpng; its alpha, or its transparent colour, becomes the mask. The width and height come from
   the header (0x24, 0x28), not from the PNG, so the two must agree.
-- **So a PNG can stand in for a masked picture:** nothing outside the entry records its kind. The plan is to decode
-  the masked kinds to PNG with the mask as alpha for editing, and write an edit back as a PNG entry (`PACKTYPE=8A`,
-  zero margins, the PNG's size), then check in the game that a masked button drawn from a PNG looks the same.
+- **So a PNG can stand in for a masked picture:** nothing outside the entry records its kind. vnt decodes the
+  masked kinds to PNG with the mask as alpha for editing, and writes an edit back as a PNG entry (`PACKTYPE=8A`,
+  zero margins, the PNG's size).
+
+What the packs showed, with probes of our own (Python, in the session's scratchpad) and the tests:
+
+- **Rows in file order:** packed pictures, masks and the BMPs with a mask all store their top row first, whatever
+  the sign of the BMP header's height; the engine ignores it. Three checks agree: for all 179, the rows and columns
+  each mask leaves empty are the header's margins (which the game's own tool worked out); the text in
+  `ta_dialogbt01` (`Ok`) and `ta_bgm_bt00` (`Pause`, `Stop`) reads upright; and a probe flipping by the sign got
+  neither.
+- **Zero runs** stop at the row's end, and a count of 0 is no pixels. Each row is XORed with the rebuilt row above.
+- **BMP with a mask (2A):** 24-bit in this game, the mask right after its rows (the data's size is the pixel offset
+  plus the rows).
+- **Red first:** the engine reads a 24-bit pixel's bytes as red, green, blue (`LoadDWQData`), the reverse of an
+  ordinary BMP; palettes are an ordinary BMP's, blue first, and a mask's opacity is its palette's red. Read the
+  ordinary way, the title logo `ta_title_pt18` comes out blue; the game draws it red. Our probe had made the same
+  mistake, so it agreed with vnt: only the game's screen showed it.
+- **JPEG with a mask (7A):** every JPEG in the game is baseline, 4:4:4, with restart markers. vnt's colours are
+  within 3 of Windows' own decoder (GDI+), 97.5% of samples equal, on the 12 interface ones.
+- **Margins:** the only entries whose mask's empty edges aren't their margins are story pictures (`ta050101`–`120`,
+  JPEG with a mask, and `ta_guneffect14`/`15`).
+- **Probed independently:** all 167 BMP and packed-BMP interface pictures vnt writes match a Python decoder of the
+  packs pixel for pixel; `MindeadBloodTests` keeps four of them by SHA-256, and four pixels of the JPEG copyright
+  line.
+
+## Plain BMPs
+
+16 interface pictures, all in `sys0`, are plain BMPs (`PACKTYPE=0`); the packs have 231 in all. The engine reads them
+as it reads a BMP with a mask, without the mask: `LoadDWQData` takes the rows in file order and a 24-bit pixel red
+first.
+
+- **The 16:** all 8-bit with a palette, so only the row order differs from an ordinary BMP: `area_effect01`–`06`
+  (976×130) give a negative height and open upright anywhere, the other ten a positive one, which an image editor
+  takes as bottom first, so they'd open upside down. The 6 BMPs of 24 bits are story pictures, not interface ones.
+- **Headers:** nine have the note `IF PACKTYPE==0  CUT THIS 64 BYTETHEN REMAKE BMP` over the first 0x30 bytes, so
+  the width and height come from the BMP's own header; `spfont24` and the six `area_effect` ones have `BMP` and the
+  width and height at 0x24, 0x28, and spaces where the size would be. Each BMP runs to the entry's end.
+- **Read top first,** they come out upright: the words of `old` (`Old Data`) and `bad`, the heart, drop and cat of
+  `spfont24`. A Python probe agrees with vnt for all 16; `MindeadBloodTests` keeps five by SHA-256.
+- **Written back** as a BMP entry when the edit is opaque, so the engine loads it as it loaded the original, with no
+  mask: a 24-bit BMP, rows top first and red first, which its negative height makes upright to an ordinary reader
+  too. An edit with transparency goes back as a PNG entry, whose alpha becomes a mask, as for the masked pictures.
+- **Not seen in the game:** no settings file or script names any of the 16, so they're drawn by name from the
+  program, or not at all; `bad`, `old` and `error` look like the save screen's marks for a slot it can't load.
 
 ## Risks
 
@@ -256,9 +321,11 @@ source (`nyanPictureLib/Picture.cpp`, read for this, not run) says how it loads 
    those keys added.
 2. **Long English lines.** 4–5 rows of 48 columns is less room than the Japanese, and messages can't be split yet.
 3. **Names tied to voices:** settled. Voices are named in their own records, not by the displayed name.
-4. **Picture formats.** JPEG and PACKBMP decoders are new code; writing back as PNG depends on the engine taking it.
-   The engine's source says it reads the type per entry, so a PNG can stand in for a masked entry, its alpha as the
-   mask, but that is unchecked in the game.
+4. **Picture formats:** settled for the pictures with a mask. The game draws a PNG entry in place of a BMP or JPEG
+   with a mask, in the same place, its alpha as the mask (round G). The decoders are new code, checked against the
+   game's screen, Windows' JPEG decoder and a probe of our own. A plain BMP written back as a 24-bit BMP entry
+   follows the engine's source and the 24-bit order round G showed, but no plain BMP has been seen in the game (see
+   [Plain BMPs](#plain-bmps)).
 5. **Other games.** Only one game has been looked at; other SystemNNN games may use other script layouts.
 6. **Leads from another game.** VNTools' advice comes from Mugen Kairou 2 and a newer build of the engine. Single-byte
    mode held in this game's 2010 build; `?` for a space in settings didn't.

@@ -184,7 +184,32 @@ Plain Shift-JIS, mostly comma-separated:
   `backlog.fxf`, `config.fxf` and `listenBGM.fxf` name (`backScriptName md7_backscript`). That is 17 of `bg0`
   (among them `bg_md7_config1`, the settings screen with its labels drawn in), 2 of `ev0` and 24 of `ta0`; a
   separate probe of the same files found the same 43. `bg_ce_main01`–`03` in `bg0` are story pictures no setting
-  names. Of the 368, vnt offers the 189 stored as PNG, JPEG or BMP; 179 have a mask.
+  names. vnt offers all 368: the 173 stored as PNG or JPEG as they are, and as PNG the 179 with a mask (137 packed
+  BMP and 20 BMP in `sys0`; 8 packed BMP, 2 BMP and 12 JPEG in `ta0`), the mask as alpha, and the 16 plain BMPs of
+  `sys0`.
+- **Masked pictures, as the packs store them:** rows top first in the file, whatever the BMP header's height says
+  (the engine ignores its sign), for packed pictures, masks and BMPs with a mask alike. For all 179 interface
+  pictures the mask's empty edges are the header's margins, and the text in `ta_dialogbt01` and `ta_bgm_bt00` reads
+  upright. The BMPs with a mask are 24-bit, each pixel red, green, blue (the reverse of an ordinary BMP: the
+  engine's `LoadDWQData` reads them so, and the game draws the title logo red that way, blue the ordinary way);
+  palettes are ordinary. The JPEGs are baseline 4:4:4 with restart markers. The details are in the phase plan's
+  [Masked pictures](../PHASE-10-SYSTEMNNN.md#masked-pictures-from-the-engines-source).
+- **Plain BMP entries are read the same way** (`PACKTYPE=0`): rows top first, whatever the height's sign, and a
+  24-bit pixel red first. The 16 of the interface, all in `sys0`, are 8-bit with a palette, so only their rows
+  differ from an ordinary BMP: ten give a positive height, so an image editor would open them upside down, while
+  `area_effect01`–`06` give a negative one. Read top first, `old` and `bad` show `Old Data` upright and `spfont24`
+  its symbols (a heart, a drop, a cat); a probe of our own agrees for all 16. vnt offers them as PNG and writes an
+  opaque edit back as a 24-bit BMP entry in the engine's order. Nine have the note `IF PACKTYPE==0  CUT THIS 64
+  BYTETHEN REMAKE BMP` for a header; `spfont24` and the `area_effect` ones have `BMP` with the width and height.
+  No settings file or script names any of them, so none was checked in the game. See the phase plan's
+  [Plain BMPs](../PHASE-10-SYSTEMNNN.md#plain-bmps).
+- **Which masked pictures the Complete Edition draws:** the settings name only four (`ta_selectmes01`, the
+  choices' cursor, in `selectmessage.fxf`; `ta_card`, `ta_congra` and `ta_title_bt99` for the mini game and the
+  scene selection). The scripts name more: `title.spt` the logo `ta_title_pt18` (a BMP with a mask) and the
+  copyright line `ta_title_pt19` (a JPEG with a mask), `op.spt` the logo too, `bgm.spt`, `cgview.spt` and
+  `sceneview.spt` the gallery's `ta_bgm_pt*`, `ta_cg_pt*` and `ta_scene_pt*`. The music room's buttons aren't
+  masked: `listenBGM.fxf` names PNGs (`ta_md7_bgm_play01` …), and the older `ta_bgm_bt00` set (a packed BMP with a
+  mask) isn't shown.
 - **The Complete Edition's interface** is 133 `ta_md7_*` PNG pictures in `sys0` (and 3 in `ta0`). Many have
   Japanese drawn in: title buttons (6), the system menu (12), config buttons (56), dialogs, save and load, the
   gallery (8), the backlog.
@@ -251,9 +276,10 @@ settings.
 | D | single-byte mode; codes and a choice in `a01.spt` | Stopped before reaching the choice. |
 | E | single-byte mode; English for every choice and question, and the settings texts, through `import`; two one-word test edits (below) | The questions in yellow from `%#Y`, the options in white, every letter whole. A 47-character option ends just inside the window. The backlog: the heading `...The_world_is_full_of_blood_and_lust...` in orange, the red rule of 48 `-` across, each choice as `Choice` in pink, its question, and its options with the one picked in orange. |
 | F | round E's lines; `bg_md7_config1` (`bg0`) and `ta_md7_dialog01` (`sys0`) edited as PNG, through `export`, `import` and `repack`; the 27 music titles in English | The settings screen with every label in English, and the quit question in English, both from their rebuilt packs and `.gtb` indexes. The music room's titles drawn as text, eight at a time, underscores shown, `&` and brackets too; the last line's extra word shifts nothing. Titles are centred on a point left of the list's middle (x ≈ 158 − 5 × length), so one over about 23 characters runs past the list's left edge: `Mad_Concerto_for_the_Ruler` (26) by 15 pixels, a 30-character title to 8 pixels from the window's edge. The music room's buttons (Play, Stop, Pause, Close, Back) are English already. The system menu (`データセーブ (S)` …) is a Japanese `sys0` PNG. |
+| G | no lines; the title logo `ta_title_pt18` (a BMP with a mask) and copyright line `ta_title_pt19` (a JPEG with a mask) in `ta0` recoloured green with their alpha unchanged, through `export`, `import` and `repack`, written as PNG entries; first `ta_bgm_bt00` in `sys0` | The title screen draws both green, their soft edges and glow over the background, no box. Their opaque pixels sit where the originals' do in an unpatched capture: the logo at 34,11, the line at 540,566 (the title is animated, with a haze over the logo, so compared by the closest match). The unpatched logo is red, where vnt had read it blue: the 24-bit order above. `ta_bgm_bt00` didn't show: the music room's buttons are PNGs (`ta_md7_bgm_*`, named in `listenBGM.fxf`). |
 
 - **Afterwards:** `vnt uninstall`. After rounds A–D the save folder was put back from a copy, checked by hash;
-  rounds E and F were played by hand, F with screenshots of the game's window.
+  rounds E and F were played by hand, F with screenshots of the game's window, and G the same.
 - **What vnt took from it:** patches switch to single-byte mode; translations are plain ASCII without `#`; codes
   are written as letters; the settings files' texts are translated; and test patches go into the first script the
   game plays (`spt/project.xtx`'s order).
@@ -263,6 +289,7 @@ settings.
 - **The `config.fxf` texts:** whether the settings screen draws them.
 - **ASCII in the sound lists** (`bgmlist.xtx`, `selist.xtx`, `nya\configse.xtx`, `nya\systemse.xtx`). The music
   room's titles are checked (round F).
-- **Pictures:** whether an entry can change type (a JPEG with a mask written back as a PNG), and which old pictures
-  the Complete Edition shows.
+- **Pictures:** which old pictures the Complete Edition shows, beyond those its settings and scripts name. An entry
+  can change type: round G. A plain BMP written back as a BMP entry hasn't been seen in the game: none of the 16 is
+  named for a screen.
 - **`nnnConfig2.exe`:** its font choice, and its own Japanese text.

@@ -51,14 +51,27 @@ public sealed class NnnPicturesTests
             {
                 "spt/a01.spt", "spt/back.spt", "init2/config.fxf",
                 "dwq/bg0.gpk/bg_config.png", "dwq/bg0.gpk/bg_story.png", "dwq/bg0.gpk/bg_warning.jpg",
-                "dwq/sys0.gpk/title.png", "dwq/sys0.gpk/notice.jpg", "dwq/sys0.gpk/effect.bmp",
+                "dwq/sys0.gpk/title.png", "dwq/sys0.gpk/notice.jpg", "dwq/sys0.gpk/effect.dwq", "dwq/sys0.gpk/button.dwq",
             },
             reader.Entries.Select(e => e.Path).ToArray(),
-            "The picture with a mask isn't offered: vnt can't read it yet.");
-        using var bmp = new MemoryStream();
-        reader.ExtractAsync(reader.Entries.Single(e => e.Path == "dwq/sys0.gpk/effect.bmp"), bmp, CancellationToken.None).GetAwaiter().GetResult();
-        CollectionAssert.AreEqual(Effect, bmp.ToArray());
+            "The BMP and the picture with a mask are their whole entries, which the image hook reads.");
+        byte[] Extract(string path)
+        {
+            using var file = new MemoryStream();
+            reader.ExtractAsync(reader.Entries.Single(e => e.Path == path), file, CancellationToken.None).GetAwaiter().GetResult();
+            return file.ToArray();
+        }
+
         Assert.AreEqual(Title.Length, reader.Entries.Single(e => e.Path == "dwq/sys0.gpk/title.png").Size);
+        byte[] pack = File.ReadAllBytes(Dwq("sys0.gpk"));
+        GpkPack index = GpkPack.Read(File.ReadAllBytes(Dwq("sys0.gtb")), pack.Length);
+        foreach (string name in new[] { "effect", "button" })
+        {
+            GpkEntry entry = index.Entries.Single(e => e.Name == name);
+            CollectionAssert.AreEqual(pack.AsSpan((int)entry.Offset, (int)entry.Length).ToArray(), Extract($"dwq/sys0.gpk/{name}.dwq"));
+        }
+
+        CollectionAssert.AreEqual(Effect, Extract("dwq/sys0.gpk/effect.dwq")[GpkHeader.Size..]);
     }
 
     [TestMethod]
@@ -67,7 +80,8 @@ public sealed class NnnPicturesTests
         var engine = new SystemNNNEngine();
 
         Assert.IsTrue(engine.IsUiImage(_game, "dwq/sys0.gpk/title.png"));
-        Assert.IsTrue(engine.IsUiImage(_game, "dwq/sys0.gpk/effect.bmp"), "Every picture of the system pack.");
+        Assert.IsTrue(engine.IsUiImage(_game, "dwq/sys0.gpk/effect.dwq"), "Every picture of the system pack, a BMP for the image hook.");
+        Assert.IsTrue(engine.IsUiImage(_game, "dwq/sys0.gpk/button.dwq"), "One with a mask, for the image hook.");
         Assert.IsTrue(engine.IsUiImage(_game, "dwq/bg0.gpk/bg_config.png"), "The back script draws it.");
         Assert.IsTrue(engine.IsUiImage(_game, "dwq/bg0.gpk/bg_warning.jpg"), "A settings file names it, in sys\\.");
         Assert.IsFalse(engine.IsUiImage(_game, "dwq/bg0.gpk/bg_story.png"), "Story art.");
@@ -132,6 +146,59 @@ public sealed class NnnPicturesTests
     }
 
     [TestMethod]
+    public async Task AnEditedPictureWithAMask_GoesIntoItsPack_AsAPngEntry()
+    {
+        string build = Path.Combine(_game, "build", "dwq");
+        Directory.CreateDirectory(build);
+        var edited = new Core.Images.RgbaImage(12, 5, [.. Enumerable.Range(0, 60).SelectMany(i => new byte[] { 9, (byte)i, 9, (byte)(i * 4) })]);
+        byte[] original = File.ReadAllBytes(Dwq("sys0.gpk"));
+        GpkPack before = GpkPack.Read(File.ReadAllBytes(Dwq("sys0.gtb")), original.Length);
+        GpkEntry button = before.Entries.Single(e => e.Name == "button");
+
+        // What repack does: the image hook writes the entry that takes the picture's place, and the pack takes it whole.
+        Core.Images.IImageContainer container = SystemNNNEngine.DwqPictures.Open(original.AsSpan((int)button.Offset, (int)button.Length).ToArray());
+        string dwq = Path.Combine(_game, "button.dwq");
+        File.WriteAllBytes(dwq, container.Replace(new Dictionary<string, Core.Images.RgbaImage> { [container.Pictures[0]] = edited }));
+        await new SystemNNNEngine().Archive!.BuildAsync(
+            Path.Combine(build, "sys0.gpk"), [new PackFile("dwq/sys0.gpk/button.dwq", dwq)], Dwq("sys0.gpk"), _game, CancellationToken.None);
+
+        byte[] pack = File.ReadAllBytes(Path.Combine(build, "sys0.gpk"));
+        GpkPack rebuilt = GpkPack.Read(File.ReadAllBytes(Path.Combine(build, "sys0.gtb")), pack.Length);
+        GpkEntry entry = rebuilt.Entries.Single(e => e.Name == "button");
+        GpkHeader header = GpkHeader.Read(pack.AsSpan((int)entry.Offset));
+        Assert.AreEqual((GpkKind.Png, 12, 5), (header.Kind, header.Width, header.Height));
+        CollectionAssert.AreEqual(
+            edited.Pixels, Core.Images.Png.Decode(pack.AsSpan((int)entry.Offset + GpkHeader.Size, header.DataSize)).Pixels, "The PNG, its alpha the mask.");
+        foreach (string name in new[] { "title", "notice", "effect" })
+        {
+            GpkEntry was = before.Entries.Single(e => e.Name == name), now = rebuilt.Entries.Single(e => e.Name == name);
+            CollectionAssert.AreEqual(original.AsSpan((int)was.Offset, (int)was.Length).ToArray(), pack.AsSpan((int)now.Offset, (int)now.Length).ToArray(), $"{name} is as it was.");
+        }
+    }
+
+    [TestMethod]
+    public async Task AnEditedBmp_GoesIntoItsPack_AsABmpEntry()
+    {
+        string build = Path.Combine(_game, "build", "dwq");
+        Directory.CreateDirectory(build);
+        var edited = new Core.Images.RgbaImage(5, 2, [.. Enumerable.Range(0, 10).SelectMany(i => new byte[] { 250, (byte)(i * 20), 3, 255 })]);
+        byte[] original = File.ReadAllBytes(Dwq("sys0.gpk"));
+        GpkEntry effect = GpkPack.Read(File.ReadAllBytes(Dwq("sys0.gtb")), original.Length).Entries.Single(e => e.Name == "effect");
+
+        Core.Images.IImageContainer container = SystemNNNEngine.DwqPictures.Open(original.AsSpan((int)effect.Offset, (int)effect.Length).ToArray());
+        string dwq = Path.Combine(_game, "effect.dwq");
+        File.WriteAllBytes(dwq, container.Replace(new Dictionary<string, Core.Images.RgbaImage> { [container.Pictures[0]] = edited }));
+        await new SystemNNNEngine().Archive!.BuildAsync(
+            Path.Combine(build, "sys0.gpk"), [new PackFile("dwq/sys0.gpk/effect.dwq", dwq)], Dwq("sys0.gpk"), _game, CancellationToken.None);
+
+        byte[] pack = File.ReadAllBytes(Path.Combine(build, "sys0.gpk"));
+        GpkEntry entry = GpkPack.Read(File.ReadAllBytes(Path.Combine(build, "sys0.gtb")), pack.Length).Entries.Single(e => e.Name == "effect");
+        byte[] rebuilt = pack.AsSpan((int)entry.Offset, (int)entry.Length).ToArray();
+        CollectionAssert.AreEqual(GpkBuilder.BmpNoteHeader(), rebuilt[..GpkHeader.Size], "The game's note stays.");
+        CollectionAssert.AreEqual(edited.Pixels, DwqPicture.Decode(rebuilt).Pixels);
+    }
+
+    [TestMethod]
     public async Task APatch_TakesAPictureOnlyInTheFormatItsStoredIn()
     {
         string jpg = Path.Combine(_game, "title.png");
@@ -148,6 +215,31 @@ public sealed class NnnPicturesTests
         VntException masked = await Assert.ThrowsExactlyAsync<VntException>(() =>
             archive.BuildAsync(output, [new PackFile("dwq/sys0.gpk/button.png", jpg)], Dwq("sys0.gpk"), _game, CancellationToken.None));
         StringAssert.Contains(masked.Message, "doesn't store button as a PNG file");
+        VntException notMasked = await Assert.ThrowsExactlyAsync<VntException>(() =>
+            archive.BuildAsync(output, [new PackFile("dwq/sys0.gpk/title.dwq", jpg)], Dwq("sys0.gpk"), _game, CancellationToken.None));
+        StringAssert.Contains(notMasked.Message, "doesn't store title as a DWQ file");
+        VntException bmp = await Assert.ThrowsExactlyAsync<VntException>(() =>
+            archive.BuildAsync(output, [new PackFile("dwq/sys0.gpk/effect.bmp", jpg)], Dwq("sys0.gpk"), _game, CancellationToken.None));
+        StringAssert.Contains(bmp.Message, "doesn't store effect as a BMP file");
+
+        // An entry for the picture with a mask whose header doesn't match its PNG, or that isn't an entry at all.
+        string dwq = Path.Combine(_game, "button.dwq");
+        byte[] png = GpkBuilder.PngFile(4, 4);
+        File.WriteAllBytes(dwq, [.. GpkBuilder.Header("PNG", "8A", png.Length, 5, 4), .. png]);
+        VntException mismatched = await Assert.ThrowsExactlyAsync<VntException>(() =>
+            archive.BuildAsync(output, [new PackFile("dwq/sys0.gpk/button.dwq", dwq)], Dwq("sys0.gpk"), _game, CancellationToken.None));
+        StringAssert.Contains(mismatched.Message, "whose header doesn't match its PNG");
+        File.WriteAllBytes(dwq, png);
+        VntException junk = await Assert.ThrowsExactlyAsync<VntException>(() =>
+            archive.BuildAsync(output, [new PackFile("dwq/sys0.gpk/button.dwq", dwq)], Dwq("sys0.gpk"), _game, CancellationToken.None));
+        StringAssert.Contains(junk.Message, "isn't a picture entry");
+
+        // A BMP entry for the BMP whose BMP is cut short.
+        string effect = Path.Combine(_game, "effect.dwq");
+        File.WriteAllBytes(effect, [.. GpkBuilder.BmpNoteHeader(), .. Effect[..^2]]);
+        VntException cut = await Assert.ThrowsExactlyAsync<VntException>(() =>
+            archive.BuildAsync(output, [new PackFile("dwq/sys0.gpk/effect.dwq", effect)], Dwq("sys0.gpk"), _game, CancellationToken.None));
+        StringAssert.Contains(cut.Message, "is a BMP entry vnt can't read back: its picture is cut short");
     }
 
     [TestMethod]
@@ -179,7 +271,13 @@ public sealed class NnnPicturesTests
         string rows = string.Join("\n", report.Sections.SelectMany(s => s.Rows).Select(r => $"{r.Label}: {r.Value}"));
         StringAssert.Contains(rows, "Picture packs: 2 in dwq (.gtb and .gpk), with 7 pictures");
         StringAssert.Contains(rows, "Kinds: 3 PNG, 2 JPEG, 1 BMP, 1 packed BMP with a mask");
-        StringAssert.Contains(rows, "Interface: 6 pictures in bg0, sys0; 5 to edit");
-        Assert.IsTrue(report.Findings.Any(f => f.StartsWith("1 interface picture is stored with a mask", StringComparison.Ordinal)), string.Join("\n", report.Findings));
+        StringAssert.Contains(rows, "Interface: 6 pictures in bg0, sys0; 6 to edit");
+        Assert.IsTrue(
+            report.Findings.Any(f =>
+                f.StartsWith("2 interface pictures are stored in the engine's own ways: 1 with a mask", StringComparison.Ordinal)
+                && f.Contains("and 1 as a plain BMP,", StringComparison.Ordinal)
+                && f.Contains("offers each as a PNG", StringComparison.Ordinal)),
+            string.Join("\n", report.Findings));
+        Assert.IsFalse(report.Findings.Any(f => f.Contains("doesn't know", StringComparison.Ordinal)), "Every kind is known.");
     }
 }

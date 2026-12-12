@@ -81,13 +81,19 @@ public sealed class SystemNNNEngine : IEngine
 
     /// <summary>
     /// The pictures of the game's interface in its packs (<see cref="NnnPictures.IsInterface"/>): every picture of the
-    /// system pack, and those the interface names in the others. Only the pictures vnt can read are offered.
+    /// system pack, and those the interface names in the others. Only the pictures vnt can read are offered: a PNG or
+    /// JPEG file, or a BMP or an entry with a mask (<see cref="DwqPictures"/>).
     /// </summary>
     public bool IsUiImage(string? archivePath, string entryPath) =>
         archivePath is not null
         && NnnPictures.PackOf(entryPath) is { } pack
-        && Core.Images.ImageInfo.HasImageExtension(entryPath)
+        && (Core.Images.ImageInfo.HasImageExtension(entryPath) || DwqPictures.CanHandle(entryPath))
         && NnnPictures.IsInterface(pack, Path.GetFileNameWithoutExtension(entryPath), NamedByTheInterface(archivePath));
+
+    /// <summary>The BMPs and the pictures stored with a mask, each offered as a PNG as the engine reads it, a mask as its alpha.</summary>
+    internal static readonly Gpk.DwqPictureFormat DwqPictures = new();
+
+    public IReadOnlyList<Core.Images.IImageContainerFormat> ImageContainers { get; } = [DwqPictures];
 
     /// <summary>The picture names each game folder's interface uses (<see cref="NnnPictures.NamedByTheInterface"/>), read once per folder.</summary>
     internal IReadOnlySet<string> NamedByTheInterface(string gameDirectory) =>
