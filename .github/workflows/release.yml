@@ -7,9 +7,9 @@
 #   commit it before tagging.
 # - A tag with a suffix, such as v0.7.0-beta.1, makes a pre-release.
 # - Tests aren't run here: run them locally before tagging.
-# - The release holds vnt-<version>-win-x64.zip and its SHA-256. The zip has vnt.exe, the app in app\, LICENSE and
-#   THIRD-PARTY-NOTICES.md, which ships with them because GARbro's and the Windows App SDK's licenses ask for their
-#   notices in every copy.
+# - The release holds vnt-<version>-win-x64.zip and its SHA-256. The zip is the folder Vnt.Cli's publish lays out:
+#   vnt.exe, the app in app\, LICENSE and THIRD-PARTY-NOTICES.md, which ships with them because GARbro's and the
+#   Windows App SDK's licenses ask for their notices in every copy.
 # - Both programs are checked before anything is released: vnt.exe prints its version, and the app passes its smoke
 #   test in the unzipped layout, so it finds vnt.exe's folder.
 # - The release notes list the commits since the previous release.
@@ -70,12 +70,21 @@ jobs:
           }
           Add-Content -Path $env:GITHUB_ENV -Value "VNT_VERSION=$version"
 
-      - name: Publish vnt.exe
-        # ContinuousIntegrationBuild: file paths in the embedded symbols start at the repository, not the runner's folder.
+      - name: Publish vnt.exe and the app
+        # Vnt.Cli's publish also publishes the app into app\ and adds LICENSE and THIRD-PARTY-NOTICES.md, so its
+        # folder is the release. ContinuousIntegrationBuild: file paths in the embedded symbols start at the
+        # repository, not the runner's folder.
         run: dotnet publish src/Vnt.Cli -c Release -r win-x64 -p:ContinuousIntegrationBuild=true
 
-      - name: Publish the app
-        run: dotnet publish src/Vnt.App -c Release -p:ContinuousIntegrationBuild=true
+      - name: Lay out the release
+        # A copy of the publish folder, taken before anything runs there, so nothing vnt.exe writes gets into the zip.
+        run: |
+          $staging = Join-Path $env:RUNNER_TEMP "vnt-$env:VNT_VERSION-win-x64"
+          Copy-Item -Path artifacts/publish/Vnt.Cli/release_win-x64 -Destination $staging -Recurse
+          Add-Content -Path $env:GITHUB_ENV -Value "VNT_STAGING=$staging"
+          $files = Get-ChildItem $staging -Recurse -File
+          "{0} files, {1:N0} MB" -f $files.Count, (($files | Measure-Object Length -Sum).Sum / 1MB)
+          Get-ChildItem $staging | Format-Table Name, Length
 
       - name: Check that vnt.exe runs
         run: |
@@ -83,17 +92,6 @@ jobs:
           if ($printed -ne $env:VNT_VERSION) {
             throw "vnt.exe --version printed '$printed', not $env:VNT_VERSION."
           }
-
-      - name: Lay out the release
-        run: |
-          $staging = Join-Path $env:RUNNER_TEMP "vnt-$env:VNT_VERSION-win-x64"
-          New-Item -ItemType Directory -Path $staging | Out-Null
-          Copy-Item -Path artifacts/publish/Vnt.Cli/release_win-x64/vnt.exe, LICENSE, THIRD-PARTY-NOTICES.md -Destination $staging
-          Copy-Item -Path artifacts/publish/Vnt.App/release_win-x64 -Destination (Join-Path $staging app) -Recurse
-          Add-Content -Path $env:GITHUB_ENV -Value "VNT_STAGING=$staging"
-          $files = Get-ChildItem $staging -Recurse -File
-          "{0} files, {1:N0} MB" -f $files.Count, (($files | Measure-Object Length -Sum).Sum / 1MB)
-          Get-ChildItem $staging | Format-Table Name, Length
 
       - name: Check that the app starts
         # In a copy, so the settings it writes stay out of the zip.

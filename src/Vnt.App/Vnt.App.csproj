@@ -3,7 +3,9 @@
     vnt-app.exe, the desktop app (WinUI 3). It calls vnt's libraries directly and never runs vnt.exe.
     Plan: dev-docs/PHASE-9-DESKTOP-APP.md.
 
-    It ships unpackaged and self-contained, in an app\ folder beside vnt.exe:
+    It ships unpackaged and self-contained, in an app\ folder beside vnt.exe. Vnt.Cli's publish publishes it there:
+      dotnet publish src/Vnt.Cli -c Release -r win-x64
+    Publishing it on its own still works, into its own folder:
       dotnet publish src/Vnt.App -c Release
   -->
   <PropertyGroup>

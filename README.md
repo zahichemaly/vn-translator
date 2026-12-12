@@ -70,14 +70,14 @@ Requires the .NET 10 SDK (`winget install Microsoft.DotNet.SDK.10`). From the re
 dotnet build                                       # build everything
 dotnet test                                        # run the tests
 dotnet run --project src/Vnt.Cli -- --help         # run vnt from source
-dotnet publish src/Vnt.Cli -c Release -r win-x64   # publish vnt.exe
-dotnet publish src/Vnt.App -c Release              # publish the desktop app
+dotnet publish src/Vnt.Cli -c Release -r win-x64   # publish vnt.exe and the desktop app
 ```
 
-- **Published exe:** one self-contained file of about 14 MB in `artifacts/publish/Vnt.Cli/release_win-x64/`. It
-  carries a trimmed, compressed copy of the .NET runtime, so it runs on a PC without .NET.
-- **Published app:** a self-contained folder of about 83 MB in `artifacts/publish/Vnt.App/release_win-x64/`, which
-  ships as `app\` next to `vnt.exe`.
+- **The published folder** is `artifacts/publish/Vnt.Cli/release_win-x64/`, laid out as the release zip: `vnt.exe`,
+  the app in `app\`, the license and the third-party notices. Add `-p:PublishApp=false` for `vnt.exe` alone.
+- **`vnt.exe`:** one self-contained file of about 14 MB. It carries a trimmed, compressed copy of the .NET runtime, so
+  it runs on a PC without .NET.
+- **The app:** a self-contained folder of about 83 MB, `app\`.
 - **Real-game tests** run on the games listed in `tests/games.json` and skip any that aren't on the PC.
 - **Standard library only:** `vnt.exe` and the libraries use no NuGet packages. The app uses the Windows App SDK
   (WinUI 3), and nothing else. MSTest is used in tests only.
@@ -106,8 +106,8 @@ git tag v0.7.0
 git push origin v0.7.0
 ```
 
-The [release workflow](.github/workflows/release.yml) publishes `vnt.exe` and the app, checks that both start, and
-creates the GitHub release, with a zip of the exe, the app in `app\`, the license and the third-party notices. It
+The [release workflow](.github/workflows/release.yml) runs the publish above, checks that both programs start, and
+creates the GitHub release, with a zip of the published folder. It
 doesn't run the tests, so run them first. A tag with a suffix, such as `v0.8.0-beta.1`, makes a pre-release. Run the
 workflow by hand (Actions > Release > Run workflow) to rehearse a release without making one.
 

@@ -109,18 +109,18 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
 & "C:\Program Files\dotnet\dotnet.exe" build
 & "C:\Program Files\dotnet\dotnet.exe" test
 & "C:\Program Files\dotnet\dotnet.exe" publish src/Vnt.Cli -c Release -r win-x64
-& "C:\Program Files\dotnet\dotnet.exe" publish src/Vnt.App -c Release
 ```
 
-- **Published exe:** `artifacts/publish/Vnt.Cli/release_win-x64/vnt.exe`.
-- **Published app:** the folder `artifacts/publish/Vnt.App/release_win-x64/`, which ships as `app\` beside `vnt.exe`.
-  Its build keeps only WinUI's English strings (`KeepOnlyEnglishWinUIStrings` in `Vnt.App.csproj`), and copies the
-  Windows App SDK's license terms and notice from its package (`WindowsAppSDK-license.txt`, `WindowsAppSDK-NOTICE.txt`).
-  `vnt-app.exe --smoke-test <file>` writes what it found and how long it took to start, then closes.
-- **Releases:** pushing a tag such as `v0.7.0` runs `.github/workflows/release.yml`, which publishes `vnt.exe` and the
-  app, checks that `vnt.exe` prints the version and that the app passes its smoke test in the zip's layout, and
-  creates the GitHub release: a zip of `vnt.exe`, the app in `app\`, `LICENSE` and `THIRD-PARTY-NOTICES.md`, and its
-  SHA-256.
+- **Published release:** the publish lays out the release in `artifacts/publish/Vnt.Cli/release_win-x64/`: `vnt.exe`,
+  the app in `app\`, `LICENSE` and `THIRD-PARTY-NOTICES.md`. The app comes from `PublishAppBeside` in
+  `Vnt.Cli.csproj`; `-p:PublishApp=false` publishes `vnt.exe` alone.
+- **The app's publish** keeps only WinUI's English strings (`KeepOnlyEnglishWinUIStrings` in `Vnt.App.csproj`), and
+  copies the Windows App SDK's license terms and notice from its package (`WindowsAppSDK-license.txt`,
+  `WindowsAppSDK-NOTICE.txt`). `vnt-app.exe --smoke-test <file>` writes what it found and how long it took to start,
+  then closes. It writes settings too, so run it in a copy of the folder.
+- **Releases:** pushing a tag such as `v0.7.0` runs `.github/workflows/release.yml`, which runs the publish above,
+  checks that `vnt.exe` prints the version and that the app passes its smoke test in the zip's layout, and creates the
+  GitHub release: a zip of the publish folder, and its SHA-256.
   - **The tag must match `<Version>`** in `Directory.Build.props`, or the workflow stops: bump it and commit first.
   - **No tests run there:** run them before tagging.
   - **A rehearsal:** run the workflow by hand (`workflow_dispatch`) to publish, lay out and check without releasing.
@@ -181,8 +181,8 @@ the translation into a patch the game loads. KiriKiri is the first engine. User 
     array or a list.
   - **No `ObservableCollection` as an `ItemsSource`:** the published app crashed on one, though the analyzer is
     silent and the debug build runs. Bind a list, and give the property a new list when it changes.
-  - **Check the published app:** run `vnt-app.exe --smoke-test <file>` from the publish folder after changing pages;
-    trimming breaks only that build.
+  - **Check the published app:** run `app\vnt-app.exe --smoke-test <file>` in a copy of the publish folder after
+    changing pages; trimming breaks only that build.
   - **Bindings:** `x:Bind` only, never `{Binding}`, which relies on reflection that trimming removes.
 
 ## Skills

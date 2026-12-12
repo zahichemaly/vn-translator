@@ -368,7 +368,8 @@ other engines can be added later without changing the core.
 - **0.8.0** (2026-12-12): the version for SystemNNN, not yet tagged. The release zip's app folder is renamed from
   `bin\` to `app\`, so it says what it holds; the release notes and the Desktop app guide tell 0.7 users to delete
   the old `bin\`. A flat folder sharing one set of DLLs was weighed and turned down: about 12 MB saved, for a custom
-  publish step and about 140 files beside `vnt.exe`.
+  publish step and about 140 files beside `vnt.exe`. `dotnet publish src/Vnt.Cli -c Release -r win-x64` now lays out
+  the whole release folder (`PublishAppBeside` publishes the app into `app\`), and the release workflow zips it.
 
 | Topic | Decision |
 |---|---|

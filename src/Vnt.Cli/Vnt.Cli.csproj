@@ -17,6 +17,20 @@
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
   </PropertyGroup>
 
+  <!--
+    The same publish lays out the release: the desktop app in app\ beside vnt.exe, and the license and notices.
+    The folder is what the release zip holds. -p:PublishApp=false publishes vnt.exe alone.
+  -->
+  <Target Name="PublishAppBeside" AfterTargets="Publish"
+          Condition="'$(RuntimeIdentifier)' != '' and '$(PublishApp)' != 'false'">
+    <PropertyGroup>
+      <_AppPublishDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(PublishDir)', 'app'))</_AppPublishDir>
+    </PropertyGroup>
+    <MSBuild Projects="..\Vnt.App\Vnt.App.csproj" Targets="Publish"
+             Properties="Configuration=$(Configuration);_IsPublishing=true;PublishDir=$(_AppPublishDir)" />
+    <Copy SourceFiles="..\..\LICENSE;..\..\THIRD-PARTY-NOTICES.md" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
+  </Target>
+
   <!-- The commands' work is in Vnt.Workflows; the CLI parses, asks and prints. -->
   <ItemGroup>
     <ProjectReference Include="..\Vnt.Workflows\Vnt.Workflows.csproj" />
