@@ -113,21 +113,24 @@
                         <DataTemplate x:DataType="vm:LineViewModel">
                             <Grid Padding="0,6" ColumnSpacing="12" AutomationProperties.Name="{x:Bind AccessibleName, Mode=OneWay}">
                                 <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="40" />
                                     <ColumnDefinition Width="16" />
                                     <ColumnDefinition Width="120" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="36" />
                                 </Grid.ColumnDefinitions>
-                                <Grid Margin="0,2,0,0" VerticalAlignment="Top">
+                                <!-- The line's position in its script: the same in every filter, so a filtered list shows the gaps. -->
+                                <TextBlock Text="{x:Bind NumberText}" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                <Grid Grid.Column="1" Margin="0,2,0,0" VerticalAlignment="Top">
                                     <FontIcon Glyph="&#xE99A;" FontSize="14" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Visibility="{x:Bind IsMachine, Mode=OneWay}" />
                                     <FontIcon Glyph="&#xE73E;" FontSize="14" Foreground="{ThemeResource SystemFillColorSuccessBrush}" Visibility="{x:Bind IsReviewed, Mode=OneWay}" />
                                     <FontIcon Glyph="&#xE711;" FontSize="14" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Visibility="{x:Bind IsRefusedOrFailed, Mode=OneWay}" />
                                 </Grid>
-                                <TextBlock Grid.Column="1" Text="{x:Bind Who}" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                <TextBlock Grid.Column="2" controls:PlaceholderText.Text="{x:Bind Source}" MaxLines="2" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Grid.Column="3" controls:PlaceholderText.Text="{x:Bind English, Mode=OneWay}" MaxLines="2" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
-                                <StackPanel Grid.Column="4" Margin="0,2,0,0" VerticalAlignment="Top" Orientation="Horizontal" Spacing="4">
+                                <TextBlock Grid.Column="2" Text="{x:Bind Who}" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBlock Grid.Column="3" controls:PlaceholderText.Text="{x:Bind Source}" MaxLines="2" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="4" controls:PlaceholderText.Text="{x:Bind English, Mode=OneWay}" MaxLines="2" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
+                                <StackPanel Grid.Column="5" Margin="0,2,0,0" VerticalAlignment="Top" Orientation="Horizontal" Spacing="4">
                                     <FontIcon Glyph="&#xE70F;" FontSize="13" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Visibility="{x:Bind IsUnsaved, Mode=OneWay}" />
                                     <FontIcon Glyph="&#xEB90;" FontSize="14" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Visibility="{x:Bind HasError, Mode=OneWay}" />
                                     <FontIcon Glyph="&#xE7BA;" FontSize="14" Foreground="{ThemeResource SystemFillColorCautionBrush}" Visibility="{x:Bind HasWarningOnly, Mode=OneWay}" />

@@ -60,8 +60,8 @@ The pages under **Edit** replace a text editor for the project's files.
 - **Lines:** every line of every script in one list, with the selected line edited below it.
   - **Filters:** by script, speaker, status (machine, reviewed, untranslated, refused or failed, with problems, not
     saved) and text, which searches the Japanese, the English and the speaker.
-  - **The list** shows the English the game will show: the reviewed English when there is some, otherwise the
-    translation.
+  - **The list** shows each line's number in its script, counted from 1, and the English the game will show: the
+    reviewed English when there is some, otherwise the translation. A line keeps its number in every filter.
   - **The editor:** the Japanese, with each `{placeholder}` as a button that puts it where the cursor is; the
     **Translation** and, beside it, the **Reviewed** English; and the line's problems, checked again as you type.
   - **Reviewed:** your corrected English, kept beside the translation (such as the AI model's). The game shows it in
