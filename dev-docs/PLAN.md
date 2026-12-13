@@ -365,11 +365,13 @@ other engines can be added later without changing the core.
     `#h`), and every Japanese text translated, the settings files' too, without spaces in those.
   - **Not done:** a plain BMP seen in the game (nothing found names the 16 for a screen), and whether the settings
     screen draws `charaname.xtx`'s names.
-- **0.8.0** (2026-12-12): the version for SystemNNN, not yet tagged. The release zip's app folder is renamed from
+- **0.8.0** (2026-12-12, released 2026-12-13): the version for SystemNNN. The release zip's app folder is renamed from
   `bin\` to `app\`, so it says what it holds; the release notes and the Desktop app guide tell 0.7 users to delete
   the old `bin\`. A flat folder sharing one set of DLLs was weighed and turned down: about 12 MB saved, for a custom
   publish step and about 140 files beside `vnt.exe`. `dotnet publish src/Vnt.Cli -c Release -r win-x64` now lays out
   the whole release folder (`PublishAppBeside` publishes the app into `app\`), and the release workflow zips it.
+  The first release run failed: on a clean machine the app's packages were never restored, because `vnt.exe`
+  doesn't reference it, so `PublishAppBeside` now restores the app before publishing it.
 
 | Topic | Decision |
 |---|---|
