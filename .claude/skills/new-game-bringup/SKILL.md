@@ -152,6 +152,14 @@ the survey can't:
 - **Font registration:** pre-rendered fonts (`mapPrerenderedFont`, `"face" => "base"`), or bundled fonts
   (`sysscn/embfontlist.tjs`).
 
+**SystemNNN: when a scene or choice is reached.** `nnn_routes.py` reads the control code, never the dialogue, and
+lists what each chart node and each choice needs and sets (`dev-docs/games/extravaganza.md`):
+
+```
+python -I -X utf8 .claude/skills/new-game-bringup/scripts/nnn_routes.py routes "<game>"
+python -I -X utf8 .claude/skills/new-game-bringup/scripts/nnn_routes.py dump "<game>" <script>
+```
+
 ## 4. Round trips and real-game tests
 
 **The per-engine tests run on the game as soon as it's in the map** (step 1). Run them first:
