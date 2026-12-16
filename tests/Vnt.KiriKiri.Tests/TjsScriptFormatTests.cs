@@ -227,6 +227,156 @@ public sealed class TjsScriptFormatTests
             units.Select(u => u.Context.Note).ToArray());
     }
 
+    /// <summary>
+    /// KAGEX's menus of system settings, as SINCLIENT's sysscn/Override.tjs builds its Screen menu: the caption of
+    /// getSysArgRadioMenu and getSysArgCheckMenuItem, and the caption part of each "value:caption" option of the radio
+    /// menu's list. Not the names and tags around them, not a separator, and not a list that isn't the fifth argument.
+    /// </summary>
+    private const string SysArgMenus = """
+        getSysArgRadioMenu("fullScrResMenu", "フルスクリーン時解像度(&R)", "fsres:fszoom", true, [
+            "*auto       :自動設定(&A)",
+            "nochange    :解像度を変えない(&O)",
+            "-",
+            "middle:中間で拡大：カットして黒帯(&M):fullScrResMiddleMenuItem:2",
+            %[  name:"middleZoomPercentMenuItem", caption:"拡大割合指定(&Z)", exp:"inputMiddleZoomPercent()" ],
+            ]),
+        getSysArgCheckMenuItem("smoothZoomMenuItem", "拡大時スムージング(&T)", "smoothzoom", true, "yes"),
+        other("名前", [ "a:見えない" ]);
+        """;
+
+    [TestMethod]
+    public void Extract_FindsKagexSystemSettingMenus()
+    {
+        IReadOnlyList<TextUnit> units = Extract(SysArgMenus.ReplaceLineEndings("\n"));
+
+        CollectionAssert.AreEqual(
+            new[] { "フルスクリーン時解像度(&R)", "自動設定(&A)", "解像度を変えない(&O)", "中間で拡大：カットして黒帯(&M)", "拡大割合指定(&Z)", "拡大時スムージング(&T)" },
+            units.Select(u => u.Source).ToArray());
+        CollectionAssert.AreEqual(
+            new[] { "menu item", TjsScriptFormat.OptionNote, TjsScriptFormat.OptionNote, TjsScriptFormat.OptionNote, "caption", "menu item" },
+            units.Select(u => u.Context.Note).ToArray());
+        Assert.AreEqual(Path + "#5.0", units[3].Id, "An option's ID is its literal's, like any other.");
+    }
+
+    [TestMethod]
+    public void Inject_KeepsAnOptionsValueNameAndSpacing()
+    {
+        IReadOnlyList<TextUnit> units = Extract(SysArgMenus.ReplaceLineEndings("\n"));
+        var translations = new Dictionary<string, string>
+        {
+            [units[2].Id] = "Keep 解像度 \"&O\"",
+            [units[3].Id] = "Zoom Halfway：Cut and Bars(&M)",
+        };
+
+        string text = KiriKiriText.Decode(_format.Inject(Path, Utf16(SysArgMenus.ReplaceLineEndings("\n")), new PatchContent(translations, PatchContent.NoNames), Profile)).Text;
+
+        StringAssert.Contains(text, "\"nochange    :Keep 解像度 \\\"&O\\\"\",");
+        StringAssert.Contains(text, "\"middle:Zoom Halfway：Cut and Bars(&M):fullScrResMiddleMenuItem:2\",");
+        CollectionAssert.AreEqual(
+            units.Select(u => (u.Id, translations.GetValueOrDefault(u.Id, u.Source))).ToArray(),
+            Extract(text).Select(u => (u.Id, u.Source)).ToArray(),
+            "The options read back as their translations, with the same IDs (Japanese kept, so they're offered).");
+    }
+
+    /// <summary>Nikuniku's sysscn/Override.tjs picks its options with conditional compilation inside the list.</summary>
+    [TestMethod]
+    public void Extract_FindsOptionsAmongConditionalCompilation()
+    {
+        const string text = """
+            getSysArgRadioMenu("fullScrResMenu", "フルスクリーン時解像度(&R)", "fsres:fszoom", true, [
+                @if (!kirikiriz)
+                "*auto       :自動設定(&A)",
+                @endif
+                @if (kirikiriz)
+                "*nochange    :解像度を変えない(&O)"
+                @endif
+                ]);
+            """;
+
+        CollectionAssert.AreEqual(
+            new[] { "フルスクリーン時解像度(&R)", "自動設定(&A)", "解像度を変えない(&O)" },
+            Extract(text.ReplaceLineEndings("\n")).Select(u => u.Source).ToArray());
+    }
+
+    [TestMethod]
+    public void CheckTranslation_AnOptionCantHoldAColon()
+    {
+        TextUnit option = Extract(SysArgMenus.ReplaceLineEndings("\n"))[2];
+        TextUnit caption = Extract(SysArgMenus.ReplaceLineEndings("\n"))[0];
+
+        Assert.AreEqual(1, _format.CheckTranslation(option, "Resolution: Keep(&O)").Count, "The game would split it at the colon.");
+        Assert.AreEqual(0, _format.CheckTranslation(option, "Keep the Resolution(&O)").Count);
+        Assert.AreEqual(0, _format.CheckTranslation(caption, "Full Screen: Resolution(&R)").Count, "A caption isn't split.");
+    }
+
+    /// <summary>
+    /// A value made only of literals joined with "+" is one line (SINCLIENT's sysscn/Override.tjs, line 784): its
+    /// translation goes in the first literal and the others are emptied, so only string literals change.
+    /// </summary>
+    [TestMethod]
+    public void JoinedLiterals_AreOneLine_AndKeepTheirPlus()
+    {
+        const string text = """
+            .disableWindowResizeMenuItem.caption = @"${dw} x ${dh} で固定" + "(&F)";
+            x.caption = "「" + name + "」を開く";
+            y.caption = "表示" + @"${n}件";
+            throw new Exception("エラー:" + "見えない");
+            """;
+
+        TextUnit unit = Extract(text.ReplaceLineEndings("\n")).Single();
+        Assert.AreEqual(("system/Menus.tjs#1.0", "{$dw} x {$dh} で固定(&F)", "caption"), (unit.Id, unit.Source, unit.Context.Note));
+
+        string patched = KiriKiriText.Decode(_format.Inject(Path, Utf16(text.ReplaceLineEndings("\n")),
+            new PatchContent(new Dictionary<string, string> { [unit.Id] = "Fixed at {$dw} x {$dh} 固定(&F)" }, PatchContent.NoNames), Profile)).Text;
+
+        StringAssert.StartsWith(patched, ".disableWindowResizeMenuItem.caption = @\"Fixed at ${dw} x ${dh} 固定(\\&F)\" + \"\";\n");
+        Assert.AreEqual(("system/Menus.tjs#1.0", "Fixed at {$dw} x {$dh} 固定(&F)"), Extract(patched).Select(u => (u.Id, u.Source)).Single());
+    }
+
+    /// <summary>
+    /// KAGEX's error messages for saves and system data (system/MainWindow.tjs's _errorInformMessageMap): the values,
+    /// and what the functions in it return. A text a variable holds when the same block shows it (SINCLIENT's
+    /// sysscn/exmenuintf.tjs and sysscn/Override.tjs), but not one it also compares, one it never shows, or one starting
+    /// with a key the game looks up (Nikuniku's "InfoApplyOnRestart:…"). And the yes/no dialog's buttons.
+    /// </summary>
+    [TestMethod]
+    public void Extract_FindsErrorMessagesShownTextAndButtons()
+    {
+        const string text = """
+            var _errorInformMessageMap = %[
+            savefail: "ファイルに保存できません",
+            loadexception: %[ exp:function(mes) { return @"栞を読み込めません(${mes})"; } ],
+            readonly:  %[ message:"書き込めません", caption:"Warning" ],
+                ];
+            function onSaveFailed(reason) {
+                var text = @"保存に失敗しました。\n(${reason})";
+                var cap = "Error:"+System.title;
+                return WIN32Dialog.messageBox(kag, text, cap, 0) == 1;
+            }
+            function changed(info) {
+                var mes = "設定は再起動後に有効となります";
+                mes = info.changed if (info.changed != "");
+                System.inform(mes);
+                var key = "通常";
+                if (info.name == key) System.inform(key);
+                var keyed = "InfoApplyOnRestart:再起動後に有効です";
+                System.inform(keyed);
+                var log = "見えない";
+                dm(log);
+            }
+            add(yesButton = createButton("はい", x, y));
+            """;
+
+        IReadOnlyList<TextUnit> units = Extract(text.ReplaceLineEndings("\n"));
+
+        CollectionAssert.AreEqual(
+            new[] { "ファイルに保存できません", "栞を読み込めません({$mes})", "書き込めません", "保存に失敗しました。\n({$reason})", "設定は再起動後に有効となります", "はい" },
+            units.Select(u => u.Source).ToArray());
+        CollectionAssert.AreEqual(
+            new[] { "message box", "message box", "message", "message box", "message box", "button" },
+            units.Select(u => u.Context.Note).ToArray());
+    }
+
     private const string ChartPath = "main/scnchartdata.tjs";
 
     /// <summary>

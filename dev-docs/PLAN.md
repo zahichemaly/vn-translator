@@ -370,6 +370,12 @@ other engines can be added later without changing the core.
   the old `bin\`. A flat folder sharing one set of DLLs was weighed and turned down: about 12 MB saved, for a custom
   publish step and about 140 files beside `vnt.exe`. `dotnet publish src/Vnt.Cli -c Release -r win-x64` now lays out
   the whole release folder (`PublishAppBeside` publishes the app into `app\`), and the release workflow zips it.
+- **More KAGEX interface text** (2026-12-16, after SINCLIENT's interface was translated in chat): `TjsScriptFormat`
+  offers the settings menus built by `getSysArgRadioMenu`/`getSysArgCheckMenuItem` and each option of their lists
+  (a translation of an option can't hold `:`), a caption made of literals joined with `+`, the error messages of
+  `_errorInformMessageMap`, text a variable holds for a message box, and the yes/no dialog's buttons. 62 more lines
+  in SINCLIENT, 61 in Beyond Clouds, 62 in Nikuniku, 1 in Meiki and Tsukikage, confirmed by
+  `tjs_ui_probe.py`; no existing line or ID changed ([sinclient.md](games/sinclient.md)).
 
 | Topic | Decision |
 |---|---|

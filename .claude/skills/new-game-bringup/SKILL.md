@@ -98,6 +98,16 @@ python -I .claude/skills/new-game-bringup/scripts/ks_survey.py "<project>\raw"
 | line mode (KAGEX) | Scripts with `【name】` lines or `[nor]`: vnt's line-mode count matches `messages`; read the game's `MainWindow.tjs` (`setLineMode`, `parseCh`, `parseR`) | SINCLIENT: 33,447 messages, 659 `[nor]` joins; before line mode, name lines were text and ruby split messages |
 | tags with `'` or `\|` in the name | KAGEX ruby (`[字'よみ]`, `[字\|よみ]`): text, not tags | SINCLIENT's `[瞠'みは]` split messages and lost its text |
 
+For the interface text of KAGEX `.tjs` scripts (settings menus and their options, joined captions, message maps, text a
+variable holds for a message box, dialog buttons), count with a regex probe independent of vnt's tokenizer:
+
+```
+python -I -X utf8 .claude/skills/new-game-bringup/scripts/tjs_ui_probe.py "<project>\raw"
+```
+
+It lists each find by rule. vnt should offer the same lines, less any whose text the game also looks things up by
+(unpack's "Left out" line): Beyond Clouds compares its "オーバーレイ" option, and Nikuniku splits a `Key:` off its notices.
+
 For Shiina Rio, the `.TXT` story scripts, then each archive's index:
 
 ```

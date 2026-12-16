@@ -32,6 +32,10 @@ per script, with `"kind": "system"` and a `note` saying where the text appears:
 - **KiriKiri:** the window's menu bar, captions, tooltips and message boxes in the game's `.tjs` scripts, a
   flowchart's headings, summaries and labels, and the outfit and expression names of a sprite viewer
   ([below](#kirikiri-the-sprite-viewers-names)).
+  - **KAGEX games** also get their menus of display and troubleshooting settings, each option of those menus, the
+    error messages for saves and system data, and the Yes and No buttons of the plain question dialog.
+  - **An option of a settings menu** has the note "an option of a list". The game splits it at colons, so its
+    translation can't contain `:` (`validate` says so); use another word, or `：`.
 - **Shiina Rio:** the window's menu bar, message boxes for players (such as the request to insert the game disc),
   and `《選択肢》`, the label of the choices you made in the text history. They're in the compiled `.SCN` system
   scripts.

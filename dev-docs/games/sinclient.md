@@ -65,7 +65,7 @@ files on 2026-11-27; the game folder wasn't modified.
 |---|---|---|---|
 | Story scenarios | `data.xp3` → `scenario/<chapter>/*.ks` | 239 with text (263 `.ks` under `scenario/`) | Shift-JIS, KAGEX line mode |
 | Help and settings pages of the in-game browser | `sysscn/brows_help.ks`, `brows_conf.ks` | 2 | Plain KAG, with the browser's own macros (`_text`, `_link`, …) |
-| System / UI scripts | `data.xp3` | 133 `.tjs` | 270 interface lines in 26 of them |
+| System / UI scripts | `data.xp3` | 133 `.tjs` | 332 interface lines in 29 of them (270 in 26 before the KAGEX rules of 2026-12-16, below) |
 | Developer test scene | `scenario/test.ks` | 1 | Line mode plus engine tests; no script loads it |
 | UI data | `data.xp3` | 22 `.csv`, 15 `.func`, 60 `.txt` | Not checked yet |
 | Font | `data.xp3` | `font1_24.tft` | Pre-rendered font, 24 px |
@@ -147,7 +147,7 @@ How vnt reads it (`KagParser`, line mode):
 | `vnt init` | Project created. Word wrap not detected (encrypted). |
 | `vnt inspect` | `Encryption  cxdec in plugin\SINCLIENT.tpm`; 52 of 52 sampled files fail; 286 `.ks`, 133 `.tjs` |
 | `vnt unpack` (no terminal) | Stops: "Run 'vnt unpack --decrypt' to work out the keys, …" |
-| `vnt unpack --decrypt` | Keys found in 9 s, checked on 300 files. 825 files, **33,855 lines in 267 scripts**, 406 interface images. Word wrap: 740 px with `font1_24.tft` at 24 px, 3 lines. |
+| `vnt unpack --decrypt` | Keys found in 9 s, checked on 300 files. 825 files, **33,855 lines in 267 scripts** (33,917 in 270 since 2026-12-16), 406 interface images. Word wrap: 740 px with `font1_24.tft` at 24 px, 3 lines. |
 | `vnt export` | 267 translation files, 120 speaker names |
 | `import` → `validate` → `repack`, with 6 lines of `一章/01_02.ks` and 2 names translated | 0 errors. 175 scripts patched (徹's name line is in 175). `patch.xp3` encrypted with the game's keys. |
 | The patched `01_02.ks`, decrypted with the project's keys | Passes its Adler-32. 590 lines as before. Only the translated lines changed (two wrapped with `[r]`), the ruby line became English, `【徹】` became `【徹/Toru】` and `【ミーナ/？】` became `【ミーナ/???】`; the hidden `【徹/ 】` stayed. |
@@ -173,6 +173,38 @@ the window, and the first still shows no name.
 - **Scripts:** putting every line's Japanese back changes no script, byte for byte.
 - **Counts:** 33,453 messages in the 239 line-mode scripts; `ks_survey.py` counts 33,447, and the 6 more are in
   `test.ks`, whose line continuations and click tags at line starts the probe reads differently.
+
+## Interface text (translated in chat, 2026-12-16)
+
+What translating the interface showed, in the game's own scripts (the translation's record is in the project's
+`chat-translation/reviews/interface.md`):
+
+- **Menus.tjs is never shown:** `system/Initialize.tjs` loads `sysscn/Override.tjs` before creating the window, and
+  its `KAGWindow_createMenus` replaces KAG's. `main/Config.tjs`'s `Menu_visible_config` hides Quick Save, Quick Load,
+  Help > Index and the choice-jump items; `sysscn/AfterInit.tjs` hides the Debug menu in the release.
+- **The help window can't be opened:** Help > Index is its only way in, and `Config.tjs` 494 hides it (`custom.tjs` 49
+  also points it at `manual/index.html`, which isn't installed). Its pages (`sysscn/brows_help.ks`) keep their line
+  breaks (`ignoreCR = false`), draw 12 px MS PGothic in a 620 × 440 window, and name two items this game's menu
+  doesn't have, which show as ？？？.
+- **Function keys in captions:** `updateMenuItemCaption` (`Override.tjs` 866) cuts a caption at its first `(` and adds
+  the key, as in セーブ(F2); an English caption needs a trailing space to read "Save (F2)". The keys are F1-F12
+  (`kagCustomizedKeys`, `Override.tjs` 1350).
+- **What vnt didn't offer, and offers since 2026-12-16** (`TjsScriptFormat`, counted by `tjs_ui_probe.py`), 62 lines:
+  - **Settings menus:** the captions of `getSysArgRadioMenu` and `getSysArgCheckMenuItem` and each `"value:caption"`
+    option of the radio lists, 51 lines: the Screen and Troubleshooting menus, a few Debug items, and the menus of
+    `sqscr.tjs`, `stayontop.tjs` and `stopdeactive.tjs`.
+  - **The rewritten caption** of `Override.tjs` 784 (`@"${dw} x ${dh} で固定" + "(&F)"`), set at every resize.
+  - **Messages:** the four save and system-data errors of `MainWindow.tjs`'s `_errorInformMessageMap`; those of
+    `exmenuintf.tjs` 480, `Override.tjs` 592 and `debugutil.tjs` 1899, held in variables; and the caption of
+    `debugutil.tjs`'s message box.
+  - **Buttons:** はい and いいえ of `YesNoDialog.tjs`.
+- **Still not offered:** `changed:"…"` notices of `SystemArgumentInfo` (`Override.tjs` 508, shown after a change of
+  Maximum Frame Rate); Nikuniku's form of them starts with a key, so they need their own rule. The movie-quality menu of
+  `sysscn/movieqsel.tjs` (loaded by `main/custom.tjs` 61): values of its `MovieQualitySelectConfig` dictionary, built
+  into `"value:caption"` options and moved into Troubleshooting at start-up as "[ムービー画質] …". The dialogs' contents
+  (`exmenuintf.tjs`) and the About box's `versionstring`.
+- **Loaded by nothing:** `sysscn/sqscr.tjs`, `stayontop.tjs`, `stopdeactive.tjs` and `voiceboost.tjs`, so their menu
+  items never show.
 
 ## How tests use it
 

@@ -26,6 +26,11 @@ there are any.
 - **Interface pictures in another format** than the game's original, in `translation\images`, or a PNG vnt can't
   read: the game couldn't read them (see [Menus and interface](../interface.md#interface-pictures)).
 
+## KiriKiri games
+
+- **An option of a settings menu** (its `note` says "an option of a list") can't contain `:`: the game splits each
+  option at its colons, so the rest of it would be lost. Use other words, or `：`.
+
 ## Shiina Rio games
 
 These games can't show some characters, so `validate` reports each one as an error, and `repack` refuses the line:
