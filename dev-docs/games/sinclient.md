@@ -114,7 +114,22 @@ How vnt reads it (`KagParser`, line mode):
   the right, 24 px text: 740 px. 128 px high with 12 px line spacing: 3 rows.
 - **Font:** the pre-rendered `font1_24.tft`, so lines aren't shrunk (`minScale` 100).
 - **Detected:** at the first `vnt unpack`, once the keys are known (`init` can't read `Config.tjs` yet).
-- **Novel mode:** the novel window (`@メッセージノベル中央`) is wider and taller; its size isn't checked yet.
+- **The real windows** (2026-12-15, from `uipsd/meswin_*.csv` and `uipsd/novel_*.csv`, which `main/*.func` turns into
+  margins; `Config.tjs` is only the default before they load):
+
+  | Window | Text box | Rows |
+  |---|---|---|
+  | Bottom and center (`meswin_bottom`, `meswin_center`) | 785 × 113 px | 3 |
+  | Full screen (`novel_center`, `novel_left`, `novel_right`) | 785 × 653 px | 18 |
+
+- **The right width is 720 px, not the detected 740:** `MessageLayer.tjs` (`processCh`) starts a new row when a letter
+  would begin 713 px in or later (785 less `marginRCh` 3 × 24 px), so 60 letters of 12 px fit. At 740 vnt allows 61, and
+  the game moved the last letter to a row of its own: 29 of 962 rows in the first translated scenes. Set it with
+  `vnt config wrap-width 720`; vnt's detection reads only `Config.tjs` and isn't changed.
+- **Pages too long aren't cut off:** the game waits for a click, clears the window and goes on (`showPageBreakAndClear`).
+- **Rows on a page:** each text line starts a new row, except the first on its page and the one after a name line; the
+  scripts add `　[nor][r]` before a name in the middle of a page to make up for that.
+- **Check:** by these rules the Japanese script's fullest full-screen pages have exactly 18 rows.
 
 ## What vnt needed to change
 
@@ -168,9 +183,7 @@ the window, and the first still shows no name.
 
 ## Not checked yet
 
-- **In the game:** the exact wrap width (a ruler with `vnt repack --wrap-test`), line-mode pages of several English
-  rows, novel mode, and translated names in the name box. The encrypted patch and the opening lines are checked.
+- **In the game:** line-mode pages of several English rows and novel mode (their sizes are known from the files, above), and translated names in the name box. The encrypted patch and the opening lines are checked.
 - **Window mode pages:** each row is translated on its own; a page whose English rows wrap may need more rows than
   the window has, and `validate` checks rows per line, not per page.
-- **Novel mode's window size.**
 - **The `.csv`, `.func` and `.txt` files** in `data.xp3`.
