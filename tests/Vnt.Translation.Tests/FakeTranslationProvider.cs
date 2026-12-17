@@ -33,13 +33,17 @@ internal sealed class FakeTranslationProvider : ITranslationProvider, IBatchProv
         return Task.FromResult(id);
     }
 
+    /// <summary>Batch requests that end without an answer, and why, by request ID ("r1", "r2", …).</summary>
+    public Dictionary<string, string> BatchErrors { get; } = new(StringComparer.Ordinal);
+
     public Task<BatchStatus> GetBatchAsync(ProviderConnection connection, string batchId, CancellationToken cancellationToken)
     {
         List<(string Id, ProviderRequest Request)> requests = _batches[batchId];
         Dictionary<string, ProviderReply>? replies = BatchesEnded
-            ? requests.ToDictionary(r => r.Id, r => Reply(ReadLines(r.Request.User).Select(l => (l.N, English(l)))))
+            ? requests.Where(r => !BatchErrors.ContainsKey(r.Id)).ToDictionary(r => r.Id, r => Reply(ReadLines(r.Request.User).Select(l => (l.N, English(l)))))
             : null;
-        return Task.FromResult(new BatchStatus(BatchesEnded, BatchesEnded ? requests.Count : 0, requests.Count, replies, new Dictionary<string, string>()));
+        return Task.FromResult(new BatchStatus(
+            BatchesEnded, BatchesEnded ? requests.Count : 0, requests.Count, replies, BatchesEnded ? BatchErrors : new Dictionary<string, string>()));
     }
 
     public string Id { get; init; } = "fake";

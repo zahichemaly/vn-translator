@@ -17,7 +17,8 @@ public sealed record ImportResult(
 
 /// <summary>
 /// <c>vnt import</c>: checks the translation files and copies their translations into <c>store/</c>,
-/// which is what <c>vnt repack</c> builds from. Edited interface images go to <c>store/images</c>.
+/// which is what <c>vnt repack</c> builds from. Edited interface images go to <c>store/images</c>. A line a person has
+/// written or reviewed loses the <c>error</c> the AI step left on it, in its translation file.
 /// </summary>
 public static class Importer
 {
@@ -51,6 +52,11 @@ public static class Importer
             if (!ReferenceEquals(updated, store))
             {
                 await JsonFiles.WriteAsync(storePath, updated, VntJson.Context.StoreFile, cancellationToken);
+            }
+
+            if (ClearErrors(file, updated) is { } cleared)
+            {
+                await JsonFiles.WriteAsync(path, cleared, VntJson.Context.TranslationFile, cancellationToken);
             }
 
             imported++;
@@ -248,6 +254,40 @@ public static class Importer
         }
 
         return (changed ? store with { Units = units } : store, warnings);
+    }
+
+    /// <summary>
+    /// The translation file without the <see cref="TextUnit.Error"/> of each line a person has now written or
+    /// reviewed, as the store took it: the error was the AI step's, and the line no longer needs it. Null when no
+    /// line's error goes.
+    /// </summary>
+    internal static TranslationFile? ClearErrors(TranslationFile file, StoreFile store)
+    {
+        if (!(file.Units ?? Array.Empty<TextUnit>()).Any(u => u.HasError))
+        {
+            return null;
+        }
+
+        var stored = new Dictionary<string, TextUnit>(StringComparer.Ordinal);
+        foreach (TextUnit unit in store.Units)
+        {
+            stored.TryAdd(unit.Id, unit);
+        }
+
+        bool changed = false;
+        var units = new List<TextUnit>(file.Units!.Count);
+        foreach (TextUnit unit in file.Units)
+        {
+            bool personWrote = unit.HasError
+                && stored.TryGetValue(unit.Id, out TextUnit? imported)
+                && imported.Source == unit.Source
+                && imported.EffectiveStatus == TranslationStatus.Reviewed
+                && imported.FinalText == unit.FinalText;
+            changed |= personWrote;
+            units.Add(personWrote ? unit with { Error = null } : unit);
+        }
+
+        return changed ? file with { Units = units } : null;
     }
 
     /// <summary>

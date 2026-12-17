@@ -198,6 +198,24 @@ public sealed class TranslationWorkflowTests
     }
 
     [TestMethod]
+    public async Task Validate_WarnsAboutLinesWithAnError_AndNotesInPlaceOfTheEnglish()
+    {
+        (TestCli cli, _, string project) = await ExportedAsync();
+        using (cli)
+        {
+            FakeGame.SetErrors(TranslationFile(project, Ch01), new() { [$"{Ch01}#0001"] = "The model refused (policy)." });
+            FakeGame.Translate(TranslationFile(project, Ch01), new() { [$"{Ch01}#0002"] = "[Not translated]" });
+
+            CliResult validate = await cli.RunOkAsync("validate");
+
+            AssertMentions(validate.Out, $"warning: {Ch01}#0001: the last 'vnt translate' couldn't translate it. The model refused (policy).");
+            AssertMentions(validate.Out, $"warning: {Ch01}#0002: the English is only the note \"[Not translated]\", not a translation, and the game would show it");
+            AssertMentions(validate.Out, "Checked 1 translated line: 0 errors, 2 warnings.");
+            AssertMentions(validate.Out, "1 line has an error from 'vnt translate', in its \"error\" field.");
+        }
+    }
+
+    [TestMethod]
     public async Task Validate_AcceptsAGlossaryTermBrokenAcrossLines()
     {
         (TestCli cli, _, string project) = await ExportedAsync();

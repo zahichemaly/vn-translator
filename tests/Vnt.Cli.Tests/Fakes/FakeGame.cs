@@ -100,6 +100,10 @@ internal static class FakeGame
     public static void Review(string translationFile, Dictionary<string, string> reviewed) =>
         SetField(translationFile, "reviewed", reviewed);
 
+    /// <summary>Writes an error into lines of a translation file, as a translation run that couldn't translate them would.</summary>
+    public static void SetErrors(string translationFile, Dictionary<string, string> errors) =>
+        SetField(translationFile, "error", errors);
+
     private static void SetField(string translationFile, string field, Dictionary<string, string> values)
     {
         JsonNode root = JsonNode.Parse(File.ReadAllText(translationFile))!;

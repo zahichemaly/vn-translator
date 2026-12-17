@@ -241,6 +241,13 @@ internal static class PipelineText
                 (result.NamesUntranslated > 0 ? $" and {Count(result.NamesUntranslated, "speaker name")}." : ".");
         }
 
+        if (result.LinesWithErrors > 0)
+        {
+            yield return $"{Count(result.LinesWithErrors, "line")} {(result.LinesWithErrors == 1 ? "has an error" : "have errors")} from the last " +
+                $"translation run; the Lines page shows why. Translate again to try {(result.LinesWithErrors == 1 ? "it" : "them")} again, " +
+                "or write the English yourself.";
+        }
+
         if (result.ShrunkLines > 0)
         {
             yield return $"{Count(result.ShrunkLines, "line")} too long for the message window at the normal size will be drawn smaller to fit.";

@@ -66,9 +66,12 @@ public sealed record NamesResult(int Selected, int Translated, IReadOnlyList<str
 /// length. Lines with problems are asked again with the reason, up to two times, then marked <c>failed</c>; lines
 /// too long get one retry asking for a shorter version.</item>
 /// <item>A refused request is split in halves to find the lines that trigger it; those are marked
-/// <c>refused</c>.</item>
+/// <c>refused</c>. A note in place of a line's English ("[Not translated]", <see cref="StandInNote"/>) is a refusal
+/// too, and an answer made mostly of them is taken as the whole request's.</item>
 /// <item>Translated lines get status <c>machine</c> and an origin (provider, model, date, prompt hash). Lines a
 /// person wrote are never replaced unless asked.</item>
+/// <item>Nothing but English goes into a translation. Why a line wasn't translated (its check, the refusal, the
+/// request's error) goes into its <see cref="TextUnit.Error"/>, which a later translation clears.</item>
 /// <item>Each translation file is saved after every request, so an interrupted run loses at most the requests in
 /// flight, and running again resumes.</item>
 /// </list>
@@ -109,10 +112,12 @@ public sealed partial class TranslationRunner
 
     private static List<TranslationBatch> Plan(List<ScriptFile> files, TranslationSettings? settings, PromptBuilder prompt, TranslateOptions options)
     {
-        // Empty lines always; lines an earlier run wrote only with --retranslate; lines a person wrote or reviewed
-        // only when reviewed lines are included too. A line's reviewed text is never replaced: only its translation is.
+        // Empty lines always, and lines an earlier run filled with a note in place of the English ("[Not translated]");
+        // other lines an earlier run wrote only with --retranslate; lines a person wrote or reviewed only when reviewed
+        // lines are included too. A line's reviewed text is never replaced: only its translation is.
         bool Selected(TextUnit unit) =>
             !unit.IsTranslated
+            || IsStandIn(unit)
             || (options.Retranslate && (unit.EffectiveStatus == TranslationStatus.Machine || options.IncludeReviewed));
 
         List<TextUnit> sample = files.SelectMany(f => f.Units).Where(Selected).Take(200).ToList();
@@ -157,7 +162,22 @@ public sealed partial class TranslationRunner
             {
                 try
                 {
-                    BatchOutcome result = await TranslateBatchAsync(batch, cancellationToken);
+                    var result = new BatchOutcome();
+                    try
+                    {
+                        await TranslateLinesAsync(batch, batch.Lines, null, FormatRetries, canShorten: true, result, cancellationToken);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        // The run stops. What the request translated before the error is kept, and its other lines
+                        // say why they weren't.
+                        Interlocked.CompareExchange(ref failure, ex, null);
+                        result.Stop(batch.Lines, $"The request failed: {RequestError(ex)}");
+                        await byScript[batch.Script].ApplyAsync(result, _setup, _time, _setup.Prompt.Hash, CancellationToken.None);
+                        outcome.Add(batch.Script, result);
+                        return;
+                    }
+
                     await byScript[batch.Script].ApplyAsync(result, _setup, _time, _setup.Prompt.Hash, cancellationToken);
                     outcome.Add(batch.Script, result);
                     lock (reportGate)
@@ -394,7 +414,24 @@ public sealed partial class TranslationRunner
             var batch = new TranslationBatch(
                 request.Script, request.Label, lines, request.Context.Select(id => units.GetValueOrDefault(id)).OfType<TextUnit>().ToList());
             var result = new BatchOutcome();
-            await TranslateLinesAsync(batch, lines, null, FormatRetries, canShorten: true, result, cancellationToken, reply);
+            try
+            {
+                await TranslateLinesAsync(batch, lines, null, FormatRetries, canShorten: true, result, cancellationToken, reply);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Asking again failed, which stops the collection; the batch stays to be collected again. The lines
+                // say why they weren't translated.
+                string? noAnswer = reply is null && lines.Count == request.Lines.Count
+                    ? status.Errors.GetValueOrDefault(request.Id) ?? "no result"
+                    : null;
+                result.Stop(lines, noAnswer is null
+                    ? $"The request failed: {RequestError(ex)}"
+                    : $"The batch request got no answer ({noAnswer.TrimEnd('.')}), and asking again failed: {RequestError(ex)}");
+                await file.ApplyAsync(result, _setup, _time, _setup.Prompt.Hash, CancellationToken.None);
+                throw;
+            }
+
             await file.ApplyAsync(result, _setup, _time, _setup.Prompt.Hash, cancellationToken);
             outcome.Add(request.Script, result);
             selected += lines.Count;
@@ -501,13 +538,6 @@ public sealed partial class TranslationRunner
         }
     }
 
-    private async Task<BatchOutcome> TranslateBatchAsync(TranslationBatch batch, CancellationToken cancellationToken)
-    {
-        var outcome = new BatchOutcome();
-        await TranslateLinesAsync(batch, batch.Lines, null, FormatRetries, canShorten: true, outcome, cancellationToken);
-        return outcome;
-    }
-
     private async Task TranslateLinesAsync(
         TranslationBatch batch,
         IReadOnlyList<TextUnit> lines,
@@ -521,12 +551,15 @@ public sealed partial class TranslationRunner
         string message = _setup.Prompt.BatchMessage(batch.Script, batch.Label, batch.Context, lines, notes);
         ProviderReply reply = answered ?? await SendAsync(message, lines.Count, isRetry: notes is not null, cancellationToken);
         string model = reply.ModelUsed ?? _setup.Model;
+        ParsedAnswer answer = AnswerReader.Read(reply.Text);
 
-        if (reply.Refusal is not null)
+        // An answer made mostly of notes in place of the English ("[Not translated]") is a refusal the model didn't
+        // declare, and is split the same way.
+        if ((reply.Refusal ?? StandInRefusal(lines, answer)) is { } refusal)
         {
             if (lines.Count == 1)
             {
-                outcome.Refuse(lines[0], reply.Refusal);
+                outcome.Refuse(lines[0], refusal);
                 return;
             }
 
@@ -537,7 +570,6 @@ public sealed partial class TranslationRunner
             return;
         }
 
-        ParsedAnswer answer = AnswerReader.Read(reply.Text);
         if (answer.Error is not null && lines.Count > 1 && retries > 0)
         {
             // The whole answer was unreadable: ask again in smaller pieces.
@@ -582,6 +614,12 @@ public sealed partial class TranslationRunner
             }
 
             string text = OneLine(found ?? "");
+            if (problem is null && StandInNote.Find(line.Source, text) is { } note)
+            {
+                outcome.Refuse(line, StandIn(note));
+                continue;
+            }
+
             if (text.Length > 0 && _setup.Prompt.IsQuoted(line))
             {
                 // Sent without its 「」: vnt puts the project's quotation marks around the English.
@@ -656,6 +694,50 @@ public sealed partial class TranslationRunner
         }
 
         return _setup.FormatFor(script)?.CheckTranslation(line, text).FirstOrDefault();
+    }
+
+    /// <summary>
+    /// The refusal an answer amounts to when more than half its lines are notes in place of the English
+    /// (<see cref="StandInNote"/>); null otherwise.
+    /// </summary>
+    private static string? StandInRefusal(IReadOnlyList<TextUnit> lines, ParsedAnswer answer)
+    {
+        if (answer.Error is not null)
+        {
+            return null;
+        }
+
+        string? first = null;
+        int count = 0;
+        for (int i = 0; i < lines.Count; i++)
+        {
+            if (answer.Texts.TryGetValue(i + 1, out string? text) && StandInNote.Find(lines[i].Source, OneLine(text)) is { } note)
+            {
+                first ??= note;
+                count++;
+            }
+        }
+
+        return first is not null && count * 2 > lines.Count ? StandIn(first) : null;
+    }
+
+    /// <summary>How a refusal by note reads, after "The model", like the providers' "refused (policy)".</summary>
+    private static string StandIn(string note) => $"answered \"{note}\" in place of a translation";
+
+    /// <summary>A line an earlier run filled with a note in place of the English, which no person has reviewed.</summary>
+    internal static bool IsStandIn(TextUnit unit) =>
+        unit.EffectiveStatus == TranslationStatus.Machine && StandInNote.Find(unit.Source, unit.Translation) is not null;
+
+    /// <summary>A request's error for its lines' <see cref="TextUnit.Error"/>: the provider's problem, without what to do next.</summary>
+    private string RequestError(Exception ex)
+    {
+        string problem = ex switch
+        {
+            VntException { InnerException: ProviderException provider } => $"{_setup.Provider.DisplayName}: {provider.Problem}",
+            VntException vnt => vnt.Problem,
+            _ => ex.Message,
+        };
+        return problem.TrimEnd().EndsWith('.') ? problem.TrimEnd() : $"{problem.TrimEnd()}.";
     }
 
     /// <summary>
@@ -774,7 +856,11 @@ public sealed partial class TranslationRunner
     {
         public Dictionary<string, (string Text, string Model, bool Fits)> Translations { get; } = new(StringComparer.Ordinal);
 
-        public Dictionary<string, TranslationStatus> Unfinished { get; } = new(StringComparer.Ordinal);
+        /// <summary>Lines refused or failed: their status, and why, for their <see cref="TextUnit.Error"/>.</summary>
+        public Dictionary<string, (TranslationStatus Status, string Error)> Unfinished { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>Lines the request didn't get to because of an error: why, with their status left as it was.</summary>
+        public Dictionary<string, string> Stopped { get; } = new(StringComparer.Ordinal);
 
         public List<string> RefusedIds { get; } = [];
 
@@ -788,16 +874,26 @@ public sealed partial class TranslationRunner
 
         public void Translate(TextUnit line, string text, string model, bool fits) => Translations[line.Id] = (text, model, fits);
 
+        /// <param name="reason">What the model did, after "The model": "refused (policy)".</param>
         public void Refuse(TextUnit line, string reason)
         {
-            Unfinished[line.Id] = TranslationStatus.Refused;
+            Unfinished[line.Id] = (TranslationStatus.Refused, $"The model {reason}.");
             RefusedIds.Add(line.Id);
         }
 
         public void Fail(TextUnit line, string problem)
         {
-            Unfinished[line.Id] = TranslationStatus.Failed;
+            Unfinished[line.Id] = (TranslationStatus.Failed, $"Failed the checks after retries: {problem.TrimEnd('.')}.");
             FailedIds.Add($"{line.Id} ({problem})");
+        }
+
+        /// <summary>The request stopped with an error: the lines it hadn't finished get it.</summary>
+        public void Stop(IEnumerable<TextUnit> lines, string error)
+        {
+            foreach (TextUnit line in lines.Where(l => !Translations.ContainsKey(l.Id) && !Unfinished.ContainsKey(l.Id)))
+            {
+                Stopped[line.Id] = error;
+            }
         }
 
         /// <summary>Takes the shorter versions from a retry; lines the retry didn't produce keep the first version.</summary>
@@ -898,12 +994,19 @@ public sealed partial class TranslationRunner
                             Translation = translation.Text,
                             Status = TranslationStatus.Machine,
                             Origin = new TranslationOrigin(setup.Provider.Id, translation.Model, now, promptHash),
+                            Error = null,
                         };
                     }
 
-                    return outcome.Unfinished.TryGetValue(unit.Id, out TranslationStatus status)
-                        ? unit with { Translation = "", Status = status, Origin = null }
-                        : unit;
+                    if (outcome.Unfinished.TryGetValue(unit.Id, out var unfinished))
+                    {
+                        // Only English goes into a translation, and a translation a person wrote stays.
+                        return unit.Status == TranslationStatus.Reviewed && !string.IsNullOrEmpty(unit.Translation)
+                            ? unit with { Error = unfinished.Error }
+                            : unit with { Translation = "", Status = unfinished.Status, Origin = null, Error = unfinished.Error };
+                    }
+
+                    return outcome.Stopped.TryGetValue(unit.Id, out string? error) ? unit with { Error = error } : unit;
                 }).ToList();
 
                 _file = _file with { Units = units };

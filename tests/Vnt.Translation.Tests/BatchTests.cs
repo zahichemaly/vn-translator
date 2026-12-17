@@ -1,7 +1,9 @@
 using System.Text.Json.Nodes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Vnt.Core;
 using Vnt.Core.Models;
 using Vnt.Core.Projects;
+using Vnt.Core.Storage;
 using Vnt.Testing;
 using Vnt.Translation.Http;
 using Vnt.Translation.Providers;
@@ -161,5 +163,35 @@ public sealed class BatchTests
         Assert.AreEqual("https://api.openai.com/v1/files/file-out/content", handler.Requests[^1].Url);
         Assert.AreEqual(3, result.Translated);
         Assert.AreEqual(0, result.Requests, "Every answer came from the batch.");
+    }
+
+    [TestMethod]
+    public async Task ABatchRequestWithoutAnAnswer_IsAskedAgain_AndItsLinesSayWhyWhenThatFails()
+    {
+        using var temp = new TempDirectory();
+        Project project = await ThreeLinesAsync(temp);
+        var provider = new FakeTranslationProvider();
+        var runner = new TranslationRunner(Setup(project, provider), useCache: false);
+        BatchJob job = (await runner.SubmitBatchAsync(new TranslateOptions(), CancellationToken.None))!;
+        provider.BatchesEnded = true;
+        provider.BatchErrors["r2"] = "expired";
+        provider.Errors.Enqueue(new ProviderException("invalid key"));
+        BatchStatus status = await runner.GetBatchStatusAsync(job, CancellationToken.None);
+
+        await Assert.ThrowsExactlyAsync<VntException>(() => runner.CollectBatchAsync(job, status, CancellationToken.None));
+
+        TranslationFile file = ReadTranslationFile(project, Script);
+        Assert.IsTrue(file.Units.Take(2).All(u => u.Status == TranslationStatus.Machine && u.Error is null), "The answered request was saved.");
+        Assert.AreEqual("", file.Units[2].Translation);
+        Assert.AreEqual(TranslationStatus.Untranslated, file.Units[2].Status);
+        Assert.AreEqual("The batch request got no answer (expired), and asking again failed: Fake AI (tests): invalid key.", file.Units[2].Error);
+        Assert.IsNotNull(BatchJobs.Load(project.Root), "The batch stays, to be collected again.");
+
+        TranslateResult again = await runner.CollectBatchAsync(job, status, CancellationToken.None);
+
+        Assert.AreEqual(3, again.Translated);
+        TextUnit retried = ReadTranslationFile(project, Script).Units[2];
+        Assert.AreEqual(TranslationStatus.Machine, retried.Status);
+        Assert.IsNull(retried.Error, "Translated now: the error goes.");
     }
 }

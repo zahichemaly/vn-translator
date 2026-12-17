@@ -223,6 +223,15 @@
                 </Grid>
 
                 <StackPanel Grid.Row="3" Spacing="6">
+                    <!-- Why the last translation run left the line without a translation: its "error". -->
+                    <Grid ColumnSpacing="8" Visibility="{x:Bind app:Ui.Shown(ViewModel.Current.ErrorText), Mode=OneWay}" AutomationProperties.Name="{x:Bind ViewModel.Current.ErrorText, Mode=OneWay}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon Margin="0,2,0,0" VerticalAlignment="Top" Glyph="&#xE711;" FontSize="14" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+                        <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.Current.ErrorText, Mode=OneWay}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                    </Grid>
                     <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind ViewModel.Current.HasPlaceholders, Mode=OneWay}">
                         <TextBlock VerticalAlignment="Center" Text="Placeholders:" Style="{StaticResource SecondaryTextStyle}" />
                         <ItemsRepeater ItemsSource="{x:Bind ViewModel.Current.Placeholders, Mode=OneWay}">

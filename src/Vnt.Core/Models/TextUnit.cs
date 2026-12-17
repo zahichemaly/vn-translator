@@ -77,6 +77,20 @@ public sealed record TextUnit
     /// <summary>Where <see cref="Translation"/> stands. A line with <see cref="Reviewed"/> text counts as reviewed (<see cref="EffectiveStatus"/>).</summary>
     public TranslationStatus Status { get; init; } = TranslationStatus.Untranslated;
 
+    /// <summary>
+    /// Why the last <c>vnt translate</c> left the line without a translation: the check it failed, the model's
+    /// refusal, or the request's error. Never put in <see cref="Translation"/>, and never shown in the game. Null when
+    /// there's none, and then left out of the file; files written before it existed don't have it. Cleared when a
+    /// later run translates the line, or when a person writes or reviews it.
+    /// </summary>
+    public string? Error
+    {
+        get => _error;
+        init => _error = string.IsNullOrEmpty(value) ? null : value;
+    }
+
+    private readonly string? _error;
+
     /// <summary>Set for lines written by an AI model.</summary>
     public TranslationOrigin? Origin { get; init; }
 
@@ -84,6 +98,10 @@ public sealed record TextUnit
 
     [JsonIgnore]
     public bool HasReviewed => !string.IsNullOrEmpty(Reviewed);
+
+    /// <summary>The last <c>vnt translate</c> left an <see cref="Error"/> on the line.</summary>
+    [JsonIgnore]
+    public bool HasError => Error is not null;
 
     /// <summary>The English the game shows: the reviewed text when there is one, otherwise the translation.</summary>
     [JsonIgnore]

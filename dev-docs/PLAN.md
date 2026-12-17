@@ -376,6 +376,14 @@ other engines can be added later without changing the core.
   `_errorInformMessageMap`, text a variable holds for a message box, and the yes/no dialog's buttons. 62 more lines
   in SINCLIENT, 61 in Beyond Clouds, 62 in Nikuniku, 1 in Meiki and Tsukikage, confirmed by
   `tjs_ui_probe.py`; no existing line or ID changed ([sinclient.md](games/sinclient.md)).
+- **Translation errors kept apart from the English** (2026-12-17, after a SINCLIENT batch run stored
+  "[Not translated]" as English in 118 lines and gave 116 failed lines' reasons only in the console): each line
+  has an optional `error` field, and `vnt translate` never puts anything but English into `translation`. Failed,
+  refused and errored lines say why there, and a later translation, or a person's English after `import` or a save
+  in the app, clears it. A note in place of a line's English (`StandInNote`: "[Not translated]", "[Omitted]", …) is
+  a refusal, and an answer mostly made of them is split like one; such notes already stored as `machine` are
+  translated again by the next run and never sent as context. `validate` warns about each line with an error and
+  each note, and the app's Lines editor shows the error.
 
 | Topic | Decision |
 |---|---|

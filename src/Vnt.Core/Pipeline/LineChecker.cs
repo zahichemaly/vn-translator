@@ -24,9 +24,9 @@ public sealed record LineCheck(IReadOnlyList<LineProblem> Problems, bool Shrunk 
 }
 
 /// <summary>
-/// The checks <c>vnt validate</c> makes on each translated line: placeholders that don't match the Japanese, text the
-/// game would misread, lines too long for the message window, and glossary terms that weren't used. The app's editor
-/// runs them as a line is edited.
+/// The checks <c>vnt validate</c> makes on each translated line: a note in place of the English ("[Not translated]"),
+/// placeholders that don't match the Japanese, text the game would misread, lines too long for the message window,
+/// and glossary terms that weren't used. The app's editor runs them as a line is edited.
 /// </summary>
 public sealed class LineChecker
 {
@@ -73,6 +73,11 @@ public sealed class LineChecker
         }
 
         var problems = new List<LineProblem>();
+        if (StandInNote.Find(unit.Source, translation) is { } note)
+        {
+            problems.Add(new LineProblem(IssueSeverity.Warning, $"the English is only the note \"{note}\", not a translation, and the game would show it"));
+        }
+
         if (!Placeholders.Match(unit.Source, translation))
         {
             problems.Add(new LineProblem(IssueSeverity.Error, $"placeholders don't match the Japanese: {Placeholders.DescribeDifference(unit.Source, translation)}"));

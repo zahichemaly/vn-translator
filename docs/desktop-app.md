@@ -64,6 +64,8 @@ The pages under **Edit** replace a text editor for the project's files.
     reviewed English when there is some, otherwise the translation. A line keeps its number in every filter.
   - **The editor:** the Japanese, with each `{placeholder}` as a button that puts it where the cursor is; the
     **Translation** and, beside it, the **Reviewed** English; and the line's problems, checked again as you type.
+    For a line the AI step couldn't translate, it also says why (the line's `error`); saving English you wrote,
+    reviewed or approved clears it.
   - **Reviewed:** your corrected English, kept beside the translation (such as the AI model's). The game shows it in
     place of the translation, and the line counts as reviewed. Empty it to go back to the translation. See
     [Reviewing a translation](translation-files.md#reviewing-a-translation).

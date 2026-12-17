@@ -58,5 +58,7 @@ Each line's `status` is settled when it's imported:
 - **Reviewed text:** a line with English in its `reviewed` field counts as reviewed, and the game shows that English
   in place of the translation. Its `status` keeps describing the `translation` beside it. See
   [Reviewing a translation](../translation-files.md#reviewing-a-translation).
+- **Errors:** a line `vnt translate` couldn't translate has an `error` saying why. Once you write or review the line,
+  `import` removes the `error` from its translation file.
 
 To check the translations without importing them, use [validate](validate.md).

@@ -23,9 +23,10 @@ public sealed record ValidationIssue(IssueSeverity Severity, string Script, stri
 /// <param name="ShrunkLines">Lines too long for the window at the normal size that repack will draw smaller.</param>
 /// <param name="SplitLines">Lines too long for the window that repack will split into several messages.</param>
 /// <param name="CheckedImages">Edited interface images that were checked.</param>
+/// <param name="LinesWithErrors">Lines the last <c>vnt translate</c> left with an <see cref="TextUnit.Error"/>; each is also a warning.</param>
 public sealed record ValidationResult(
     IReadOnlyList<ValidationIssue> Issues, int CheckedLines, int Untranslated, int NamesUntranslated, int ShrunkLines = 0, int SplitLines = 0,
-    int CheckedImages = 0)
+    int CheckedImages = 0, int LinesWithErrors = 0)
 {
     public int Errors => Issues.Count(i => i.Severity == IssueSeverity.Error);
 
@@ -35,7 +36,8 @@ public sealed record ValidationResult(
 /// <summary>
 /// <c>vnt validate</c>: checks the translation files as they are now, without importing them. Errors are placeholders
 /// that don't match the Japanese and text the game would misread; warnings are lines too long for the message
-/// window and glossary terms that weren't used.
+/// window, glossary terms that weren't used, notes in place of the English, and lines <c>vnt translate</c> left with
+/// an error.
 /// </summary>
 public sealed class Validator
 {
@@ -61,7 +63,7 @@ public sealed class Validator
 
         var issues = new List<ValidationIssue>();
         var shownKeys = new List<(string Script, TextUnit Unit)>();
-        int checkedLines = 0, untranslated = 0;
+        int checkedLines = 0, untranslated = 0, withErrors = 0;
         foreach (string path in paths)
         {
             TranslationFile file = await JsonFiles.ReadAsync(path, VntJson.Context.TranslationFile, cancellationToken);
@@ -69,6 +71,13 @@ public sealed class Validator
 
             foreach (TextUnit unit in file.Units)
             {
+                if (unit.HasError)
+                {
+                    withErrors++;
+                    issues.Add(new ValidationIssue(
+                        IssueSeverity.Warning, file.Script, unit.Id, $"the last 'vnt translate' couldn't translate it. {unit.Error}"));
+                }
+
                 if (!unit.IsTranslated)
                 {
                     untranslated++;
@@ -109,7 +118,7 @@ public sealed class Validator
         }
 
         int checkedImages = CheckImages(project, images, issues);
-        return new ValidationResult(issues, checkedLines, untranslated, namesUntranslated, shrunk, split, checkedImages);
+        return new ValidationResult(issues, checkedLines, untranslated, namesUntranslated, shrunk, split, checkedImages, withErrors);
     }
 
     /// <summary>

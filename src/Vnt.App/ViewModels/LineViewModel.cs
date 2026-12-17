@@ -168,6 +168,9 @@ public sealed partial class LineViewModel : ObservableObject
         ? $"First written by {origin.Model} ({origin.Provider}) on {origin.Date.ToLocalTime():yyyy-MM-dd}."
         : "";
 
+    /// <summary>Why the last translation run didn't translate the line (its <see cref="TextUnit.Error"/>); empty when it did.</summary>
+    public string ErrorText => _current.Error is { } error ? $"Last translation run: {error}" : "";
+
     /// <summary>Changed in the editor and not saved yet.</summary>
     public bool IsUnsaved => _current != _saved;
 
@@ -302,6 +305,7 @@ public sealed partial class LineViewModel : ObservableObject
         OnPropertyChanged(nameof(IsReviewed));
         OnPropertyChanged(nameof(IsRefusedOrFailed));
         OnPropertyChanged(nameof(OriginText));
+        OnPropertyChanged(nameof(ErrorText));
         OnPropertyChanged(nameof(CanApprove));
         OnPropertyChanged(nameof(AccessibleName));
         if (wasUnsaved != IsUnsaved)

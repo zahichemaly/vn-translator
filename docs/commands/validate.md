@@ -80,6 +80,12 @@ The patch switches these games to their single-byte mode, which draws English we
 
 Warnings are worth a look but don't stop anything:
 
+- **Lines `vnt translate` couldn't translate:** a line with an `error`, with the reason (refused, failed the checks,
+  or the request failed). The summary says how many there are. Run `vnt translate` to try them again, or translate
+  them yourself and run `vnt import`. See
+  [Translation files](../translation-files.md#when-the-ai-step-cant-translate-a-line).
+- **A note in place of the English:** the English is only a note such as `[Not translated]` or `[Omitted]`, which
+  the game would show. `vnt translate` translates such a line again when the AI step wrote it.
 - **Too long for the message window:** a line needs more rows than the window shows, even drawn at the smallest
   allowed size. Shorten it, or see [Word wrap](../word-wrap.md#lines-too-long-for-the-window).
 - **Glossary terms not used:** the Japanese has a term from the project's `glossary.json`, but the translation
