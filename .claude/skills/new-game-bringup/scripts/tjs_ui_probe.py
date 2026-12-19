@@ -110,7 +110,7 @@ for d, _, fs in os.walk(root):
                 elif c == "," and depth == 0: args.append((start, whole[start:k])); start = k + 1
                 k += 1
             return args
-        WHOLE_ARG = re.compile(r'\s*(@?"(?:[^"\\]|\\.)*")\s*(?:\.\s*sprintf\s*\(.*\))?\s*$', re.S)
+        WHOLE_ARG = re.compile(r'\s*(@?"(?:[^"\\]|\\.)*"|@?\'(?:[^\'\\]|\\.)*\')\s*(?:\.\s*sprintf\s*\(.*\))?\s*$', re.S)
         SHOWN = {"inputString": (0, 1), "doUserSelect": (1, 2), "selectFontDoUserSelect": (1, 2), "getConfigText": (1,),
                  "PushButton": (0,), "DefPushButton": (0,), "AutoCheckBox": (0,), "RText": (0,), "addGroupBox": (0,),
                  "addTrackBar": (0, 6, 7)}
@@ -119,9 +119,11 @@ for d, _, fs in os.walk(root):
             for n in SHOWN[call.group(1)]:
                 if n < len(args) and (mm := WHOLE_ARG.match(args[n][1])):
                     add("args", rel, line_of(args[n][0] + mm.start(1)), mm.group(1))
-        for m in re.finditer(r'\b(versionstring|changed|comment|status|menu)\s*:\s*(' + LIT + r')\s*(?=[,\]])', whole):
-            if m.group(1) == "changed" and re.match(r'@?"[A-Za-z_]\w*:', m.group(2)): continue
-            add("props", rel, line_of(m.start(2)), m.group(2))
+        PROP = r'(versionstring|changed|comment|status|menu)'
+        for m in re.finditer(r'(?:(?:^|[\[,(])\s*' + PROP + r'\s*:|\b' + PROP + r'\s*=(?!=))\s*(' + LIT + r')\s*(?=[,\])};])', whole, re.M):
+            key, value = m.group(1) or m.group(2), m.group(3)  # a dictionary entry (key:) or an assignment (key =)
+            if key == "changed" and re.match(r'@?"[A-Za-z_]\w*:', value): continue
+            add("props", rel, line_of(m.start(3)), value)
         for m in re.finditer(r'\bpreRendTag\s*=\s*(' + LIT + r')\s*(?:if\b|;)', whole):
             add("props", rel, line_of(m.start(1)), m.group(1))
         for m in re.finditer(r'\b\w*SpeedSample\d*\s*=\s*(' + LIT + r')\s*;', whole):
