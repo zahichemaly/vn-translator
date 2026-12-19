@@ -86,8 +86,11 @@ The readme gives that patch's line counts (17,394 lines, 23 choices), which matc
   in `startup.tjs` ("起動に失敗しました: {$e.message}"), which the game reads before any patch, so a translation
   could never be seen. Since 2026-12-04, when vnt began offering more interface text (dialog messages), it's 17,891
   lines in 112 scripts, and since 2026-12-16 (KAGEX settings menus and their options, save errors, the yes/no
-  buttons; `tjs_ui_probe.py` counts the 62 new lines) 17,953 in 116. The `"InfoApplyOnRestart:…"` notice of
-  `sysscn/Override.tjs` is left out: the game splits off its key and looks it up. 366 interface images (292 in `uipsd/`, 47 in `image/`, 12 in `sysscn/`, 7 in `main/`, 5 in
+  buttons; `tjs_ui_probe.py` counts the 62 new lines) 17,953 in 116, and since 2026-12-18 (KAGEX's zoom, gamepad and
+  font dialogs, the movie-quality menu, the About box's version line, the four speed samples of `main/default.tjs`; 61
+  lines on the 53 lines `tjs_ui_probe.py` finds) 18,014 in 119. The `"InfoApplyOnRestart:…"` notice of
+  `sysscn/Override.tjs` is left out: the game splits off its key and looks it up, and so is its
+  `changed:"InfoApplyOnAfter:…"` notice. 366 interface images (292 in `uipsd/`, 47 in `image/`, 12 in `sysscn/`, 7 in `main/`, 5 in
   `system/`, 3 in `scenario/`); the extracted folder had none in an editable format. Word wrap is detected the same:
   700 px, `SourceHanSansJP-Bold.otf` at 26 px, 4 lines.
 - **The patch** is encrypted with the same keys, each file with its own Adler-32, like SINCLIENT's. Checked in the

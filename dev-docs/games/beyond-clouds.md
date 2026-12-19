@@ -171,7 +171,9 @@ From a read-only survey of `data.xp3` and `patch.xp3`, and `vnt unpack` with the
   settings menus and their options, the save errors and the yes/no buttons, as for SINCLIENT; `tjs_ui_probe.py`
   finds the 61, and a 62nd, the Troubleshooting menu's "オーバーレイ" option, which `Tool_function.tjs` compares, so
   unpack leaves it out with the 13 questions below, and with `sysscn/backlog.tjs`'s `_jumpMessage`, a question now
-  offered through its variable that the yes/no map also has: 15 left out).
+  offered through its variable that the yes/no map also has: 15 left out). Since 2026-12-18, 473 in 50: KAGEX's zoom,
+  gamepad and font dialogs, the movie-quality menu, the About box's version line, the "already running" message, and
+  boxes of its debug tools (66 lines on the 58 lines `tjs_ui_probe.py` finds).
   - **The window's menu bar** is built in `sysscn/Override.tjs` from dictionaries (`caption:"ファイル(&F)"`), which
     replace `system/Menus.tjs`'s `KAGMenuItem` captions.
   - **Message boxes and titles:** `askYesNo`, `System.inform`, file dialog titles, and the debug and staging tools

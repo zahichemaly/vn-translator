@@ -16,23 +16,27 @@ namespace Vnt.KiriKiri.Tjs;
 /// literals in places that are shown become lines, and only when they hold Japanese:
 /// <list type="bullet">
 /// <item>arguments of <c>KAGMenuItem</c>, <c>MenuItem</c>, <c>askYesNo</c>, <c>inform</c>, <c>confirm</c> and
-/// <c>messageBox</c>; the caption (second argument) of KAGEX's <c>getSysArgRadioMenu</c> and
-/// <c>getSysArgCheckMenuItem</c>, and the caption of each <c>"value:caption"</c> option in the radio menu's list
-/// (<see cref="OptionNote"/>); the first argument of <c>createButton</c>, as in KAG's yes/no dialog;</item>
-/// <item>values of <c>caption</c>, <c>hint</c>, <c>title</c> and <c>message</c>, assigned (<c>.caption = "…"</c>) or in a
-/// dictionary (<c>caption:"…"</c>, <c>"caption" =&gt; "…"</c>);</item>
+/// <c>messageBox</c>; the shown arguments of <see cref="DisplayArguments"/>: the caption (second argument) of KAGEX's
+/// <c>getSysArgRadioMenu</c> and <c>getSysArgCheckMenuItem</c>, the first argument of <c>createButton</c>, as in KAG's
+/// yes/no dialog, the title and prompt of <c>System.inputString</c> and of the font dialog, and the labels and buttons of
+/// KAGEX's dialogs; and the caption of each <c>"value:caption"</c> option in the radio menu's list or in a list of
+/// <see cref="OptionLists"/> (<see cref="OptionNote"/>);</item>
+/// <item>values of <see cref="DisplayProperties"/> (<c>caption</c>, <c>hint</c>, <c>title</c>, <c>message</c>, and a few of
+/// KAGEX's), assigned (<c>.caption = "…"</c>) or in a dictionary (<c>caption:"…"</c>, <c>"caption" =&gt; "…"</c>);</item>
 /// <item>in the same forms, the messages of question dialogs, keyed <c>Ask…</c> or <c>Done…</c>
-/// (<c>AskExit: "終了します"</c>), and values of names ending in <c>HelpText</c>, <c>UnseenText</c> or
-/// <c>MessageMap</c>, or of the dictionary assigned to one (<c>var _editHelpText = %[ "edit" =&gt; "…" ]</c>), and what a
+/// (<c>AskExit: "終了します"</c>), and values of names ending in <c>HelpText</c>, <c>UnseenText</c>, <c>MessageMap</c> or
+/// <c>SpeedSample</c>, or of the dictionary assigned to one (<c>var _editHelpText = %[ "edit" =&gt; "…" ]</c>), and what a
 /// function in such a dictionary returns (KAGEX's <c>_errorInformMessageMap</c>);</item>
 /// <item>a literal assigned to a variable (<c>var mes = "…";</c>) that the same block then passes whole to one of the
 /// calls above, unless it starts with a key and a colon (<c>"InfoApplyOnRestart:…"</c>, which a game looks up);</item>
 /// <item>in a scenario chart's data file (<see cref="IsChartData"/>), the flowchart's dates, headings, scene summaries,
 /// chapter names, box labels and choices.</item>
 /// </list>
-/// A literal counts only when it's the whole value: pieces of <c>"a" + b</c> or <c>"…".sprintf()</c> are left alone.
-/// A value made only of literals joined with <c>+</c> is one line, with the ID of its first literal: its translation
-/// goes in the first, and the others are emptied, so the code around them stays as it was.
+/// A literal counts when it's the whole value, a format string included (<c>"ボタン%2d".sprintf(i+1)</c>), or a piece of a
+/// shown argument that joins it to code with <c>+</c> (<c>System.title + "はすでに起動しています"</c>), whose note shows
+/// the argument (<see cref="PieceNote"/>). A value made only of literals joined with <c>+</c> is one line, with the ID of
+/// its first literal: its translation goes in the first, and the others are emptied, so the code around them stays as it
+/// was.
 /// Text that a script also uses as a key (<see cref="FindLookupKeys"/>) is left out by <c>unpack</c>: the first test
 /// game finds the picture for each question by its Japanese.
 /// </para>
@@ -63,17 +67,38 @@ public sealed partial class TjsScriptFormat : IScriptFormat
     };
 
     /// <summary>
-    /// Calls of which only one argument is shown: its position (from 0) and what translators are told. KAGEX's
+    /// Calls of which only some arguments are shown: their positions (from 0) and what translators are told. KAGEX's
     /// <c>getSysArgRadioMenu(name, caption, tag, visible, list)</c> and <c>getSysArgCheckMenuItem(name, caption, tag, …)</c>
     /// build the Screen and Troubleshooting menus of SINCLIENT and Beyond Clouds; KAG's yes/no dialog makes its buttons
-    /// with <c>createButton("はい", x, y)</c>.
+    /// with <c>createButton("はい", x, y)</c>. KiriKiri asks for text with <c>System.inputString(title, prompt, value)</c>
+    /// and a font with <c>Font.doUserSelect(flags, title, prompt, sample)</c>, which KAGEX wraps as
+    /// <c>selectFontDoUserSelect</c>. KAGEX's dialogs (<c>sysscn/exmenuintf.tjs</c>: zoom, gamepad buttons, fonts) are
+    /// built from <c>PushButton</c>, <c>DefPushButton</c>, <c>AutoCheckBox</c>, <c>RText</c>,
+    /// <c>addGroupBox(label, …)</c> and <c>addTrackBar(label, id, x, y, w1, w2, min, max)</c>, and its font dialog
+    /// takes its buttons' text from <c>getConfigText(key, default)</c>.
     /// </summary>
-    private static readonly Dictionary<string, (int Argument, string Note)> DisplayArguments = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, (int Argument, string Note)[]> DisplayArguments = new(StringComparer.Ordinal)
     {
-        ["getSysArgRadioMenu"] = (1, "menu item"),
-        ["getSysArgCheckMenuItem"] = (1, "menu item"),
-        ["createButton"] = (0, "button"),
+        ["getSysArgRadioMenu"] = [(1, "menu item")],
+        ["getSysArgCheckMenuItem"] = [(1, "menu item")],
+        ["createButton"] = [(0, "button")],
+        ["inputString"] = [(0, "title of a box that asks for text"), (1, "prompt of a box that asks for text")],
+        ["doUserSelect"] = [(1, "title of the font dialog"), (2, "prompt of the font dialog")],
+        ["selectFontDoUserSelect"] = [(1, "title of the font dialog"), (2, "prompt of the font dialog")],
+        ["getConfigText"] = [(1, "text of the font dialog")],
+        ["PushButton"] = [(0, "button")],
+        ["DefPushButton"] = [(0, "button")],
+        ["AutoCheckBox"] = [(0, "check box")],
+        ["RText"] = [(0, "label")],
+        ["addGroupBox"] = [(0, "heading of a group of settings")],
+        ["addTrackBar"] = [(0, "label of a slider"), (6, "label at a slider's left end"), (7, "label at a slider's right end")],
     };
+
+    /// <summary>
+    /// Lists of <c>"value:caption"</c> options held in a variable (<see cref="OptionNote"/>): KAGEX's gamepad dialog
+    /// offers the keys a button can stand for from <c>bindList</c> (<c>"escape:ESCキー"</c>).
+    /// </summary>
+    private static readonly HashSet<string> OptionLists = new(StringComparer.Ordinal) { "bindList" };
 
     /// <summary>
     /// The note of an option of <c>getSysArgRadioMenu</c>'s list (its fifth argument): a string <c>"value:caption"</c>,
@@ -82,25 +107,54 @@ public sealed partial class TjsScriptFormat : IScriptFormat
     /// </summary>
     internal const string OptionNote = "menu item, an option of a list; no \":\", which the game splits options at";
 
-    /// <summary>Properties whose string value the player sees, with what translators are told about them.</summary>
+    /// <summary>
+    /// Properties whose string value the player sees, with what translators are told about them. The rest are KAGEX's:
+    /// the About box's <c>versionstring</c>; the notice a setting shows once changed (<c>SystemArgumentInfo</c>'s
+    /// <c>changed:</c>); the font dialog's hint for a font built into the game (<c>comment:</c>), the status line of its
+    /// license window (<c>status:</c>) and the tag before those fonts' names (<c>preRendTag</c>); and the movie-quality
+    /// menu's caption and options (<c>sysscn/movieqsel.tjs</c>'s <c>menu:</c>, which it makes into <c>"value:caption"</c>
+    /// options).
+    /// </summary>
     private static readonly Dictionary<string, string> DisplayProperties = new(StringComparer.Ordinal)
     {
         ["caption"] = "caption",
         ["hint"] = "tooltip",
         ["title"] = "title",
         ["message"] = "message",
+        ["versionstring"] = "the About box's version line",
+        ["changed"] = "message box",
+        ["comment"] = "hint",
+        ["status"] = "status line",
+        ["preRendTag"] = "tag before the names of the fonts built into the game",
+        ["menu"] = OptionNote,
     };
 
     /// <summary>
+    /// Properties whose value is looked up instead when it starts with a key and a colon: Nikuniku's
+    /// <c>changed:"InfoApplyOnAfter:…"</c>. Such a value is left out.
+    /// </summary>
+    private static readonly HashSet<string> KeyedProperties = new(StringComparer.Ordinal) { "changed" };
+
+    /// <summary>
+    /// Keys of <see cref="DisplayProperties"/> that, written as strings (<c>"comment" =&gt; "…"</c>), are a scenario
+    /// chart's: a flowchart box's label, read only in a chart's data file (<see cref="IsChartData"/>). KAGEX's font hint
+    /// is written <c>comment:"…"</c>.
+    /// </summary>
+    private static readonly HashSet<string> ChartOnlyKeys = new(StringComparer.Ordinal) { "comment" };
+
+    /// <summary>
     /// Endings of names whose string value the player sees, or the values of the dictionary assigned to them: help
-    /// lines, what the flowchart shows for a scene not read yet (the fourth test game's <c>scnChartUnseenText</c>), and
-    /// KAGEX's error messages for saves and system data (<c>_errorInformMessageMap</c>, in <c>system/MainWindow.tjs</c>).
+    /// lines, what the flowchart shows for a scene not read yet (the fourth test game's <c>scnChartUnseenText</c>),
+    /// KAGEX's error messages for saves and system data (<c>_errorInformMessageMap</c>, in <c>system/MainWindow.tjs</c>),
+    /// and the sample text the settings screen shows at the chosen speeds (<c>textSpeedSample1</c>,
+    /// <c>autoSpeedSample2</c>: digits at the end don't count).
     /// </summary>
     private static readonly Dictionary<string, string> DisplayNameEndings = new(StringComparer.Ordinal)
     {
         ["HelpText"] = "help text",
         ["UnseenText"] = "message",
         ["MessageMap"] = "message box",
+        ["SpeedSample"] = "sample text the settings screen shows at the chosen speed",
     };
 
     /// <summary>KAGEX's sprite viewer, which games extend to draw its buttons (see <see cref="FindKeyDrawers"/>).</summary>
@@ -465,17 +519,30 @@ public sealed partial class TjsScriptFormat : IScriptFormat
         return end > i && !(i > 0 && tokens[i - 1].IsPunctuation("+")) ? end : -1;
     }
 
-    /// <summary>Whether a literal is an option in the list that is <c>getSysArgRadioMenu</c>'s fifth argument (<see cref="OptionNote"/>).</summary>
+    /// <summary>
+    /// Whether a literal is an option in the list that is <c>getSysArgRadioMenu</c>'s fifth argument, or in a list held
+    /// in one of <see cref="OptionLists"/> (<see cref="OptionNote"/>).
+    /// </summary>
     private static bool IsOption(List<TjsToken> tokens, int i) =>
         BeforeDirectives(tokens, i) is int previous and >= 0
         && tokens[previous] is { Kind: TjsTokenKind.Punctuation, Text: "[" or "," }
         && i + 1 < tokens.Count && tokens[i + 1] is { Kind: TjsTokenKind.Punctuation, Text: "," or "]" or "@" }
         && FindOpener(tokens, i) is int list and > 0
         && tokens[list].IsPunctuation("[")
-        && FindOpener(tokens, list) is int call and > 0
+        && (IsRadioMenuList(tokens, list) || IsOptionList(tokens, list));
+
+    private static bool IsRadioMenuList(List<TjsToken> tokens, int list) =>
+        FindOpener(tokens, list) is int call and > 0
         && tokens[call].IsPunctuation("(")
         && tokens[call - 1] is { Kind: TjsTokenKind.Identifier, Text: "getSysArgRadioMenu" }
         && ArgumentIndex(tokens, call, list) == 4;
+
+    /// <summary>A list assigned to one of <see cref="OptionLists"/>: <c>var bindList = [ … ];</c>.</summary>
+    private static bool IsOptionList(List<TjsToken> tokens, int list) =>
+        list >= 2
+        && tokens[list - 1].IsPunctuation("=")
+        && tokens[list - 2] is { Kind: TjsTokenKind.Identifier } name
+        && OptionLists.Contains(name.Text);
 
     /// <summary>
     /// The token before token <paramref name="i"/>, past conditional compilation (<c>@if (kirikiriz)</c>,
@@ -567,7 +634,17 @@ public sealed partial class TjsScriptFormat : IScriptFormat
     {
         int i = first;
         TjsToken? previous = i > 0 ? tokens[i - 1] : null;
-        TjsToken? next = last + 1 < tokens.Count ? tokens[last + 1] : null;
+
+        // A format string is the value it makes: "ボタン%2d".sprintf(i+1).
+        int after = last + 1;
+        if (after + 2 < tokens.Count && tokens[after].IsPunctuation(".")
+            && tokens[after + 1] is { Kind: TjsTokenKind.Identifier, Text: "sprintf" } && tokens[after + 2].IsPunctuation("(")
+            && MatchingParenthesis(tokens, after + 2) is int close and > 0)
+        {
+            after = close + 1;
+        }
+
+        TjsToken? next = after < tokens.Count ? tokens[after] : null;
 
         // What a function in a dictionary of messages returns: %[ exp:function(mes) { return @"…(${mes})"; } ].
         if (previous is { Kind: TjsTokenKind.Identifier, Text: "return" } && next is { Kind: TjsTokenKind.Punctuation, Text: ";" })
@@ -575,8 +652,16 @@ public sealed partial class TjsScriptFormat : IScriptFormat
             return TableNote(tokens, i);
         }
 
-        // The literal must be the whole value: not joined to another literal, added to or called a method on.
-        bool wholeValue = (next is null || next is { Kind: TjsTokenKind.Punctuation, Text: "," or ")" or ";" or "]" or "}" or ":" })
+        // A piece of a message joined with code: System.inform(System.title + "はすでに起動しています").
+        if ((previous?.IsPunctuation("+") == true || next?.IsPunctuation("+") == true) && PieceNote(tokens, first, last) is { } piece)
+        {
+            return piece;
+        }
+
+        // The literal must be the whole value: not joined to another literal, added to or called a method on. A
+        // condition may follow it: preRendTag = "[組み込み] " if (preRendTag === void);
+        bool wholeValue = (next is null || next is { Kind: TjsTokenKind.Punctuation, Text: "," or ")" or ";" or "]" or "}" or ":" }
+            || next is { Kind: TjsTokenKind.Identifier, Text: "if" })
             && previous is not { Kind: TjsTokenKind.String };
         if (!wholeValue || previous is not { Kind: TjsTokenKind.Punctuation })
         {
@@ -592,11 +677,14 @@ public sealed partial class TjsScriptFormat : IScriptFormat
         bool entry = previous.Text == ":" && i >= 3 && tokens[i - 3] is { Kind: TjsTokenKind.Punctuation, Text: "%[" or "," };
         if (entry && name is { Kind: TjsTokenKind.Identifier } && NoteForName(name.Text) is { } named)
         {
-            return named;
+            // changed:"InfoApplyOnAfter:…" is looked up by its key.
+            return KeyedProperties.Contains(name.Text) && Literal.Parse(tokens[i]) is (string value, _, _) && KeyPrefix().IsMatch(value)
+                ? null
+                : named;
         }
 
         if (previous.Text == "=>" && name is { Kind: TjsTokenKind.String } && Literal.Parse(name) is (string key, _, _)
-            && NoteForName(key) is { } keyed)
+            && !ChartOnlyKeys.Contains(key) && NoteForName(key) is { } keyed)
         {
             return keyed;
         }
@@ -623,15 +711,98 @@ public sealed partial class TjsScriptFormat : IScriptFormat
             && next is { Kind: TjsTokenKind.Punctuation, Text: ";" }
             && !(Literal.Parse(tokens[i]) is (string body, _, _) && KeyPrefix().IsMatch(body)))
         {
-            return ShownLater(tokens, last + 1, variable.Text);
+            return ShownLater(tokens, after, variable.Text);
         }
 
         return null;
     }
 
     /// <summary>
+    /// The note of a piece of a shown argument that joins literals and code with <c>+</c>, from token
+    /// <paramref name="first"/> to <paramref name="last"/> (one literal, or literals joined with <c>+</c>): the call's note
+    /// and the argument, with the piece as "(this)", so translators see what comes before and after it. Null when the
+    /// argument isn't shown, or holds anything but names, calls and literals joined with <c>+</c>.
+    /// </summary>
+    private static string? PieceNote(List<TjsToken> tokens, int first, int last)
+    {
+        if (FindOpener(tokens, first) is not (int open and > 0) || !tokens[open].IsPunctuation("(")
+            || CallNote(tokens, first) is not { } note)
+        {
+            return null;
+        }
+
+        // The argument: from the comma or ( before it to the comma or ) after it, at its depth.
+        int start = first, end = last;
+        while (start - 1 > open && !(tokens[start - 1].IsPunctuation(",") && FindOpener(tokens, start - 1) == open))
+        {
+            start--;
+        }
+
+        while (end + 1 < tokens.Count && !((tokens[end + 1].IsPunctuation(",") || tokens[end + 1].IsPunctuation(")"))
+            && FindOpener(tokens, end + 1) == open))
+        {
+            end++;
+        }
+
+        var shown = new StringBuilder();
+        for (int k = start; k <= end; k++)
+        {
+            TjsToken token = tokens[k];
+            bool atTop = FindOpener(tokens, k) == open;
+            if (atTop && token.Kind == TjsTokenKind.Punctuation && token.Text is not ("+" or "." or "(" or "[" or ")" or "]"))
+            {
+                return null; // Something other than names, calls and literals joined with +.
+            }
+
+            if (atTop && token.Kind == TjsTokenKind.String && k > start && tokens[k - 1].Kind == TjsTokenKind.String)
+            {
+                return null; // "a" "b": literals TJS joins without +, of which vnt offers none.
+            }
+
+            if (k == first)
+            {
+                shown.Append(shown.Length > 0 ? " (this)" : "(this)");
+                k = last;
+                continue;
+            }
+
+            bool tight = k > start && Tight(tokens[k - 1], token);
+            shown.Append(shown.Length > 0 && !tight ? " " : "").Append(token.Kind == TjsTokenKind.String ? "\"…\"" : token.Text);
+        }
+
+        string argument = shown.ToString();
+        return $"{note}, a piece of: {(argument.Length > 60 ? argument[..59] + "…" : argument)}";
+
+        // No space in a.b, f(x) and a[i], but one after an operator: "…" + .getLocalName(name).
+        static bool Tight(TjsToken before, TjsToken token) =>
+            (token.Kind == TjsTokenKind.Punctuation && token.Text is ")" or "]")
+            || (before.Kind == TjsTokenKind.Punctuation && before.Text is "(" or "[" or ".")
+            || (token.Kind == TjsTokenKind.Punctuation && token.Text is "." or "(" or "["
+                && (before.Kind != TjsTokenKind.Punctuation || before.Text is ")" or "]"));
+    }
+
+    /// <summary>The <c>)</c> that closes the <c>(</c> at <paramref name="open"/>, or -1.</summary>
+    private static int MatchingParenthesis(List<TjsToken> tokens, int open)
+    {
+        int depth = 0;
+        for (int k = open; k < tokens.Count; k++)
+        {
+            if (tokens[k].IsPunctuation("("))
+            {
+                depth++;
+            }
+            else if (tokens[k].IsPunctuation(")") && --depth == 0)
+            {
+                return k;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>
     /// The note of a value at token <paramref name="i"/> passed to a call the player sees (<see cref="DisplayCalls"/>, or
-    /// the shown argument of one of <see cref="DisplayArguments"/>), or null.
+    /// a shown argument of one of <see cref="DisplayArguments"/>), or null.
     /// </summary>
     private static string? CallNote(List<TjsToken> tokens, int i)
     {
@@ -646,9 +817,13 @@ public sealed partial class TjsScriptFormat : IScriptFormat
             return note;
         }
 
-        return DisplayArguments.TryGetValue(function.Text, out (int Argument, string Note) shown) && ArgumentIndex(tokens, open, i) == shown.Argument
-            ? shown.Note
-            : null;
+        if (!DisplayArguments.TryGetValue(function.Text, out (int Argument, string Note)[]? shown))
+        {
+            return null;
+        }
+
+        int index = ArgumentIndex(tokens, open, i);
+        return shown.FirstOrDefault(a => a.Argument == index).Note;
     }
 
     /// <summary>
@@ -738,9 +913,15 @@ public sealed partial class TjsScriptFormat : IScriptFormat
             name.Length > start.Length && name.StartsWith(start, StringComparison.Ordinal) && char.IsAsciiLetterUpper(name[start.Length]);
     }
 
-    /// <summary>The note for a name ending as one of <see cref="DisplayNameEndings"/>, whatever the case of its first letter.</summary>
-    private static string? NoteForEnding(string name) =>
-        DisplayNameEndings.FirstOrDefault(e => name.EndsWith(e.Key, StringComparison.OrdinalIgnoreCase)).Value;
+    /// <summary>
+    /// The note for a name ending as one of <see cref="DisplayNameEndings"/>, whatever the case of its first letter and
+    /// the digits after it (<c>textSpeedSample1</c>).
+    /// </summary>
+    private static string? NoteForEnding(string name)
+    {
+        string stem = name.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9');
+        return DisplayNameEndings.FirstOrDefault(e => stem.EndsWith(e.Key, StringComparison.OrdinalIgnoreCase)).Value;
+    }
 
     /// <summary>
     /// A scenario chart's data file, generated by the chart's editor (the fourth test game's main/scnchartdata.tjs): one

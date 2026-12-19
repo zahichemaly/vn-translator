@@ -60,12 +60,12 @@ public sealed class TjsScriptFormatTests
             new[]
             {
                 "システム(&S)", "次の選択肢/未読まで進む(&F)", "次の選択肢まで進む(&F)", "システム設定(&O)", "セーブ(&S)",
-                "終了しますか？", "確認", "保存しました\n次へ進みます", "{$name}の{%d}枚目{\\t}",
+                "終了しますか？", "確認", "保存しました\n次へ進みます", "スキップ中:{%s}", "{$name}の{%d}枚目{\\t}",
             },
             units.Select(u => u.Source).ToArray(),
-            "Comments, debug messages, exceptions, keys, English, pieces of expressions and regular expressions are left out.");
+            "Comments, debug messages, exceptions, keys, English, pieces of expressions and regular expressions are left out; a format string is its value.");
         CollectionAssert.AreEqual(
-            new[] { "menu item", "menu item", "menu item", "caption", "caption", "yes/no question", "yes/no question", "message box", "tooltip" },
+            new[] { "menu item", "menu item", "menu item", "caption", "caption", "yes/no question", "yes/no question", "message box", "title", "tooltip" },
             units.Select(u => u.Context.Note).ToArray());
         Assert.IsTrue(units.All(u => u.Kind == TextKind.System));
         Assert.IsTrue(units.All(u => u.Speaker is null));
@@ -119,7 +119,7 @@ public sealed class TjsScriptFormatTests
             [units[0].Id] = "&System",
             [units[3].Id] = "Say \"hi\" \\ bye",
             [units[7].Id] = "Saved.\nOn we go.",
-            [units[8].Id] = "Picture {%d} of {$name}, Q&A ${{x}}{\\t}",
+            [units[9].Id] = "Picture {%d} of {$name}, Q&A ${{x}}{\\t}",
         };
 
         byte[] patched = _format.Inject(Path, KiriKiriText.ShiftJis.GetBytes(Script), new PatchContent(translations, PatchContent.NoNames), Profile);
@@ -138,7 +138,7 @@ public sealed class TjsScriptFormatTests
 
         IReadOnlyList<TextUnit> after = _format.Extract(Path, patched, Profile);
         CollectionAssert.AreEqual(
-            units.Where((_, i) => i is not (0 or 3 or 7 or 8)).Select(u => (u.Id, u.Source)).ToArray(),
+            units.Where((_, i) => i is not (0 or 3 or 7 or 9)).Select(u => (u.Id, u.Source)).ToArray(),
             after.Select(u => (u.Id, u.Source)).ToArray(),
             "Untranslated text stays where it was, with the same IDs.");
     }
@@ -375,6 +375,120 @@ public sealed class TjsScriptFormatTests
         CollectionAssert.AreEqual(
             new[] { "message box", "message box", "message", "message box", "message box", "button" },
             units.Select(u => u.Context.Note).ToArray());
+    }
+
+    /// <summary>
+    /// KAGEX's settings: the speed samples of the settings screen (SINCLIENT's main/custom.tjs, Nikuniku's
+    /// main/default.tjs), the About box's version line, a setting's notice (but not Nikuniku's, which starts with a key),
+    /// the movie-quality menu, the font dialog's hint, status line, tag, title, prompt and buttons, the zoom dialog's
+    /// box asking for a value, and the labels of the dialogs built in sysscn/exmenuintf.tjs, a format string included.
+    /// </summary>
+    [TestMethod]
+    public void Extract_FindsKagexDialogsSamplesAndNotices()
+    {
+        const string text = """
+            var textSpeedSample1 = "メッセージの\nサンプルです。";
+            var aboutDialogConfig = %[ title:"バージョン情報", versionstring:"「${global.System.title}」version ${global.software_version}" ];
+            var info = %[
+                contfreq: %[ type:"Integer", changed:"設定は即座に反映されない場合があります" ],
+                vsync: %[ type:"String", changed:"InfoApplyOnAfter:再起動後に有効です" ],
+                ];
+            var config = %[ menu:"ムービー画質", auto:%[ menu:"自動：自動選択" ] ];
+            var opt = %[ comment:"詳細情報ボタンで確認してください" ];
+            preRendTag = "[組み込み] " if (preRendTag === void);
+            var dlg = new MyNoticeTextDialog(%[ status:@"${info.name}の${tagINF}" ]);
+            var tagNG = getConfigText("FontDialogCancel", "キャンセル");
+            var sel = selectFontDoUserSelect(flags, "フォントの選択", "フォントを選択してください", sample);
+            var update = System.inputString("拡大割合指定", "0(内接)～100(外接)を入力", now);
+            addTrackBar("拡大率", "track", ox, oy, 40, 140, "内接", "外接");
+            add(AutoCheckBox("プレビュー", "preview", ox, oy+25, 100, 12));
+            add(RText("ボタン%2d".sprintf(i+1),, ox, y+lp, lw, lh));
+            add(PushButton("閉じる", IDCANCEL, 0, 0, 50, 15));
+            var flag = "見えない".sprintf(1);
+            """;
+
+        IReadOnlyList<TextUnit> units = Extract(text.ReplaceLineEndings("\n"));
+
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                ("メッセージの\nサンプルです。", "sample text the settings screen shows at the chosen speed"),
+                ("バージョン情報", "title"),
+                ("「{$global.System.title}」version {$global.software_version}", "the About box's version line"),
+                ("設定は即座に反映されない場合があります", "message box"),
+                ("ムービー画質", TjsScriptFormat.OptionNote),
+                ("自動：自動選択", TjsScriptFormat.OptionNote),
+                ("詳細情報ボタンで確認してください", "hint"),
+                ("[組み込み] ", "tag before the names of the fonts built into the game"),
+                ("{$info.name}の{$tagINF}", "status line"),
+                ("キャンセル", "text of the font dialog"),
+                ("フォントの選択", "title of the font dialog"),
+                ("フォントを選択してください", "prompt of the font dialog"),
+                ("拡大割合指定", "title of a box that asks for text"),
+                ("0(内接)～100(外接)を入力", "prompt of a box that asks for text"),
+                ("拡大率", "label of a slider"),
+                ("内接", "label at a slider's left end"),
+                ("外接", "label at a slider's right end"),
+                ("プレビュー", "check box"),
+                ("ボタン{%2d}", "label"),
+                ("閉じる", "button"),
+            },
+            units.Select(u => (u.Source, u.Context.Note)).ToArray());
+    }
+
+    /// <summary>
+    /// KAGEX's gamepad dialog offers the keys a button can stand for from a list of "value:caption" options, held in
+    /// bindList: only the captions are offered, and the values stay.
+    /// </summary>
+    [TestMethod]
+    public void Extract_FindsTheOptionsOfTheGamepadList()
+    {
+        const string text = """
+            var bindList = [
+                "none:なし",
+                "escape:ESCキー",
+                ];
+            var otherList = [ "a:見えない" ];
+            """;
+
+        IReadOnlyList<TextUnit> units = Extract(text.ReplaceLineEndings("\n"));
+
+        CollectionAssert.AreEqual(new[] { "なし", "ESCキー" }, units.Select(u => u.Source).ToArray());
+        Assert.IsTrue(units.All(u => u.Context.Note == TjsScriptFormat.OptionNote));
+        string patched = KiriKiriText.Decode(_format.Inject(Path, Utf16(text.ReplaceLineEndings("\n")),
+            new PatchContent(new Dictionary<string, string> { [units[1].Id] = "Esc Key" }, PatchContent.NoNames), Profile)).Text;
+        StringAssert.Contains(patched, "\"escape:Esc Key\",");
+    }
+
+    /// <summary>
+    /// A piece of a shown message joined to code with "+" (SINCLIENT's system/Initialize.tjs, line 310): offered, with
+    /// the argument in its note, and written back alone. Not when the call isn't shown, and not when TJS joins literals
+    /// without "+" (Meiki's system/MainWindow.tjs, line 1972), of which vnt offers none.
+    /// </summary>
+    [TestMethod]
+    public void Extract_FindsAPieceOfAMessageJoinedWithCode()
+    {
+        const string text = """
+            System.inform(System.title + "はすでに起動しています");
+            System.inform("保存に失敗しました:" + e.message, "エラー");
+            dm("デバッグ:" + e.message);
+            System.inform("栞を読み込めないか、"
+                "壊れています(" + e.message + ")");
+            """;
+
+        IReadOnlyList<TextUnit> units = Extract(text.ReplaceLineEndings("\n"));
+
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                ("はすでに起動しています", "message box, a piece of: System.title + (this)"),
+                ("保存に失敗しました:", "message box, a piece of: (this) + e.message"),
+                ("エラー", "message box"),
+            },
+            units.Select(u => (u.Source, u.Context.Note)).ToArray());
+        string patched = KiriKiriText.Decode(_format.Inject(Path, Utf16(text.ReplaceLineEndings("\n")),
+            new PatchContent(new Dictionary<string, string> { [units[0].Id] = " is already running." }, PatchContent.NoNames), Profile)).Text;
+        StringAssert.StartsWith(patched, "System.inform(System.title + \" is already running.\");\n");
     }
 
     private const string ChartPath = "main/scnchartdata.tjs";

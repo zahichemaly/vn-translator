@@ -28,8 +28,9 @@ there are any.
 
 ## KiriKiri games
 
-- **An option of a settings menu** (its `note` says "an option of a list") can't contain `:`: the game splits each
-  option at its colons, so the rest of it would be lost. Use other words, or `：`.
+- **An option of a list** (its `note` says "an option of a list"), such as an option of a settings menu or a key of
+  the gamepad dialog, can't contain `:`: the game splits each option at its colons, so the rest of it would be lost.
+  Use other words, or `：`.
 
 ## Shiina Rio games
 

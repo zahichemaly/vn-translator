@@ -34,8 +34,15 @@ per script, with `"kind": "system"` and a `note` saying where the text appears:
   ([below](#kirikiri-the-sprite-viewers-names)).
   - **KAGEX games** also get their menus of display and troubleshooting settings, each option of those menus, the
     error messages for saves and system data, and the Yes and No buttons of the plain question dialog.
-  - **An option of a settings menu** has the note "an option of a list". The game splits it at colons, so its
-    translation can't contain `:` (`validate` says so); use another word, or `：`.
+  - **KAGEX's dialogs and notices** too: the font, zoom and gamepad dialogs, the box that asks for a zoom value, the
+    movie-quality menu, the sample text the settings screen shows at the chosen speed, the notice a setting shows
+    once changed, and the About box's version line.
+  - **An option of a list** has the note "an option of a list": an option of a settings menu, or a key of the
+    gamepad dialog. The game splits it at colons, so its translation can't contain `:` (`validate` says so); use
+    another word, or `：`.
+  - **A piece of a message** that the game joins to other text, such as the game's title, has a note that shows the
+    whole message, with the piece as `(this)`: `message box, a piece of: System.title + (this)`. Keep the spaces
+    at its ends that the joined text needs, as in ` is already running.`
 - **Shiina Rio:** the window's menu bar, message boxes for players (such as the request to insert the game disc),
   and `《選択肢》`, the label of the choices you made in the text history. They're in the compiled `.SCN` system
   scripts.

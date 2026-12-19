@@ -198,11 +198,21 @@ What translating the interface showed, in the game's own scripts (the translatio
     `exmenuintf.tjs` 480, `Override.tjs` 592 and `debugutil.tjs` 1899, held in variables; and the caption of
     `debugutil.tjs`'s message box.
   - **Buttons:** はい and いいえ of `YesNoDialog.tjs`.
-- **Still not offered:** `changed:"…"` notices of `SystemArgumentInfo` (`Override.tjs` 508, shown after a change of
-  Maximum Frame Rate); Nikuniku's form of them starts with a key, so they need their own rule. The movie-quality menu of
-  `sysscn/movieqsel.tjs` (loaded by `main/custom.tjs` 61): values of its `MovieQualitySelectConfig` dictionary, built
-  into `"value:caption"` options and moved into Troubleshooting at start-up as "[ムービー画質] …". The dialogs' contents
-  (`exmenuintf.tjs`) and the About box's `versionstring`.
+- **Offered since 2026-12-18** (`TjsScriptFormat`, 66 lines on the 58 lines `tjs_ui_probe.py` finds): the
+  `changed:"…"` notice of `SystemArgumentInfo` (`Override.tjs` 508, after a change of Maximum Frame Rate; Nikuniku's,
+  which starts with a key, stays out); the movie-quality menu of `sysscn/movieqsel.tjs` (loaded by `main/custom.tjs`
+  61), whose `menu:` values become `"value:caption"` options and are moved into Troubleshooting at start-up as
+  "[ムービー画質] …"; the dialogs of `exmenuintf.tjs`, the zoom value box and the font dialog's title and prompt; the
+  About box's `versionstring`; the speed samples; and "…はすでに起動しています". Debug tools add some lines too, as
+  `standview.tjs`'s boxes, which stay in Japanese.
+- **The start-up failure of `startup.tjs` 15** can't be translated: the game reads `startup.tjs` before any patch, and
+  `unpack` leaves it out.
+- **Japanese that stays** (a sweep of every script outside `scenario/`, 2026-12-17): the yes/no questions are keys of
+  `MyYesNoDialog`'s `yesnoMap`, which picks the caption picture (`main/dialog.func` has parts for five of them); the
+  quick menu's `tipTexts` are inside `@if (0)`; the character viewer (`exchview`) has no button on the Extra screen;
+  the backlog's "選択肢:" prefix needs choices, and the story has none; the skip overlay of `skipNoDisp` needs Skip to
+  Next Choice, which is hidden; the font names シーダ and マルベリ are the faces the game saves. The rest are debug
+  tools, developer errors and keys (layer names, `envinit.tjs`, `fgimage/*_info.txt`, file names).
 - **Loaded by nothing:** `sysscn/sqscr.tjs`, `stayontop.tjs`, `stopdeactive.tjs` and `voiceboost.tjs`, so their menu
   items never show.
 
