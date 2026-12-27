@@ -330,7 +330,10 @@ not translated. The patch was installed afterwards, but the game wasn't run, so 
 - **A name over 24 characters stops the whole patch:** `validate` reports it and `repack` refuses, even when nothing
   else is wrong. 学生会長 as `Student Council President` (25) did; `Student Body President` fits.
 - **Settings text shows its underscores** where the game draws it (the backlog's heading in round E, the music
-  titles in round F), so the English keeps them: `Rhapsody_for_the_Ruler`.
+  titles in round F).
+- **Byte `0x80` is a blank that doesn't end a word** (2026-12-27, checked by hand in the music room), so vnt writes
+  a space in a settings text or music title that way in single-byte mode. `A0`, `FD` and `FF` left a small mark,
+  `7F` drew a box, and `01`, `1F` and `0B` drew nothing. Not yet seen in the backlog's heading.
 
 ## Not checked yet
 

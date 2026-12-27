@@ -95,7 +95,7 @@ public sealed class NnnSettingsTextFormatTests
         }, PatchContent.NoNames), Profile);
 
         string line = Text(patched).Split("\r\n").Single(l => l.StartsWith("firstMessage1", StringComparison.Ordinal));
-        Assert.AreEqual("firstMessage1 \tA_world_of_blood_and_lust_" + new string('!', 101), line);
+        Assert.AreEqual("firstMessage1 \tA\u0080world\u0080of\u0080blood\u0080and\u0080lust\u0080" + new string('!', 101), line);
         Assert.AreEqual(NnnSettingsTextFormat.MaxBytes, line.Length - "firstMessage1 \t".Length);
     }
 
@@ -104,7 +104,7 @@ public sealed class NnnSettingsTextFormatTests
     {
         byte[] value = NnnText.ShiftJis.GetBytes("a" + new string('あ', 70));
 
-        byte[] word = NnnSettingsTextFormat.OneWord(value);
+        byte[] word = NnnSettingsTextFormat.OneWord(value, singleByte: true);
 
         Assert.AreEqual(127, word.Length, "a and 63 two-byte characters.");
         Assert.AreEqual("a" + new string('あ', 63), NnnText.Decode(word));
@@ -116,9 +116,9 @@ public sealed class NnnSettingsTextFormatTests
         Assert.AreEqual(0, Format.CheckTranslation("{#赤}------").Count);
         Assert.AreEqual(0, Format.CheckTranslation("{#心}Choice").Count);
         Assert.AreEqual(1, Format.CheckTranslation("{#赤}―――").Count);
-        Assert.AreEqual(1, Format.CheckTranslation("Two words").Count);
+        Assert.AreEqual(0, Format.CheckTranslation("Two words").Count);
         Assert.AreEqual(1, Format.CheckTranslation("One,two").Count);
         Assert.AreEqual(1, Format.CheckTranslation(new string('x', 128)).Count);
-        Assert.IsTrue(Format.TranslationRules.Any(r => r.Contains("without spaces", StringComparison.Ordinal)));
+        Assert.IsTrue(Format.TranslationRules.Any(r => r.Contains("without commas", StringComparison.Ordinal)));
     }
 }

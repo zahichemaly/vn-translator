@@ -12,8 +12,9 @@ namespace Vnt.SystemNNN;
 /// The file is plain Shift-JIS, read as words like the settings (<see cref="NnnSettingsTextFormat"/>): split at spaces,
 /// tabs, commas and line breaks, two commas in a row giving an empty word. Each track is <see cref="WordsPerTrack"/>
 /// words, the title first, then the music file, its length and the conditions for listing it
-/// (<c>櫻舞う,yu-ka_s,1,59,@,@,@,@</c>). So a title can't hold a space or a comma: <see cref="CheckTranslation"/>
-/// reports them, and <see cref="Inject"/> writes any left as <c>_</c>, as for the settings.
+/// (<c>櫻舞う,yu-ka_s,1,59,@,@,@,@</c>). So a title can't hold a comma, which <see cref="CheckTranslation"/>
+/// reports, and <see cref="Inject"/> writes a space as for the settings
+/// (<see cref="NnnSettingsTextFormat.Blank"/>).
 /// </para>
 /// <para>
 /// MinDeaD BlooD centres each title on a point left of its list's middle, so a long title grows past the list's left
@@ -54,7 +55,7 @@ internal sealed class NnnMusicListFormat : IScriptFormat
             {
                 string game = NnnCodes.ToGame(PrepareTranslation(translation), singleByte);
                 patched.AddRange(data.AsSpan(copied, title.Start - copied));
-                patched.AddRange(NnnSettingsTextFormat.OneWord(NnnText.Encode(game, id)));
+                patched.AddRange(NnnSettingsTextFormat.OneWord(NnnText.Encode(game, id), singleByte));
                 copied = title.Start + title.Length;
             }
         }
@@ -74,7 +75,7 @@ internal sealed class NnnMusicListFormat : IScriptFormat
     public IReadOnlyList<string> TranslationRules { get; } =
     [
         .. NnnCodes.Rules,
-        "Write the music room's titles without spaces or commas, as the game reads one only up to the first: join words with '_'. At most 127 characters.",
+        "Write the music room's titles without commas, tabs or line breaks, as the game reads one only up to the first. Spaces are fine. At most 127 characters.",
     ];
 
     public string PrepareTranslation(string translation) => NnnCodes.Prepare(translation);
@@ -89,7 +90,7 @@ internal sealed class NnnMusicListFormat : IScriptFormat
         for (int track = 0; track < words.Count / WordsPerTrack; track++)
         {
             (int start, int length) = words[track * WordsPerTrack];
-            if (data.AsSpan(start, length).ContainsAnyInRange((byte)0x80, (byte)0xFF))
+            if (data.AsSpan(start, length).ContainsAnyInRange((byte)(NnnSettingsTextFormat.Blank + 1), (byte)0xFF))
             {
                 yield return new Title(track + 1, start, length);
             }

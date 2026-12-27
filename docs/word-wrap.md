@@ -115,8 +115,8 @@ Word wrap: 48 columns, up to 4 lines (detected from the game; check it with 'vnt
 - **Japanese left untranslated** shows as garbage in this mode, the backlog's heading too: translate every line,
   and the interface lines from the settings files.
 - **Settings texts and music titles** (the backlog's heading, its entry for a choice, the music room's tracks) can't
-  hold spaces or commas: the game reads one only up to the first. Join words with `_`; vnt writes any space left
-  that way.
+  hold commas: the game reads one only up to the first. Spaces are fine; vnt writes them as a byte the game draws
+  blank.
 - **The game's own mode instead:** set `"profile": { "codeByte": 2 }` in `project.json`. The patch then narrows the
   letter spacing (`space -10` in `printmessage.fxf`), which also gives 48 columns, but the game doesn't draw a
   period right after a letter, and the backlog's rows run off the screen.

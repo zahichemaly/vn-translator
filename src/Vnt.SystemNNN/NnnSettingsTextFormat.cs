@@ -13,14 +13,18 @@ namespace Vnt.SystemNNN;
 /// <para>
 /// The engine reads a settings file as words, not lines: a key, then its value, each ending at a space, tab, comma or
 /// line break, and at most <see cref="MaxBytes"/> bytes. A space in a value would cut it, and shift every key after it
-/// (dev-docs/games/mindead-blood.md). So a translation has no spaces or commas: <see cref="CheckTranslation"/> reports
-/// them, and <see cref="Inject"/> writes any left as <c>_</c>, and cuts a value too long.
+/// (dev-docs/games/mindead-blood.md). So in single-byte mode <see cref="Inject"/> writes a space as
+/// <see cref="Blank"/>, which doesn't end a word and draws as one. A translation has no commas, tabs or line breaks:
+/// <see cref="CheckTranslation"/> reports them. <see cref="Inject"/> also cuts a value too long.
 /// </para>
 /// </summary>
 internal sealed partial class NnnSettingsTextFormat : IScriptFormat
 {
     /// <summary>The longest word the engine reads in a settings file; a longer one stops it reading the file.</summary>
     public const int MaxBytes = 127;
+
+    /// <summary>The byte single-byte mode draws as an empty cell without ending a word.</summary>
+    public const byte Blank = 0x80;
 
     public string Id => "nnn-settings";
 
@@ -35,7 +39,7 @@ internal sealed partial class NnnSettingsTextFormat : IScriptFormat
         foreach ((string key, string value) in NnnSettings.Read(data, NnnSettings.IsScrambled(path)).Entries())
         {
             // The engine reads the first line of a key; the value is shown only if it holds Japanese.
-            if (Note(key) is { } note && seen.Add(key) && value.Any(c => c >= 0x80))
+            if (Note(key) is { } note && seen.Add(key) && value.Any(c => c > Blank))
             {
                 units.Add(new TextUnit
                 {
@@ -60,7 +64,7 @@ internal sealed partial class NnnSettingsTextFormat : IScriptFormat
             if (content.Translations.TryGetValue(unit.Id, out string? translation) && translation != unit.Source)
             {
                 string game = NnnCodes.ToGame(PrepareTranslation(translation), singleByte);
-                settings.SetText(unit.Id[(path.Length + 1)..], OneWord(NnnText.Encode(game, unit.Id)));
+                settings.SetText(unit.Id[(path.Length + 1)..], OneWord(NnnText.Encode(game, unit.Id), singleByte));
                 changed = true;
             }
         }
@@ -72,16 +76,16 @@ internal sealed partial class NnnSettingsTextFormat : IScriptFormat
 
     /// <summary>
     /// The problems of a translation the engine reads as one word (<see cref="OneWord"/>): those of
-    /// <see cref="NnnCodes.Problems"/>, a space, comma or line break, and more than <see cref="MaxBytes"/> bytes.
+    /// <see cref="NnnCodes.Problems"/>, a comma, tab or line break, and more than <see cref="MaxBytes"/> bytes.
     /// <paramref name="what"/> names the text, as in "a settings text".
     /// </summary>
     internal static IReadOnlyList<string> CheckWord(string translation, string what)
     {
         List<string> problems = [.. NnnCodes.Problems(translation)];
         string game = NnnCodes.ToGame(NnnCodes.Prepare(translation), singleByte: true);
-        if (game.IndexOfAny([' ', '\t', ',', '\r', '\n']) >= 0)
+        if (game.IndexOfAny(['\t', ',', '\r', '\n']) >= 0)
         {
-            problems.Add($"{what} can't hold spaces, commas or line breaks, since the game reads it only up to the first; join words with '_'");
+            problems.Add($"{what} can't hold commas, tabs or line breaks, since the game reads it only up to the first");
         }
 
         if (NnnText.LenientShiftJis.GetByteCount(game) > MaxBytes)
@@ -95,14 +99,15 @@ internal sealed partial class NnnSettingsTextFormat : IScriptFormat
     public IReadOnlyList<string> TranslationRules { get; } =
     [
         .. NnnCodes.Rules,
-        "Write these settings texts without spaces or commas, as the game reads one only up to the first: join words with '_'. At most 127 characters.",
+        "Write these settings texts without commas, tabs or line breaks, as the game reads one only up to the first. Spaces are fine. At most 127 characters.",
     ];
 
     /// <summary>
-    /// A value the engine reads as one word: spaces, tabs and line breaks as <c>_</c>, commas left out, and cut to
-    /// <see cref="MaxBytes"/> bytes, never inside a Shift-JIS character.
+    /// A value the engine reads as one word: spaces, tabs and line breaks as <see cref="Blank"/> in single-byte mode
+    /// and <c>_</c> otherwise, commas left out, and cut to <see cref="MaxBytes"/> bytes, never inside a Shift-JIS
+    /// character.
     /// </summary>
-    internal static byte[] OneWord(byte[] value)
+    internal static byte[] OneWord(byte[] value, bool singleByte)
     {
         var word = new List<byte>(value.Length);
         for (int i = 0; i < value.Length; i++)
@@ -121,7 +126,7 @@ internal sealed partial class NnnSettingsTextFormat : IScriptFormat
             }
             else if (b is (byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n')
             {
-                word.Add((byte)'_');
+                word.Add(singleByte ? Blank : (byte)'_');
             }
             else if (b != (byte)',')
             {

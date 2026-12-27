@@ -73,9 +73,9 @@ public sealed class NnnMusicListFormatTests
         }, PatchContent.NoNames), Profile);
 
         Assert.AreEqual(
-            "Cherry_Blossoms_Dance,yu-ka_s,1,59,@,@,@,@\r\n" +
+            "Cherry\u0080Blossoms\u0080Dance,yu-ka_s,1,59,@,@,@,@\r\n" +
             "Vampire,00,1,59,@,@,@,@\r\n" +
-            "Demons'_Night_\"live\",06,1,59,@,@,@,@\r\n" +
+            "Demons'\u0080Night\u0080\"live\",06,1,59,@,@,@,@\r\n" +
             "\r\n",
             NnnText.Decode(patched));
     }
@@ -94,8 +94,8 @@ public sealed class NnnMusicListFormatTests
     [TestMethod]
     public void CheckTranslation_AsksForOneWord()
     {
-        Assert.AreEqual(0, Format.CheckTranslation("Demons'_Night").Count);
-        StringAssert.Contains(Format.CheckTranslation("Demons' Night").Single(), "a music room title can't hold spaces");
+        Assert.AreEqual(0, Format.CheckTranslation("Demons' Night").Count);
+        StringAssert.Contains(Format.CheckTranslation("Demons,Night").Single(), "a music room title can't hold commas");
         StringAssert.Contains(Format.CheckTranslation(new string('a', 128)).Single(), "longer than 127");
     }
 }
