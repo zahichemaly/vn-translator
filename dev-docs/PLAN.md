@@ -372,6 +372,30 @@ other engines can be added later without changing the core.
   the whole release folder (`PublishAppBeside` publishes the app into `app\`), and the release workflow zips it.
   The first release run failed: on a clean machine the app's packages were never restored, because `vnt.exe`
   doesn't reference it, so `PublishAppBeside` now restores the app before publishing it.
+- **More KAGEX interface text** (2026-12-16, after SINCLIENT's interface was translated in chat): `TjsScriptFormat`
+  offers the settings menus built by `getSysArgRadioMenu`/`getSysArgCheckMenuItem` and each option of their lists
+  (a translation of an option can't hold `:`), a caption made of literals joined with `+`, the error messages of
+  `_errorInformMessageMap`, text a variable holds for a message box, and the yes/no dialog's buttons. 62 more lines
+  in SINCLIENT, 61 in Beyond Clouds, 62 in Nikuniku, 1 in Meiki and Tsukikage, confirmed by
+  `tjs_ui_probe.py`; no existing line or ID changed ([sinclient.md](games/sinclient.md)).
+- **KAGEX's dialogs and notices** (2026-12-18, after a sweep of SINCLIENT's scripts for Japanese a player sees):
+  `TjsScriptFormat` offers the shown arguments of `System.inputString`, the font dialog (`doUserSelect`,
+  `selectFontDoUserSelect`) and the dialog items of `exmenuintf.tjs` (`PushButton`, `addTrackBar`, …), the options of
+  the gamepad dialog's `bindList`, KAGEX's `versionstring`, `changed:` (not when it starts with a key), `comment:`,
+  `status:`, `menu:` and `preRendTag`, names ending in `SpeedSample`, a format string (`"…".sprintf()`) as a value,
+  and a piece of a shown message joined to code with `+`, whose note shows the message. 66 more lines in SINCLIENT and
+  Beyond Clouds, 61 in Nikuniku, 3 in Meiki and Tsukikage, confirmed line by line by `tjs_ui_probe.py`; no existing
+  line or ID changed ([sinclient.md](games/sinclient.md)).
+- **Translation errors kept apart from the English** (2026-12-17, after a SINCLIENT batch run stored
+  "[Not translated]" as English in 118 lines and gave 116 failed lines' reasons only in the console): each line
+  has an optional `error` field, and `vnt translate` never puts anything but English into `translation`. Failed,
+  refused and errored lines say why there, and a later translation, or a person's English after `import` or a save
+  in the app, clears it. A note in place of a line's English (`StandInNote`: "[Not translated]", "[Omitted]", …) is
+  a refusal, and an answer mostly made of them is split like one; such notes already stored as `machine` are
+  translated again by the next run and never sent as context. `validate` warns about each line with an error and
+  each note, and the app's Lines editor shows the error.
+- **0.9.0** (2026-12-27): the version for the three entries above, and for spaces in SystemNNN's settings texts and
+  music room titles, written as byte 0x80 where they had to be joined with `_`.
 
 | Topic | Decision |
 |---|---|

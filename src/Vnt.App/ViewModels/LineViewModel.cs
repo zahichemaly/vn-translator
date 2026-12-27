@@ -28,9 +28,11 @@ public sealed partial class LineViewModel : ObservableObject
         Reviewed,
     }
 
-    internal LineViewModel(string script, TextUnit saved, LineCheck check, Speaker? speaker, LineChecker checker, Action<LineViewModel> unsavedChanged)
+    /// <param name="number">The line's position in its script, from 1.</param>
+    internal LineViewModel(string script, int number, TextUnit saved, LineCheck check, Speaker? speaker, LineChecker checker, Action<LineViewModel> unsavedChanged)
     {
         Script = script;
+        Number = number;
         _saved = saved;
         _current = saved;
         _check = check;
@@ -43,6 +45,15 @@ public sealed partial class LineViewModel : ObservableObject
     }
 
     public string Script { get; }
+
+    /// <summary>
+    /// The line's position in its script, from 1, as its translation file orders them: the same in every filter, so a
+    /// filtered list shows the gaps.
+    /// </summary>
+    public int Number { get; }
+
+    /// <summary>The number as the list shows it.</summary>
+    public string NumberText => Number.ToString(System.Globalization.CultureInfo.CurrentCulture);
 
     /// <summary>The line as the editor has it now.</summary>
     public TextUnit Line => _current;
@@ -157,6 +168,9 @@ public sealed partial class LineViewModel : ObservableObject
         ? $"First written by {origin.Model} ({origin.Provider}) on {origin.Date.ToLocalTime():yyyy-MM-dd}."
         : "";
 
+    /// <summary>Why the last translation run didn't translate the line (its <see cref="TextUnit.Error"/>); empty when it did.</summary>
+    public string ErrorText => _current.Error is { } error ? $"Last translation run: {error}" : "";
+
     /// <summary>Changed in the editor and not saved yet.</summary>
     public bool IsUnsaved => _current != _saved;
 
@@ -204,7 +218,7 @@ public sealed partial class LineViewModel : ObservableObject
             string english = _current.IsTranslated ? $", English: {_current.FinalText}" : ", not translated";
             string problems = HasError ? ", has an error" : HasWarningOnly ? ", has a warning" : "";
             string unsaved = IsUnsaved ? ", not saved" : "";
-            return $"{who}{_saved.Source}{english}, {StatusText}{problems}{unsaved}";
+            return $"Line {NumberText}, {who}{_saved.Source}{english}, {StatusText}{problems}{unsaved}";
         }
     }
 
@@ -291,6 +305,7 @@ public sealed partial class LineViewModel : ObservableObject
         OnPropertyChanged(nameof(IsReviewed));
         OnPropertyChanged(nameof(IsRefusedOrFailed));
         OnPropertyChanged(nameof(OriginText));
+        OnPropertyChanged(nameof(ErrorText));
         OnPropertyChanged(nameof(CanApprove));
         OnPropertyChanged(nameof(AccessibleName));
         if (wasUnsaved != IsUnsaved)

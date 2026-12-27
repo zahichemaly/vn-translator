@@ -48,7 +48,8 @@ vnt translate [options]
 
 ## What it does
 
-1. **Picks the lines to fill:** empty ones only, unless you ask for more. Lines a person wrote are never replaced
+1. **Picks the lines to fill:** empty ones, and lines an earlier run filled with a note such as `[Not translated]`
+   in place of English, unless you ask for more. Lines a person wrote are never replaced
    unless you add `--retranslate --include-reviewed`. A line's `reviewed` English is never replaced at all: with
    those options, only the `translation` beside it is redone, and the game still shows the reviewed English.
 2. **Sends a scene at a time,** up to 60 lines per request, with the 8 lines before them for continuity. Local
@@ -78,7 +79,7 @@ Translating with claude-opus-5-5. The script's text is sent to Anthropic.
 [1/12] scenario/ch01.ks *label12: 60 translated ($0.21 so far)
 …
 Translated 698 of 700 lines in 13 requests.
-1 line was refused by the model and left empty (status "refused"):
+1 line was refused by the model and left empty (status "refused", and "error" says why):
   scenario/ch04.ks#label80.3
 Cost: about $2.41 (412,000 input tokens (380,000 from the provider's cache), 96,000 output tokens).
 Next: read the results in the translation folder, then run vnt import
@@ -86,13 +87,38 @@ Next: read the results in the translation folder, then run vnt import
 
 ## Refusals and failures
 
+Only English goes into `translation`. When vnt can't translate a line, it leaves `translation` empty and writes
+the reason into the line's `error` field ([Translation files](../translation-files.md#when-the-ai-step-cant-translate-a-line)).
+
 - **Refused:** when the model declines a request, vnt splits it to find the lines that cause it, so the rest of
   the scene is still translated. Those lines stay empty with the status `refused`, for you or another model.
+- **Notes in place of English:** a model sometimes answers with a note such as `[Not translated]`, `[Omitted]` or
+  `[Content removed]` instead of declining. vnt treats such a line as refused. When most of an answer is notes,
+  the whole request counts as refused and is split like one. English that only contains brackets, such as
+  `[Phone rings]` or a line whose Japanese is itself in brackets, is translated as usual.
 - **Claude's fallback:** with Claude models, Anthropic retries a refused request on another Claude model when it
   can. The summary says how many lines a fallback model wrote, and each line's `origin` names its model.
 - **Failed:** lines that still fail the checks after the retries stay empty with the status `failed`.
 - **Errors:** a busy or rate-limited provider is waited for and asked again. Other errors stop the run;
-  everything translated so far is already saved.
+  everything translated so far is already saved, and the unfinished lines of the failed request get the error.
+  With `--batch`, a request the batch didn't answer is asked again normally; if that fails too, its lines say
+  both.
+- **Running it again** picks up the empty lines, and any line an earlier run filled with such a note. A line that's
+  then translated loses its `error`. So does a line you write or review yourself, once you run `vnt import` (the
+  desktop app clears it when you save).
+- **Finding them later:** `vnt validate` lists each line with an `error` as a warning, with the reason, and says
+  how many there are.
+
+```json
+{
+  "id": "scenario/ch04.ks#label80.3",
+  "source": "……",
+  "translation": "",
+  "status": "refused",
+  "error": "The model answered \"[Not translated]\" in place of a translation.",
+  "context": { "order": 3, "label": "*label80" }
+}
+```
 
 ## Estimate, check and batch
 

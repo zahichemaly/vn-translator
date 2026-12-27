@@ -44,6 +44,7 @@ The lines of `scenario/ch01.ks` are in `translation/scenario/ch01.ks.json`:
 | `translation` | Your English, or the AI model's | **Yes** |
 | `reviewed` | The English as a person reviewed it. When it's filled, the game shows it in place of `translation`; empty until then | **Yes** |
 | `status` | Where `translation` stands: `untranslated`, `reviewed`, `machine` (written by AI), or `refused` and `failed` (AI couldn't). A line with `reviewed` text counts as reviewed | No: `import` sets it |
+| `error` | Only on a line the AI step couldn't translate: why. Never shown in the game | No: vnt clears it |
 | `context` | Where the line is in the script; for interface text, a `note` saying where it's shown | No |
 
 Lines appear in the order the game shows them.
@@ -99,6 +100,29 @@ and leave `translation` as it is:
   writes the file. You can also add it by hand to a line.
 - **Quotes and backslashes:** they're JSON, so write `\"` for a double quote and `\\` for a backslash. Most
   editors with JSON support handle this for you.
+
+## When the AI step can't translate a line
+
+[vnt translate](commands/translate.md#refusals-and-failures) never puts an error into `translation`. It leaves the
+line's `translation` empty (or keeps the English a person wrote) and says why in `error`:
+
+```json
+"translation": "",
+"status": "failed",
+"error": "Failed the checks after retries: its placeholders don't match the Japanese (missing {[l]}).",
+```
+
+- **What it can say:**
+  - **Refused:** `The model refused (policy).`
+  - **A note in place of English:** `The model answered "[Not translated]" in place of a translation.`, with the
+    status `refused`.
+  - **Failed the checks:** `Failed the checks after retries: …`, with the check that failed.
+  - **The request failed:** `The request failed: …`, with the provider's error; the line's status stays as it was.
+- **It goes away by itself:** when a later `vnt translate` translates the line, or when you write or review the
+  line and run `vnt import`. The desktop app clears it when you save a line you wrote, reviewed or approved.
+- **Finding the lines:** `vnt validate` lists each line with an `error`, with the reason, and the desktop app shows
+  it above the line's placeholders.
+- **Older files** have no `error` field, and a line without one has none.
 
 ## names.json
 

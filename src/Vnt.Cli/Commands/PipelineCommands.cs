@@ -268,6 +268,14 @@ internal static class PipelineCommands
                 (result.NamesUntranslated > 0 ? $" and {Count(result.NamesUntranslated, "speaker name")}." : "."));
         }
 
+        if (result.LinesWithErrors > 0)
+        {
+            context.Out.WriteLine(
+                $"{Count(result.LinesWithErrors, "line")} {(result.LinesWithErrors == 1 ? "has an error" : "have errors")} from 'vnt translate', in " +
+                $"{(result.LinesWithErrors == 1 ? "its" : "their")} \"error\" field. Run 'vnt translate' to try again, or translate " +
+                $"{(result.LinesWithErrors == 1 ? "it" : "them")} yourself and run 'vnt import'.");
+        }
+
         if (result.ShrunkLines > 0)
         {
             context.Out.WriteLine(

@@ -84,6 +84,39 @@ public sealed class EditingWorkflowTests
     }
 
     [TestMethod]
+    public void Edit_APersonsEnglish_ClearsTheErrorTheAIStepLeft()
+    {
+        TextUnit refused = new()
+        {
+            Id = "a#1", Source = "おはよう", Status = TranslationStatus.Refused, Error = "The model refused (policy).", Context = new TextContext(1),
+        };
+        TextUnit stopped = refused with { Translation = "Morning", Status = TranslationStatus.Machine, Error = "The request failed: Fake AI: overloaded." };
+
+        Assert.IsNull(LinesWorkflow.Edit(refused, "Good morning").Error, "Written by a person.");
+        Assert.IsNull(LinesWorkflow.Edit(refused, "", reviewed: "Good morning!").Error, "Reviewed by a person.");
+        Assert.IsNull(LinesWorkflow.MarkReviewed(stopped).Error, "Approved by a person.");
+        Assert.AreSame(refused, LinesWorkflow.Edit(refused, ""), "Nothing written: the error stays.");
+        Assert.AreSame(stopped, LinesWorkflow.Edit(stopped, "Morning"));
+    }
+
+    [TestMethod]
+    public async Task SavedLines_KeepOrClearTheirError()
+    {
+        using var workspace = new TestWorkspace();
+        Project project = await workspace.ExportedAsync();
+        FakeGame.SetErrors(TestWorkspace.Chapter1File(project), new() { [Good] = "The model refused (policy).", [Go] = "The model refused (policy)." });
+        IReadOnlyList<TextUnit> units = (await LinesWorkflow.LoadAsync(workspace.Services, project, None)).Scripts[0].Units;
+        TextUnit good = units.Single(u => u.Id == Good), go = units.Single(u => u.Id == Go);
+
+        await LinesWorkflow.SaveAsync(
+            project, [new LineEdit(Chapter1, LinesWorkflow.Edit(good, "Good morning!")), new LineEdit(Chapter1, LinesWorkflow.Edit(go, ""))], None);
+
+        IReadOnlyList<TextUnit> saved = (await LinesWorkflow.LoadAsync(workspace.Services, project, None)).Scripts[0].Units;
+        Assert.IsNull(saved.Single(u => u.Id == Good).Error);
+        Assert.AreEqual("The model refused (policy).", saved.Single(u => u.Id == Go).Error);
+    }
+
+    [TestMethod]
     public void Edit_ReviewedText_IsKeptBesideTheTranslation()
     {
         TextUnit machine = new()

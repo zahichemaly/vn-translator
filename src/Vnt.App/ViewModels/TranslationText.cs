@@ -30,8 +30,8 @@ internal static class TranslationText
                 .Select(s => $"   {s.Key}: {s.Value:N0}"));
         }
 
-        lines.AddRange(Ids(result.Refused, "refused by the model and left empty (status \"refused\")"));
-        lines.AddRange(Ids(result.Failed, "failed the checks after retries and were left empty (status \"failed\")"));
+        lines.AddRange(Ids(result.Refused, "refused by the model and left empty (status \"refused\"; the Lines page shows why)"));
+        lines.AddRange(Ids(result.Failed, "failed the checks after retries and were left empty (status \"failed\"; the Lines page shows why)"));
         if (result.TooLong > 0)
         {
             lines.Add($"{PipelineText.Count(result.TooLong, "line")} {(result.TooLong == 1 ? "is" : "are")} still too long for the message window; Review lists them.");

@@ -277,7 +277,7 @@ public sealed partial class LinesViewModel : EditorViewModel
             for (int i = 0; i < script.Units.Count; i++)
             {
                 Speaker? speaker = script.Units[i].Speaker is { } name ? speakers.GetValueOrDefault(name) : null;
-                _all.Add(new LineViewModel(script.Script, script.Units[i], script.Checks[i], speaker, data.Checker, OnLineUnsavedChanged));
+                _all.Add(new LineViewModel(script.Script, i + 1, script.Units[i], script.Checks[i], speaker, data.Checker, OnLineUnsavedChanged));
             }
         }
 

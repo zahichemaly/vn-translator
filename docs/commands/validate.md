@@ -26,6 +26,12 @@ there are any.
 - **Interface pictures in another format** than the game's original, in `translation\images`, or a PNG vnt can't
   read: the game couldn't read them (see [Menus and interface](../interface.md#interface-pictures)).
 
+## KiriKiri games
+
+- **An option of a list** (its `note` says "an option of a list"), such as an option of a settings menu or a key of
+  the gamepad dialog, can't contain `:`: the game splits each option at its colons, so the rest of it would be lost.
+  Use other words, or `：`.
+
 ## Shiina Rio games
 
 These games can't show some characters, so `validate` reports each one as an error, and `repack` refuses the line:
@@ -68,13 +74,18 @@ The patch switches these games to their single-byte mode, which draws English we
 - **Speaker names** follow the same rule.
 - **Choices** are one line of at most 48 characters: the game shows each option on one row of the message window.
 - **Settings texts and music titles,** such as `init2/backlog.fxf#barMessage` and `nya/listenbgmlist.xtx#1`, are one
-  word of at most 127 characters, with no space or comma: the game reads such a text only up to the first. Join
-  words with `_`.
+  word of at most 127 characters, with no comma: the game reads such a text only up to the first. Spaces are fine.
 
 ## Warnings
 
 Warnings are worth a look but don't stop anything:
 
+- **Lines `vnt translate` couldn't translate:** a line with an `error`, with the reason (refused, failed the checks,
+  or the request failed). The summary says how many there are. Run `vnt translate` to try them again, or translate
+  them yourself and run `vnt import`. See
+  [Translation files](../translation-files.md#when-the-ai-step-cant-translate-a-line).
+- **A note in place of the English:** the English is only a note such as `[Not translated]` or `[Omitted]`, which
+  the game would show. `vnt translate` translates such a line again when the AI step wrote it.
 - **Too long for the message window:** a line needs more rows than the window shows, even drawn at the smallest
   allowed size. Shorten it, or see [Word wrap](../word-wrap.md#lines-too-long-for-the-window).
 - **Glossary terms not used:** the Japanese has a term from the project's `glossary.json`, but the translation

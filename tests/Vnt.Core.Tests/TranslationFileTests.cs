@@ -166,6 +166,68 @@ public sealed class TranslationFileTests
     }
 
     [TestMethod]
+    public async Task TheError_IsWrittenOnlyWhenThereIsOne_AndFilesWithoutItLoad()
+    {
+        using var temp = new TempDirectory();
+        string old = temp.WriteFile("old.json", """
+            { "formatVersion": 1, "script": "ch01.ks", "units": [
+              { "id": "ch01.ks#0001", "kind": "dialogue", "source": "おはよう", "translation": "", "status": "refused",
+                "context": { "order": 1 } },
+              { "id": "ch01.ks#0002", "kind": "dialogue", "source": "またね", "translation": "", "status": "failed", "error": "",
+                "context": { "order": 2 } } ] }
+            """);
+
+        TranslationFile file = await JsonFiles.ReadAsync(old, VntJson.Context.TranslationFile, CancellationToken.None);
+        Assert.IsNull(file.Units[0].Error, "Files from before the field have none.");
+        Assert.IsFalse(file.Units[0].HasError);
+        Assert.IsNull(file.Units[1].Error, "An empty one is none.");
+
+        TextUnit refused = Unit(1, "おはよう", status: TranslationStatus.Refused) with { Error = "The model refused (policy)." };
+        string path = temp.Combine("new.json");
+        await JsonFiles.WriteAsync(path, Translation(refused, Unit(2, "またね")), VntJson.Context.TranslationFile, CancellationToken.None);
+        string json = File.ReadAllText(path);
+
+        StringAssertions.Mentions(json, "\"status\": \"refused\",\n      \"error\": \"The model refused (policy).\",\n      \"context\"");
+        Assert.AreEqual(1, json.Split("\"error\"").Length - 1, "A line without one has no field.");
+        TranslationFile back = await JsonFiles.ReadAsync(path, VntJson.Context.TranslationFile, CancellationToken.None);
+        Assert.AreEqual(refused, back.Units[0]);
+        Assert.IsNull(back.Units[1].Error);
+    }
+
+    [TestMethod]
+    public void Export_KeepsTheError()
+    {
+        TextUnit failed = Unit(2, "またね", status: TranslationStatus.Failed) with { Error = "Failed the checks after retries: it was empty." };
+
+        (TranslationFile file, _) = Exporter.Merge(Store(Unit(1, "おはよう"), Unit(2, "またね")), Translation(Unit(1, "おはよう"), failed));
+
+        Assert.AreEqual(failed, file.Units[1]);
+    }
+
+    [TestMethod]
+    public void Import_ClearsTheErrorOfLinesAPersonWroteOrReviewed_Only()
+    {
+        const string Refused = "The model refused (policy).";
+        StoreFile store = Store(Unit(1, "おはよう"), Unit(2, "またね"), Unit(3, "行こう", "Let's go.", TranslationStatus.Machine), Unit(4, "うん"));
+        TranslationFile file = Translation(
+            Unit(1, "おはよう", "Good morning!", TranslationStatus.Refused) with { Error = Refused },
+            Unit(2, "またね", "", TranslationStatus.Failed) with { Error = "Failed the checks after retries: it was empty." },
+            Unit(3, "行こう", "Let's go.", TranslationStatus.Machine) with { Error = "The request failed: Anthropic: Overloaded." },
+            Unit(4, "うん", "", TranslationStatus.Refused) with { Reviewed = "Yeah.", Error = Refused });
+
+        (StoreFile updated, _) = Importer.Apply(store, file);
+        TranslationFile? cleared = Importer.ClearErrors(file, updated);
+
+        Assert.IsNotNull(cleared);
+        Assert.IsNull(cleared.Units[0].Error, "A person wrote the English.");
+        Assert.IsNotNull(cleared.Units[1].Error, "Still without English.");
+        Assert.IsNotNull(cleared.Units[2].Error, "Still the model's English, which a later run may redo.");
+        Assert.IsNull(cleared.Units[3].Error, "A person reviewed it.");
+        Assert.IsTrue(updated.Units.All(u => u.Error is null), "The store has no errors.");
+        Assert.IsNull(Importer.ClearErrors(cleared, updated), "Nothing more to clear: the file isn't written again.");
+    }
+
+    [TestMethod]
     public void Import_SkipsLinesWhoseJapaneseChangedAndWarnsAboutOddLines()
     {
         StoreFile store = Store(Unit(1, "おはよう"), Unit(2, "またね"));

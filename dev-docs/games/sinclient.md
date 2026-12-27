@@ -65,7 +65,7 @@ files on 2026-11-27; the game folder wasn't modified.
 |---|---|---|---|
 | Story scenarios | `data.xp3` → `scenario/<chapter>/*.ks` | 239 with text (263 `.ks` under `scenario/`) | Shift-JIS, KAGEX line mode |
 | Help and settings pages of the in-game browser | `sysscn/brows_help.ks`, `brows_conf.ks` | 2 | Plain KAG, with the browser's own macros (`_text`, `_link`, …) |
-| System / UI scripts | `data.xp3` | 133 `.tjs` | 270 interface lines in 26 of them |
+| System / UI scripts | `data.xp3` | 133 `.tjs` | 332 interface lines in 29 of them (270 in 26 before the KAGEX rules of 2026-12-16, below) |
 | Developer test scene | `scenario/test.ks` | 1 | Line mode plus engine tests; no script loads it |
 | UI data | `data.xp3` | 22 `.csv`, 15 `.func`, 60 `.txt` | Not checked yet |
 | Font | `data.xp3` | `font1_24.tft` | Pre-rendered font, 24 px |
@@ -114,7 +114,22 @@ How vnt reads it (`KagParser`, line mode):
   the right, 24 px text: 740 px. 128 px high with 12 px line spacing: 3 rows.
 - **Font:** the pre-rendered `font1_24.tft`, so lines aren't shrunk (`minScale` 100).
 - **Detected:** at the first `vnt unpack`, once the keys are known (`init` can't read `Config.tjs` yet).
-- **Novel mode:** the novel window (`@メッセージノベル中央`) is wider and taller; its size isn't checked yet.
+- **The real windows** (2026-12-15, from `uipsd/meswin_*.csv` and `uipsd/novel_*.csv`, which `main/*.func` turns into
+  margins; `Config.tjs` is only the default before they load):
+
+  | Window | Text box | Rows |
+  |---|---|---|
+  | Bottom and center (`meswin_bottom`, `meswin_center`) | 785 × 113 px | 3 |
+  | Full screen (`novel_center`, `novel_left`, `novel_right`) | 785 × 653 px | 18 |
+
+- **The right width is 720 px, not the detected 740:** `MessageLayer.tjs` (`processCh`) starts a new row when a letter
+  would begin 713 px in or later (785 less `marginRCh` 3 × 24 px), so 60 letters of 12 px fit. At 740 vnt allows 61, and
+  the game moved the last letter to a row of its own: 29 of 962 rows in the first translated scenes. Set it with
+  `vnt config wrap-width 720`; vnt's detection reads only `Config.tjs` and isn't changed.
+- **Pages too long aren't cut off:** the game waits for a click, clears the window and goes on (`showPageBreakAndClear`).
+- **Rows on a page:** each text line starts a new row, except the first on its page and the one after a name line; the
+  scripts add `　[nor][r]` before a name in the middle of a page to make up for that.
+- **Check:** by these rules the Japanese script's fullest full-screen pages have exactly 18 rows.
 
 ## What vnt needed to change
 
@@ -132,7 +147,7 @@ How vnt reads it (`KagParser`, line mode):
 | `vnt init` | Project created. Word wrap not detected (encrypted). |
 | `vnt inspect` | `Encryption  cxdec in plugin\SINCLIENT.tpm`; 52 of 52 sampled files fail; 286 `.ks`, 133 `.tjs` |
 | `vnt unpack` (no terminal) | Stops: "Run 'vnt unpack --decrypt' to work out the keys, …" |
-| `vnt unpack --decrypt` | Keys found in 9 s, checked on 300 files. 825 files, **33,855 lines in 267 scripts**, 406 interface images. Word wrap: 740 px with `font1_24.tft` at 24 px, 3 lines. |
+| `vnt unpack --decrypt` | Keys found in 9 s, checked on 300 files. 825 files, **33,855 lines in 267 scripts** (33,917 in 270 since 2026-12-16), 406 interface images. Word wrap: 740 px with `font1_24.tft` at 24 px, 3 lines. |
 | `vnt export` | 267 translation files, 120 speaker names |
 | `import` → `validate` → `repack`, with 6 lines of `一章/01_02.ks` and 2 names translated | 0 errors. 175 scripts patched (徹's name line is in 175). `patch.xp3` encrypted with the game's keys. |
 | The patched `01_02.ks`, decrypted with the project's keys | Passes its Adler-32. 590 lines as before. Only the translated lines changed (two wrapped with `[r]`), the ruby line became English, `【徹】` became `【徹/Toru】` and `【ミーナ/？】` became `【ミーナ/???】`; the hidden `【徹/ 】` stayed. |
@@ -159,6 +174,48 @@ the window, and the first still shows no name.
 - **Counts:** 33,453 messages in the 239 line-mode scripts; `ks_survey.py` counts 33,447, and the 6 more are in
   `test.ks`, whose line continuations and click tags at line starts the probe reads differently.
 
+## Interface text (translated in chat, 2026-12-16)
+
+What translating the interface showed, in the game's own scripts (the translation's record is in the project's
+`chat-translation/reviews/interface.md`):
+
+- **Menus.tjs is never shown:** `system/Initialize.tjs` loads `sysscn/Override.tjs` before creating the window, and
+  its `KAGWindow_createMenus` replaces KAG's. `main/Config.tjs`'s `Menu_visible_config` hides Quick Save, Quick Load,
+  Help > Index and the choice-jump items; `sysscn/AfterInit.tjs` hides the Debug menu in the release.
+- **The help window can't be opened:** Help > Index is its only way in, and `Config.tjs` 494 hides it (`custom.tjs` 49
+  also points it at `manual/index.html`, which isn't installed). Its pages (`sysscn/brows_help.ks`) keep their line
+  breaks (`ignoreCR = false`), draw 12 px MS PGothic in a 620 × 440 window, and name two items this game's menu
+  doesn't have, which show as ？？？.
+- **Function keys in captions:** `updateMenuItemCaption` (`Override.tjs` 866) cuts a caption at its first `(` and adds
+  the key, as in セーブ(F2); an English caption needs a trailing space to read "Save (F2)". The keys are F1-F12
+  (`kagCustomizedKeys`, `Override.tjs` 1350).
+- **What vnt didn't offer, and offers since 2026-12-16** (`TjsScriptFormat`, counted by `tjs_ui_probe.py`), 62 lines:
+  - **Settings menus:** the captions of `getSysArgRadioMenu` and `getSysArgCheckMenuItem` and each `"value:caption"`
+    option of the radio lists, 51 lines: the Screen and Troubleshooting menus, a few Debug items, and the menus of
+    `sqscr.tjs`, `stayontop.tjs` and `stopdeactive.tjs`.
+  - **The rewritten caption** of `Override.tjs` 784 (`@"${dw} x ${dh} で固定" + "(&F)"`), set at every resize.
+  - **Messages:** the four save and system-data errors of `MainWindow.tjs`'s `_errorInformMessageMap`; those of
+    `exmenuintf.tjs` 480, `Override.tjs` 592 and `debugutil.tjs` 1899, held in variables; and the caption of
+    `debugutil.tjs`'s message box.
+  - **Buttons:** はい and いいえ of `YesNoDialog.tjs`.
+- **Offered since 2026-12-18** (`TjsScriptFormat`, 66 lines on the 58 lines `tjs_ui_probe.py` finds): the
+  `changed:"…"` notice of `SystemArgumentInfo` (`Override.tjs` 508, after a change of Maximum Frame Rate; Nikuniku's,
+  which starts with a key, stays out); the movie-quality menu of `sysscn/movieqsel.tjs` (loaded by `main/custom.tjs`
+  61), whose `menu:` values become `"value:caption"` options and are moved into Troubleshooting at start-up as
+  "[ムービー画質] …"; the dialogs of `exmenuintf.tjs`, the zoom value box and the font dialog's title and prompt; the
+  About box's `versionstring`; the speed samples; and "…はすでに起動しています". Debug tools add some lines too, as
+  `standview.tjs`'s boxes, which stay in Japanese.
+- **The start-up failure of `startup.tjs` 15** can't be translated: the game reads `startup.tjs` before any patch, and
+  `unpack` leaves it out.
+- **Japanese that stays** (a sweep of every script outside `scenario/`, 2026-12-17): the yes/no questions are keys of
+  `MyYesNoDialog`'s `yesnoMap`, which picks the caption picture (`main/dialog.func` has parts for five of them); the
+  quick menu's `tipTexts` are inside `@if (0)`; the character viewer (`exchview`) has no button on the Extra screen;
+  the backlog's "選択肢:" prefix needs choices, and the story has none; the skip overlay of `skipNoDisp` needs Skip to
+  Next Choice, which is hidden; the font names シーダ and マルベリ are the faces the game saves. The rest are debug
+  tools, developer errors and keys (layer names, `envinit.tjs`, `fgimage/*_info.txt`, file names).
+- **Loaded by nothing:** `sysscn/sqscr.tjs`, `stayontop.tjs`, `stopdeactive.tjs` and `voiceboost.tjs`, so their menu
+  items never show.
+
 ## How tests use it
 
 - **`SinclientTests`:** the key search from scratch, every file's checksum, `inspect` with and without keys, the
@@ -168,9 +225,7 @@ the window, and the first still shows no name.
 
 ## Not checked yet
 
-- **In the game:** the exact wrap width (a ruler with `vnt repack --wrap-test`), line-mode pages of several English
-  rows, novel mode, and translated names in the name box. The encrypted patch and the opening lines are checked.
+- **In the game:** line-mode pages of several English rows and novel mode (their sizes are known from the files, above), and translated names in the name box. The encrypted patch and the opening lines are checked.
 - **Window mode pages:** each row is translated on its own; a page whose English rows wrap may need more rows than
   the window has, and `validate` checks rows per line, not per page.
-- **Novel mode's window size.**
 - **The `.csv`, `.func` and `.txt` files** in `data.xp3`.

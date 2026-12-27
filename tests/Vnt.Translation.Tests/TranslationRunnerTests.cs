@@ -110,7 +110,7 @@ public sealed class TranslationRunnerTests
             Unit("ch01#0", "一", order: 1), Unit("ch01#1", "二", order: 2), Unit("ch01#2", "拒否", order: 3), Unit("ch01#3", "四", order: 4));
         var provider = new FakeTranslationProvider
         {
-            Answer = (lines, _) => lines.Any(l => l.Source == "拒否") ? new ProviderReply(null, "policy", TokenUsage.None) : null,
+            Answer = (lines, _) => lines.Any(l => l.Source == "拒否") ? new ProviderReply(null, "refused (policy)", TokenUsage.None) : null,
         };
 
         TranslateResult result = await Runner(project, provider).RunAsync(new TranslateOptions(), CancellationToken.None);
@@ -118,9 +118,118 @@ public sealed class TranslationRunnerTests
         CollectionAssert.AreEqual(new[] { "ch01#2" }, result.Refused.ToArray());
         Assert.AreEqual(3, result.Translated);
         Assert.AreEqual(5, provider.RequestCount, "All 4, then halves [1,2] and [3,4], then [3] and [4].");
-        TextUnit refused = ReadTranslationFile(project, Script).Units[2];
+        TranslationFile file = ReadTranslationFile(project, Script);
+        TextUnit refused = file.Units[2];
         Assert.AreEqual(TranslationStatus.Refused, refused.Status);
         Assert.AreEqual("", refused.Translation);
+        Assert.AreEqual("The model refused (policy).", refused.Error);
+        Assert.IsTrue(file.Units.Where(u => u != refused).All(u => u.Error is null));
+    }
+
+    [TestMethod]
+    public async Task AnAnswerOfNotesInPlaceOfTheEnglish_IsARefusal_LeftEmptyWithAnError()
+    {
+        using var temp = new TempDirectory();
+        Project project = await CreateAsync(temp);
+        WriteTranslationFile(project, Script,
+            Unit("ch01#0", "一", order: 1), Unit("ch01#1", "二", order: 2), Unit("ch01#2", "三", order: 3), Unit("ch01#3", "四", order: 4));
+        var provider = new FakeTranslationProvider
+        {
+            Answer = (lines, _) => FakeTranslationProvider.Reply(lines.Select(l => (l.N, "[Not translated]"))),
+        };
+
+        TranslateResult result = await Runner(project, provider).RunAsync(new TranslateOptions(), CancellationToken.None);
+
+        Assert.AreEqual(0, result.Translated);
+        Assert.AreEqual(4, result.Refused.Count);
+        Assert.AreEqual(7, provider.RequestCount, "All 4, then the halves, then each line alone, as for a refusal.");
+        foreach (TextUnit unit in ReadTranslationFile(project, Script).Units)
+        {
+            Assert.AreEqual(TranslationStatus.Refused, unit.Status);
+            Assert.AreEqual("", unit.Translation, "The note is never stored as English.");
+            Assert.AreEqual("The model answered \"[Not translated]\" in place of a translation.", unit.Error);
+        }
+    }
+
+    [TestMethod]
+    public async Task ANoteInPlaceOfOneLine_RefusesThatLine_AndRealBracketedEnglishPasses()
+    {
+        using var temp = new TempDirectory();
+        Project project = await CreateAsync(temp);
+        WriteTranslationFile(project, Script,
+            Unit("ch01#0", "一", order: 1),
+            Unit("ch01#1", "プルルル", order: 2),
+            Unit("ch01#2", "（訳されてない、か？）", order: 3),
+            Unit("ch01#3", "看板", order: 4));
+        var english = new Dictionary<string, string>
+        {
+            ["一"] = "[Omitted]",
+            ["プルルル"] = "[Phone rings]",
+            ["（訳されてない、か？）"] = "(Not translated, huh?)",
+            ["看板"] = "The sign says [Omitted].",
+        };
+        var provider = new FakeTranslationProvider { Answer = (lines, _) => FakeTranslationProvider.Reply(lines.Select(l => (l.N, english[l.Source]))) };
+
+        TranslateResult result = await Runner(project, provider).RunAsync(new TranslateOptions(), CancellationToken.None);
+
+        Assert.AreEqual(1, provider.RequestCount, "One note in four lines isn't a refusal of the whole request.");
+        CollectionAssert.AreEqual(new[] { "ch01#0" }, result.Refused.ToArray());
+        Assert.AreEqual(3, result.Translated);
+        TranslationFile file = ReadTranslationFile(project, Script);
+        Assert.AreEqual("", file.Units[0].Translation);
+        Assert.AreEqual(TranslationStatus.Refused, file.Units[0].Status);
+        Assert.AreEqual("The model answered \"[Omitted]\" in place of a translation.", file.Units[0].Error);
+        CollectionAssert.AreEqual(
+            new[] { "[Phone rings]", "(Not translated, huh?)", "The sign says [Omitted]." }, file.Units.Skip(1).Select(u => u.Translation).ToArray());
+        Assert.IsTrue(file.Units.Skip(1).All(u => u.Status == TranslationStatus.Machine && u.Error is null));
+    }
+
+    [TestMethod]
+    public async Task NotesAnEarlierRunStored_AreTranslatedAgain_AndNeverSentAsEnglish()
+    {
+        using var temp = new TempDirectory();
+        Project project = await CreateAsync(temp);
+        WriteTranslationFile(project, Script,
+            Unit("ch01#0", "一", order: 1, translation: "[Omitted]", status: TranslationStatus.Reviewed),
+            Unit("ch01#1", "二", order: 2),
+            Unit("ch01#2", "三", order: 3, translation: "[Not translated]", status: TranslationStatus.Machine),
+            Unit("ch01#3", "四", order: 4, translation: "Four.", status: TranslationStatus.Machine));
+        var provider = new FakeTranslationProvider();
+
+        TranslateResult result = await Runner(project, provider).RunAsync(new TranslateOptions(), CancellationToken.None);
+
+        Assert.AreEqual(2, result.Selected, "The empty line, and the model's note; not a person's text, nor a real translation.");
+        TranslationFile file = ReadTranslationFile(project, Script);
+        Assert.AreEqual("EN1", file.Units[2].Translation);
+        Assert.AreEqual("[Omitted]", file.Units[0].Translation, "A person's text is left alone.");
+        Assert.AreEqual("Four.", file.Units[3].Translation);
+        StringAssert.Contains(provider.Requests[0].User, "Earlier lines, for context only");
+        Assert.IsFalse(provider.Requests[0].User.Contains("[Omitted]", StringComparison.Ordinal), "A note isn't sent as an earlier line's English.");
+        Assert.IsFalse(provider.Requests[0].User.Contains("[Not translated]", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    public async Task ALaterTranslation_ClearsTheError_AndARefusedRetranslationKeepsAPersonsText()
+    {
+        using var temp = new TempDirectory();
+        Project project = await CreateAsync(temp);
+        WriteTranslationFile(project, Script,
+            Unit("ch01#0", "一", order: 1, status: TranslationStatus.Refused) with { Error = "The model refused (policy)." },
+            Unit("ch01#1", "拒否", order: 2, translation: "Typed by a person.", status: TranslationStatus.Reviewed));
+        var provider = new FakeTranslationProvider
+        {
+            Answer = (lines, _) => lines.Any(l => l.Source == "拒否") ? new ProviderReply(null, "refused (cyber)", TokenUsage.None) : null,
+        };
+
+        await Runner(project, provider).RunAsync(new TranslateOptions(Retranslate: true, IncludeReviewed: true), CancellationToken.None);
+
+        TranslationFile file = ReadTranslationFile(project, Script);
+        Assert.AreEqual("EN1", file.Units[0].Translation);
+        Assert.AreEqual(TranslationStatus.Machine, file.Units[0].Status);
+        Assert.IsNull(file.Units[0].Error, "Translated now: the old error goes.");
+        Assert.AreEqual("Typed by a person.", file.Units[1].Translation, "A person's translation stays when the model refuses to redo it.");
+        Assert.AreEqual(TranslationStatus.Reviewed, file.Units[1].Status);
+        Assert.AreEqual("The model refused (cyber).", file.Units[1].Error);
     }
 
     [TestMethod]
@@ -157,7 +266,11 @@ public sealed class TranslationRunnerTests
         StringAssert.StartsWith(result.Failed.Single(), "ch01#0 (its placeholders don't match the Japanese");
         StringAssert.Contains(provider.Requests[1].User, "Line 1: its placeholders don't match");
         Assert.AreEqual(1, FakeTranslationProvider.ReadLines(provider.Requests[1].User).Count, "Only the broken line is asked again.");
-        Assert.AreEqual(TranslationStatus.Failed, ReadTranslationFile(project, Script).Units[0].Status);
+        TextUnit failed = ReadTranslationFile(project, Script).Units[0];
+        Assert.AreEqual(TranslationStatus.Failed, failed.Status);
+        Assert.AreEqual("", failed.Translation);
+        StringAssert.StartsWith(failed.Error, "Failed the checks after retries: its placeholders don't match the Japanese (");
+        StringAssert.EndsWith(failed.Error, ").");
     }
 
     [TestMethod]
@@ -204,11 +317,14 @@ public sealed class TranslationRunnerTests
         TranslationFile saved = ReadTranslationFile(project, Script);
         Assert.AreEqual(TranslationStatus.Machine, saved.Units[0].Status, "The first batch was saved before the error.");
         Assert.AreEqual("", saved.Units[1].Translation);
+        Assert.AreEqual(TranslationStatus.Untranslated, saved.Units[1].Status);
+        Assert.AreEqual("The request failed: Fake AI (tests): invalid key.", saved.Units[1].Error, "The failed request's line says why.");
+        Assert.IsNull(saved.Units[2].Error, "A request never sent has no error.");
 
         provider.Answer = null;
         TranslateResult resumed = await Runner(project, provider, settings).RunAsync(new TranslateOptions(), CancellationToken.None);
         Assert.AreEqual(2, resumed.Selected, "Running again resumes with the lines still empty.");
-        Assert.IsTrue(ReadTranslationFile(project, Script).Units.All(u => u.Status == TranslationStatus.Machine));
+        Assert.IsTrue(ReadTranslationFile(project, Script).Units.All(u => u.Status == TranslationStatus.Machine && u.Error is null));
         Assert.AreEqual(VntFixAction.Translate, error.Fix?.Action);
     }
 

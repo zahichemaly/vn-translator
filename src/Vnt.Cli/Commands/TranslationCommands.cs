@@ -549,8 +549,8 @@ internal static class TranslationCommands
             }
         }
 
-        WriteIds(context, result.Refused, "refused by the model and left empty (status \"refused\")");
-        WriteIds(context, result.Failed, "failed the checks after retries and were left empty (status \"failed\")");
+        WriteIds(context, result.Refused, "refused by the model and left empty (status \"refused\", and \"error\" says why)");
+        WriteIds(context, result.Failed, "failed the checks after retries and were left empty (status \"failed\", and \"error\" says why)");
         if (result.TooLong > 0)
         {
             context.Out.WriteLine(

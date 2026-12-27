@@ -130,7 +130,8 @@ public sealed class PromptBuilder
             {
                 WriteSpeaker(writer, u);
                 bool quoted = WriteSource(writer, u);
-                if (u.IsTranslated)
+                // A note an earlier run stored in place of the English ("[Not translated]") isn't sent as one.
+                if (u.IsTranslated && StandInNote.Find(u.Source, u.FinalText) is null)
                 {
                     writer.WriteString("translation", quoted ? Quotes!.Unwrap(u.FinalText) : u.FinalText);
                 }
