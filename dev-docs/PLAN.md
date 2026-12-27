@@ -392,6 +392,8 @@ other engines can be added later without changing the core.
   a refusal, and an answer mostly made of them is split like one; such notes already stored as `machine` are
   translated again by the next run and never sent as context. `validate` warns about each line with an error and
   each note, and the app's Lines editor shows the error.
+- **0.9.0** (2026-12-27): the version for the three entries above, and for spaces in SystemNNN's settings texts and
+  music room titles, written as byte 0x80 where they had to be joined with `_`.
 
 | Topic | Decision |
 |---|---|
