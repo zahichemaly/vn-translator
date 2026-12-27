@@ -210,9 +210,8 @@ Plain Shift-JIS, mostly comma-separated:
   `sceneview.spt` the gallery's `ta_bgm_pt*`, `ta_cg_pt*` and `ta_scene_pt*`. The music room's buttons aren't
   masked: `listenBGM.fxf` names PNGs (`ta_md7_bgm_play01` …), and the older `ta_bgm_bt00` set (a packed BMP with a
   mask) isn't shown.
-- **The Complete Edition's interface** is 133 `ta_md7_*` PNG pictures in `sys0` (and 3 in `ta0`). Many have
-  Japanese drawn in: title buttons (6), the system menu (12), config buttons (56), dialogs, save and load, the
-  gallery (8), the backlog.
+- **The Complete Edition's interface** is 133 `ta_md7_*` PNG pictures in `sys0` (and 3 in `ta0`). Of them 27 have
+  Japanese drawn in; [Interface in English](#interface-in-english-2026-12-27) lists them.
 - **Older interface pictures** in `sys0` (PACKBMP: `ta_title_bt`, `ta_sysmenu_bt`, `ta_dialog`, …) may be the
   original edition's. Others belong to the game's own screens: area selection (`ta_area_bt`, `ta_area_sym`),
   results (`ta_resultchara`), the days left (`ta_day_moon`). Which of them the Complete Edition shows is unchecked.
@@ -284,8 +283,58 @@ settings.
   are written as letters; the settings files' texts are translated; and test patches go into the first script the
   game plays (`spt/project.xtx`'s order).
 
+## Interface in English (2026-12-27)
+
+The project's 35 settings texts and 41 of its 368 interface pictures were put into English by hand (the pictures
+drawn again with Pillow, each kept at its size and format), then validated, imported and repacked. The story was
+not translated. The patch was installed afterwards, but the game wasn't run, so none of this was seen in it.
+
+- **Pictures with Japanese that the game draws, 41:**
+  - **`sys0`, `ta_md7_*` PNGs (27):** the title buttons `title01`–`06`, the gallery buttons `gallery01`–`04`, the
+    system menu's rows `sysmenubtn01`–`09` and `09s`, the questions `dialog01` and `02`, the quick save and load
+    bubbles `q_load`, `q_save` and `notice_quick`, and the codec error screen's buttons `codecerror_exit` and `_not`.
+  - **`sys0`, others (13):** the codec error screen `bg_md7_codecerror` and the opening notice `bg_md7_warning01`
+    (PNG), the card games' rules `bg_minigame6_01` and `bg_minigame7_01` (JPEG), and nine masked pictures:
+    `ta_title_bt99` (the scene selection's two buttons), `ta_congra` (the card games' クリアー！ sign) and the map's
+    place names `ta_area_bt01`–`06` and `09`. `ta_area_bt07` and `08` are English already.
+  - **`bg0` (1):** `bg_md7_config1`, the settings page with its labels.
+- **No Japanese:** the 56 `ta_md7_configbtn*` (portraits and English words), `bg_md7_config2`, the dialogs' buttons
+  (`Cancel`, `Ok`), the save slots' marks (`New`, `Old Data`, `UNKNOWN`), the back button, the music room's buttons.
+- **Named by a pattern:** the program builds `ta_area_bt%02d`, `ta_area_sym%02d` and `ta_day_moon%02d`, so a search
+  for whole names misses them. Such a search (every picture's name in the program, the settings and the scripts)
+  finds 229 of the 368.
+- **Old pictures with Japanese that nothing names,** left as they are: `attention`, `codecerror`, `config_bg01`,
+  `title_bg` (an old settings screen), `ta_title_bt01`–`22`, `ta_sysmenu_bt01`–`20`, `ta_dialog01`–`03`,
+  `ta_codec1`–`3`, `ta_back_bt02`, `w640x480`.
+- **Button sheets are grids of states:**
+
+  | Picture | Size | States |
+  |---|---|---|
+  | Title and gallery buttons | 952×100 | 4 across, 2 down, 238×50 each |
+  | System menu rows | 1088×64 | 4 across, 2 down, 272×32 each |
+  | Codec error buttons | 240×240 | 4 down, 240×60: normal (drawn at half strength), pointed at (2 pixels up and left), pressed, disabled (grey, half strength) |
+  | `ta_title_bt99` | 476×100 | 2 buttons across, 2 states down, opaque |
+  | `ta_area_bt*` | 632×46 | 4 across, 158×46: normal, pointed at (1 pixel up and left), pressed, disabled |
+
+- **Empty parts of a PNG button's cell are white at alpha 1, not 0.** Probably so the whole cell answers the
+  pointer; unchecked. The redrawn sheets keep it.
+- **`ta_title_bt99` is opaque:** its backdrop is `ta_title_pt41` (`ta0`) cut at (288, 214) and (288, 266) and
+  darkened, with the title buttons' bar over it. `selectscenechara.fxf` puts the buttons at (288, 261) and
+  (288, 314); `codecerror.fxf` puts its two at (280, 305) and (280, 395).
+- **The nine masked pictures went back as PNG entries** (`PACKTYPE=8A`; they were eight packed BMPs and one BMP, each with
+  a mask), as in round G.
+- **Read back from the patch:** a copy of the game's settings, scripts and packs with the built files over them
+  was unpacked and exported as a second project. All 368 pictures matched the edited set pixel for pixel where
+  visible, the 41 changed ones included. It found 38,381 lines where the game has 38,416: the 35 settings texts,
+  now ASCII, are no longer offered.
+- **A name over 24 characters stops the whole patch:** `validate` reports it and `repack` refuses, even when nothing
+  else is wrong. 学生会長 as `Student Council President` (25) did; `Student Body President` fits.
+- **Settings text shows its underscores** where the game draws it (the backlog's heading in round E, the music
+  titles in round F), so the English keeps them: `Rhapsody_for_the_Ruler`.
+
 ## Not checked yet
 
+- **The English interface pictures in the game** (above): built and read back, not played.
 - **The `config.fxf` texts:** whether the settings screen draws them.
 - **ASCII in the sound lists** (`bgmlist.xtx`, `selist.xtx`, `nya\configse.xtx`, `nya\systemse.xtx`). The music
   room's titles are checked (round F).

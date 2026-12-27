@@ -399,6 +399,47 @@ two. `patch_install.py` installed it in the registered install.
     were unchanged. Quitting through the game's own dialog worked.
   - **`vnt uninstall`** put both archives back, with their sizes and dates as before.
 
+## Routes (2026-12-24)
+
+Read from `SRC_MAIN.SCN`'s bytecode for a route guide, and not played.
+
+- **More instructions:**
+  - `8E 03 <source> <destination>` assigns, `91 03 <variable>` adds 1.
+  - `F4 01 <a> <comparison byte> <b> <address, 4 bytes with no type byte>` carries on when the comparison holds
+    and jumps to the address when it doesn't. `00` is "equal" and covers nearly every use. `02` is "at least",
+    going by `0xCE` (the chapter to resume, against 1). `01`, `03` and `05` appear in the staff roll's code and
+    aren't worked out.
+  - `59 02 <the table's end, an address of 4 bytes with no type byte> <variable> <84 address>…` jumps to the
+    entry the variable's value picks.
+  - `67 02 04 F0 00 00 00` after a `filename` assignment plays that script.
+- **Numbered variables:** `0A`/`8A` and two bytes read and write a flag, `0E`/`8E` a system variable. A menu's
+  answer goes from `g$sel` into flag 990, and the first option is 0.
+- **Five counters:** flags 701 to 705 count points for ルナ, リネット, 凛子, アリス and 沙耶香. Each of the ten
+  menus of the opening is followed by `OPnnnA.TXT` or `OPnnnB.TXT`, and each of those adds one point:
+
+  | Menu | First option | Second option |
+  | --- | --- | --- |
+  | 1 | ルナ | 沙耶香 |
+  | 2 | ルナ | 凛子 |
+  | 3 | ルナ | 凛子 |
+  | 4 | リネット | ルナ |
+  | 5 | リネット | ルナ |
+  | 6 | 沙耶香 | ルナ |
+  | 7 | アリス | 沙耶香 |
+  | 8 | アリス | ルナ |
+  | 9 | リネット | 凛子 |
+  | 10 | アリス | ルナ |
+
+- **The route is flag 700:** after each point, while flag 700 is 0, it becomes 1 when ルナ has 4 points, and 2 to
+  5 when リネット, 凛子, アリス or 沙耶香 has 3. After `OP011.TXT` a jump table sends 0 and 1 to `RU001.TXT`, 2 to
+  `LI001.TXT`, 3 to `RI001.TXT`, 4 to `AR001.TXT` and 5 to `SA001.TXT`. Of the 1,024 ways through the menus,
+  674 reach ルナ (96 of them with nobody at her mark), 120 沙耶香, 88 each リネット and 凛子, and 54 アリス.
+- **One ending each:** a route plays its scripts in order, then `x004.TXT`, the routine at `0x8018` (the staff
+  roll: the code after it reads `MUSIC_LENGTH` and `STAFF_ROLL_LINES`), `x004B.TXT`, sets system variable 700 to
+  1 and returns to the title. `TOPMENU.SCN` reads that variable once.
+- **The six menus inside the routes** (one in `LI`, two in `AR`, three in `SA`) are in adult scenes: each plays
+  one of two scripts and rejoins, and changes no flag.
+
 ## Still to check in the game
 
 The questions of milestone 8.0 are all answered. Unencrypted entries (round 1), English text and line breaks
@@ -407,6 +448,8 @@ The questions of milestone 8.0 are all answered. Unencrypted entries (round 1), 
 
 - **`WINTBL.BIN`:** what changes when a speaker it lists, such as `ルナ`, is translated, with and without the
   translated table.
+- **The routes:** that the choices lead where the bytecode says (see "Routes"), and what the title menu changes
+  once a route is finished.
 
 ## How tests use it
 
