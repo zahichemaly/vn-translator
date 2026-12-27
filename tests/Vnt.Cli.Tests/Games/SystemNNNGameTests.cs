@@ -55,8 +55,11 @@ public sealed class SystemNNNGameTests
 
     private static Func<byte[], string> Text => SystemNNNText;
 
-    /// <summary>A script's text as the game reads it, unscrambled, for finding a translation in it.</summary>
-    private static string SystemNNNText(byte[] data) => NnnText.Decode(NnnText.Scramble(data));
+    /// <summary>
+    /// A script's text as the game reads it, unscrambled, for finding a translation in it. Settings texts hold byte
+    /// 0x80 for a space, which decodes to U+0080 and draws as one.
+    /// </summary>
+    private static string SystemNNNText(byte[] data) => NnnText.Decode(NnnText.Scramble(data)).Replace('\u0080', ' ');
 
     private static Task<byte[]> ReadPatchAsync(GamePipeline pipeline, string file) =>
         File.ReadAllBytesAsync(Path.Combine(pipeline.Project, "build", file));
@@ -125,8 +128,8 @@ public sealed class SystemNNNGameTests
         Assert.IsNotNull(pipeline.Speaker, "SystemNNN stories have speaker names.");
         Assert.IsTrue(pipeline.Translated.Values.SelectMany(t => t.Values).Contains(GamePipeline.Choice), "Every test game has a choice.");
         Assert.IsTrue(
-            pipeline.Translated.Values.SelectMany(t => t.Values).Contains(GamePipeline.InterfaceWord),
-            "Every test game has settings text, which takes one word.");
+            pipeline.Translated.Values.SelectMany(t => t.Values).Contains(GamePipeline.Interface),
+            "Every test game has settings text.");
         foreach (string file in pipeline.Translated.Keys)
         {
             pipeline.AssertTranslated(file, await ReadPatchAsync(pipeline, file), Text);
